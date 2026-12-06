@@ -78,6 +78,12 @@ mongoose
       console.error('❌ Pinecone sync error (continuing with fallbacks):', err);
     }
 
+    // Database Update Manager: mark operations interrupted by a restart so
+    // they can be resumed from the dashboard (never re-run automatically).
+    require('./database/recovery').recoverInterruptedJobs()
+      .then((result) => { if (result.jobs || result.releases) console.log('Database update recovery:', result); })
+      .catch((error) => console.error('Database update recovery failed:', error.message));
+
     retryPendingNotifications().catch((error) => console.error('Notification outbox retry failed:', error.message));
     setInterval(() => retryPendingNotifications().catch((error) => console.error('Notification outbox retry failed:', error.message)), 60_000).unref();
     retryPendingOrderStockEvents().catch((error) => console.error('Stock Manager outbox retry failed:', error.message));
@@ -181,6 +187,8 @@ app.use('/api/payments', paymentRoutes.publicRouter);
 app.use('/api/arrangements', require('./routes/arrangements'));
 app.use('/api/auth', authRoutes);
 app.use('/api/admin/auth', adminAuthRoutes);
+// System Management → Database & Updates (Super Admin only).
+app.use('/api/admin/system/database', require('./routes/databaseAdmin'));
 app.use('/api/admin', require('./routes/adminEngagement'));
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/payments', paymentRoutes.adminRouter);

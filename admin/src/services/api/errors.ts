@@ -76,6 +76,7 @@ const STATUS_TO_ERROR: Record<number, (message: string) => ApiError> = {
   404: (m) => new NotFoundError(m),
   409: (m) => new ApiError(m, { status: 409, code: 'conflict' }),
   422: (m) => new ValidationError({}, m),
+  429: (m) => new ApiError(m, { status: 429, code: 'rate_limited' }),
 }
 
 /**

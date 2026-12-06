@@ -8,6 +8,8 @@ export interface RequestOptions {
   /** JSON-serializable request body. */
   body?: unknown
   signal?: AbortSignal
+  /** Extra request headers (e.g. a per-feature CSRF marker). */
+  headers?: Record<string, string>
   /**
    * Attach the stored auth token as a Bearer header (default: true).
    * Set to false for endpoints like login.
@@ -145,6 +147,7 @@ class HttpClient {
     const headers = new Headers({
       Accept: 'application/json',
       ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers ?? {}),
     })
 
     if (options.authenticated !== false) {

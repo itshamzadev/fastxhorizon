@@ -66,6 +66,7 @@ const MessagesPage = lazy(() => import('@/features/messages/pages/MessagesPage')
 const HomepagePage = lazy(() => import('@/features/homepage/pages/HomepagePage').then((m) => ({ default: m.HomepagePage })))
 const ReviewsPage = lazy(() => import('@/features/reviews/pages/ReviewsPage').then((m) => ({ default: m.ReviewsPage })))
 const SeasonalCampaignsPage = lazy(() => import('@/features/campaigns/pages/SeasonalCampaignsPage').then((m) => ({ default: m.SeasonalCampaignsPage })))
+const DatabaseUpdatesPage = lazy(() => import('@/features/database/pages/DatabaseUpdatesPage').then((m) => ({ default: m.DatabaseUpdatesPage })))
 
 function PageFallback() {
   return (
@@ -250,6 +251,11 @@ export const router = createBrowserRouter([
             path: 'categories',
             element: <Suspense fallback={<PageFallback />}><CategoriesPage /></Suspense>,
             handle: { crumb: 'Categories' },
+          },
+          {
+            path: 'system/database',
+            element: <Suspense fallback={<PageFallback />}><DatabaseUpdatesPage /></Suspense>,
+            handle: { crumb: 'Database & Updates' },
           },
           {
             path: 'settings',

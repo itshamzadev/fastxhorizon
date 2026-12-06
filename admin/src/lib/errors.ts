@@ -25,7 +25,7 @@ export function getUserMessage(error: unknown): string {
       case 'validation_error':
         return error.message
       case 'rate_limited':
-        return 'Too many requests. Please wait a moment and try again.'
+        return error.message || 'Too many requests. Please wait a moment and try again.'
       default:
         return 'Something went wrong on our side. Please try again later.'
     }

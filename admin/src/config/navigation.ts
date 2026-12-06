@@ -1,6 +1,7 @@
 import {
   BadgePercent,
   BarChart3,
+  Database,
   Boxes,
   FolderTree,
   History,
@@ -86,6 +87,13 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Homepage', to: '/dashboard/storefront/homepage', icon: House },
       { label: 'Seasonal Campaigns', to: '/dashboard/storefront/campaigns', icon: Sparkles },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'System Management',
+    items: [
+      { label: 'Database & Updates', to: '/dashboard/system/database', icon: Database, superAdminOnly: true },
     ],
   },
   {
