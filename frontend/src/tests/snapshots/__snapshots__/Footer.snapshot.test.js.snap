@@ -1,0 +1,231 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Footer snapshot matches the rendered markup 1`] = `
+<DocumentFragment>
+  <footer
+    class="fx-footer"
+  >
+    <div
+      class="fx-container fx-footer__main"
+    >
+      <div
+        class="fx-footer__brand"
+      >
+        <a
+          aria-label="FastXHorizon home"
+          href="/"
+        >
+          <img
+            alt="FastXHorizon"
+            src="/fastxhorizon-logo-400.webp"
+          />
+        </a>
+        <p>
+          Designer suits, fine jewellery and beauty essentials, chosen with care and delivered across Pakistan.
+        </p>
+      </div>
+      <nav
+        aria-label="Shop"
+      >
+        <h2>
+          Shop
+        </h2>
+        <ul>
+          <li>
+            <a
+              href="/collections/new-winter-collection"
+            >
+              Winter Collection
+            </a>
+          </li>
+          <li>
+            <a
+              href="/shop?categoryPath=clothing"
+            >
+              Clothing
+            </a>
+          </li>
+          <li>
+            <a
+              href="/shop?categoryPath=jewellery"
+            >
+              Jewellery
+            </a>
+          </li>
+          <li>
+            <a
+              href="/shop?categoryPath=beauty-personal-care"
+            >
+              Beauty & Personal Care
+            </a>
+          </li>
+          <li>
+            <a
+              href="/shop?categoryPath=watches"
+            >
+              Watches
+            </a>
+          </li>
+          <li>
+            <a
+              href="/shop"
+            >
+              Shop all
+            </a>
+          </li>
+        </ul>
+      </nav>
+      <nav
+        aria-label="Customer care"
+      >
+        <h2>
+          Customer care
+        </h2>
+        <ul>
+          <li>
+            <a
+              href="/support"
+            >
+              Customer support
+            </a>
+          </li>
+          <li>
+            <a
+              href="/support#faq"
+            >
+              FAQ
+            </a>
+          </li>
+          <li>
+            <a
+              href="/shipping-returns"
+            >
+              Shipping & returns
+            </a>
+          </li>
+          <li>
+            <a
+              href="/account"
+            >
+              My account
+            </a>
+          </li>
+          <li>
+            <a
+              href="/wishlist"
+            >
+              Wishlist
+            </a>
+          </li>
+        </ul>
+      </nav>
+      <div>
+        <nav
+          aria-label="Company"
+        >
+          <h2>
+            Company
+          </h2>
+          <ul>
+            <li>
+              <a
+                href="/about"
+              >
+                About FASTXHORIZON
+              </a>
+            </li>
+            <li>
+              <a
+                href="/owners"
+              >
+                Owners & leadership
+              </a>
+            </li>
+            <li>
+              <a
+                href="/terms"
+              >
+                Terms & conditions
+              </a>
+            </li>
+            <li>
+              <a
+                href="/privacy"
+              >
+                Privacy policy
+              </a>
+            </li>
+          </ul>
+        </nav>
+        <div
+          class="fx-footer__news"
+          style="margin-top: 32px;"
+        >
+          <h2>
+            Stay in touch
+          </h2>
+          <p>
+            New arrivals and store news, now and then.
+          </p>
+          <form
+            class="fx-footer__form"
+          >
+            <input
+              aria-label="Email for newsletter"
+              placeholder="Email address"
+              type="email"
+              value=""
+            />
+            <button
+              aria-label="Subscribe to newsletter"
+              type="submit"
+            >
+              Join
+            </button>
+          </form>
+          <p
+            class="fx-footer__note"
+          >
+            You can unsubscribe at any time.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div
+      class="fx-footer__bottom"
+    >
+      <div
+        class="fx-container"
+      >
+        <span>
+          © 2024 FASTXHORIZON (PRIVATE) LIMITED. All rights reserved.
+        </span>
+        <nav
+          aria-label="Policies"
+        >
+          <a
+            href="/privacy"
+          >
+            Privacy
+          </a>
+          <a
+            href="/terms"
+          >
+            Terms
+          </a>
+          <a
+            href="/shipping-returns"
+          >
+            Shipping & returns
+          </a>
+          <a
+            href="#privacy-choices"
+          >
+            Privacy choices
+          </a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+</DocumentFragment>
+`;

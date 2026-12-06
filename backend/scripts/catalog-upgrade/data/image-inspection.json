@@ -1,0 +1,3276 @@
+{
+ "inspectedAt": "2026-11-21",
+ "method": "Every product image was viewed (contact-sheet tiles at 380px; the 7 gallery images of the 2 multi-image products viewed separately). Observations are limited to what is visible in the photo.",
+ "products": [
+  {
+   "productId": "6aef6347a610bcbd2a078260",
+   "sheetIndex": 1,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Purple",
+   "pieces": "3",
+   "note": "shirt+dupatta+trouser, model shot, Almirah by AU branding"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078262",
+   "sheetIndex": 2,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "3",
+   "note": "red chevron print shirt, cream/red dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078264",
+   "sheetIndex": 3,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078266",
+   "sheetIndex": 4,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard Yellow",
+   "pieces": "3",
+   "note": "floral print, cream dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078268",
+   "sheetIndex": 5,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive",
+   "pieces": "3",
+   "note": "olive/lime shirt, bottle-green dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07826a",
+   "sheetIndex": 6,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Dark Brown",
+   "pieces": "3",
+   "note": "beige dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07826c",
+   "sheetIndex": 7,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "3",
+   "note": "pink floral print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07826e",
+   "sheetIndex": 8,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "black & ivory chevron print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078270",
+   "sheetIndex": 9,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Ivory",
+   "pieces": "3",
+   "note": "ivory print shirt, navy blue dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078272",
+   "sheetIndex": 10,
+   "name": "Almirah by AU Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Lilac",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07820c",
+   "sheetIndex": 11,
+   "name": "ANKH MACHOLI by MAHRUKH ARTICLES DHANAK",
+   "imagesInspected": 3,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "embroidered shirt + embroidered shawl; +2 extra images"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078218",
+   "sheetIndex": 12,
+   "name": "AsimJofa DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Coral",
+   "pieces": "3",
+   "note": "embroidered, matching shawl"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07821a",
+   "sheetIndex": 13,
+   "name": "Bareeze DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": "embroidered, matching shawl"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07821c",
+   "sheetIndex": 14,
+   "name": "Bareeze DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078216",
+   "sheetIndex": 15,
+   "name": "BATIK DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476609",
+   "sheetIndex": 16,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": "floral print; image text \"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847660b",
+   "sheetIndex": 17,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Plum",
+   "pieces": "3",
+   "note": "image text \"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847660d",
+   "sheetIndex": 18,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847660f",
+   "sheetIndex": 19,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "black & gold print; \"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476611",
+   "sheetIndex": 20,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Blue & Red",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476613",
+   "sheetIndex": 21,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Beige",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476615",
+   "sheetIndex": 22,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Plum",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476617",
+   "sheetIndex": 23,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Ivory & Blue",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476619",
+   "sheetIndex": 24,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Bottle Green",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847661b",
+   "sheetIndex": 25,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847661d",
+   "sheetIndex": 26,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847661f",
+   "sheetIndex": 27,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Rust",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476621",
+   "sheetIndex": 28,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Burgundy",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476623",
+   "sheetIndex": 29,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive Green",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476625",
+   "sheetIndex": 30,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476627",
+   "sheetIndex": 31,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Blush Pink & Purple",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e8476629",
+   "sheetIndex": 32,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Sage Green",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847662b",
+   "sheetIndex": 33,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Cream & Red",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847662d",
+   "sheetIndex": 34,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aeca0a64090e9a0e847662f",
+   "sheetIndex": 35,
+   "name": "BinNoor Fab SHAMRAY",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & Purple",
+   "pieces": "3",
+   "note": "\"Unstitched 3-Piece\""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07822e",
+   "sheetIndex": 36,
+   "name": "CHARIZMA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "3",
+   "note": "embroidered, CHARIZMA branding"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078230",
+   "sheetIndex": 37,
+   "name": "CHARIZMA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "3",
+   "note": "embroidered red shirt, bottle-green shawl"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078232",
+   "sheetIndex": 38,
+   "name": "CHARIZMA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive Brown",
+   "pieces": "3",
+   "note": "embroidered, red shawl"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078234",
+   "sheetIndex": 39,
+   "name": "CRIMSON KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "embroidered, matching shawl"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078236",
+   "sheetIndex": 40,
+   "name": "CRIMSON KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "3",
+   "note": "floral embroidery"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078238",
+   "sheetIndex": 41,
+   "name": "CRIMSON KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Lilac",
+   "pieces": "3",
+   "note": "pink embroidery"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078228",
+   "sheetIndex": 42,
+   "name": "ETHNIC by OUTFITTERS DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Blue",
+   "pieces": "3",
+   "note": "white embroidery, matching dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781fd",
+   "sheetIndex": 43,
+   "name": "GulAhmed DHANAK",
+   "imagesInspected": 4,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": "+3 extra images (other colourways, see variant check)"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781f1",
+   "sheetIndex": 44,
+   "name": "HEER by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "collage of model shots"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781f3",
+   "sheetIndex": 45,
+   "name": "HEER by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781f5",
+   "sheetIndex": 46,
+   "name": "HEER by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive Green",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781f7",
+   "sheetIndex": 47,
+   "name": "HEER by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781f9",
+   "sheetIndex": 48,
+   "name": "HEER by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781fb",
+   "sheetIndex": 49,
+   "name": "HEER by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07822a",
+   "sheetIndex": 50,
+   "name": "MAHRUKH ARTICLES DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": "beach model shot"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07822c",
+   "sheetIndex": 51,
+   "name": "MAHRUKH ARTICLES DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "multicolour floral embroidery"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078214",
+   "sheetIndex": 52,
+   "name": "MARIA.B. DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "printed multicolour dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07824c",
+   "sheetIndex": 53,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Rust Brown",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07824e",
+   "sheetIndex": 54,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Yellow",
+   "pieces": "3",
+   "note": "yellow shirt, black dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078250",
+   "sheetIndex": 55,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & White",
+   "pieces": "3",
+   "note": "black/white print, black floral dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078252",
+   "sheetIndex": 56,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive Brown",
+   "pieces": "3",
+   "note": "beige dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078254",
+   "sheetIndex": 57,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Sage Green",
+   "pieces": "3",
+   "note": "green shirt, black dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078256",
+   "sheetIndex": 58,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Plum",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078258",
+   "sheetIndex": 59,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal Blue",
+   "pieces": "3",
+   "note": "grey chevron dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07825a",
+   "sheetIndex": 60,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07825c",
+   "sheetIndex": 61,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "3",
+   "note": "beige/magenta dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07825e",
+   "sheetIndex": 62,
+   "name": "ORIENT's by AU DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07823a",
+   "sheetIndex": 63,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Blue",
+   "pieces": "3",
+   "note": "blue & white print, chevron dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07823c",
+   "sheetIndex": 64,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "White & Blue",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07823e",
+   "sheetIndex": 65,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Lime Green",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078240",
+   "sheetIndex": 66,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "3",
+   "note": "red shirt, cream/red dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078242",
+   "sheetIndex": 67,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Brown",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078244",
+   "sheetIndex": 68,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Green",
+   "pieces": "3",
+   "note": "green & cream dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078246",
+   "sheetIndex": 69,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Lilac",
+   "pieces": "3",
+   "note": "purple ikat dupatta"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078248",
+   "sheetIndex": 70,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mint Green",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07824a",
+   "sheetIndex": 71,
+   "name": "ORIENT's by AU KARANDI",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Pink",
+   "pieces": "3",
+   "note": "salmon pink"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078226",
+   "sheetIndex": 72,
+   "name": "PAKIZA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal Blue",
+   "pieces": "3",
+   "note": "dark teal, embroidered"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078274",
+   "sheetIndex": 73,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "White & Purple",
+   "pieces": "3",
+   "note": "image text: Pashmina Wool Collection 3-PIECE UNSTITCHED SUIT, Dupatta printed pashmina wool, Shalwar dyed, Qameez printed; branding FASTXHORIZON APPAREL"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078276",
+   "sheetIndex": 74,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "3",
+   "note": "branding PASHMINA WOOL "
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078278",
+   "sheetIndex": 75,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "3",
+   "note": "image text: 3 Piece Unstitched Suit; Qameez all-over floral print, Shalwar plain solid, Dupatta pashmina wool with floral border"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07827a",
+   "sheetIndex": 76,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07827c",
+   "sheetIndex": 77,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "image text 3-PIECE UNSTITCHED SUIT; FASTXHORIZON APPAREL"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07827e",
+   "sheetIndex": 78,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": "cream floral print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078280",
+   "sheetIndex": 79,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Royal Blue",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078282",
+   "sheetIndex": 80,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Charcoal",
+   "pieces": "3",
+   "note": "paisley print, FASTXHORIZON PASHMINA WOOL"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078284",
+   "sheetIndex": 81,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Bottle Green",
+   "pieces": "3",
+   "note": "image text 3-PIECE UNSTITCHED SUIT; FASTXHORIZON APPAREL"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078286",
+   "sheetIndex": 82,
+   "name": "PASHMINA WOOL",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Beige",
+   "pieces": "3",
+   "note": "paisley print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078202",
+   "sheetIndex": 83,
+   "name": "RIMJHIM DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal Blue",
+   "pieces": "3",
+   "note": "RIMJHIM branding (brand field says RIMJHIN - typo)"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078204",
+   "sheetIndex": 84,
+   "name": "RIMJHIM DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078206",
+   "sheetIndex": 85,
+   "name": "RIMJHIM DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Rose Pink",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078208",
+   "sheetIndex": 86,
+   "name": "RIMJHIM DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Green",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07820a",
+   "sheetIndex": 87,
+   "name": "RIMJHIM DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Slate Blue",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078197",
+   "sheetIndex": 88,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "MISMATCH",
+   "note": "image: stitched maxi dress, leopard print; desc: unstitched shirt+trouser fabric"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078199",
+   "sheetIndex": 89,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal",
+   "pieces": "MISMATCH",
+   "note": "image: maxi dress paisley"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07819b",
+   "sheetIndex": 90,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Royal Blue",
+   "pieces": "2",
+   "note": "image: printed shirt + trouser co-ord (consistent with 2-piece)"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07819d",
+   "sheetIndex": 91,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "MISMATCH",
+   "note": "maxi floral"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07819f",
+   "sheetIndex": 92,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Cream & Black",
+   "pieces": "MISMATCH",
+   "note": "maxi polka print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781a1",
+   "sheetIndex": 93,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Orange",
+   "pieces": "MISMATCH",
+   "note": "maxi geometric"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781a3",
+   "sheetIndex": 94,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "MISMATCH",
+   "note": "maxi floral"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781a5",
+   "sheetIndex": 95,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive Brown",
+   "pieces": "MISMATCH",
+   "note": "maxi"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781a7",
+   "sheetIndex": 96,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal",
+   "pieces": "MISMATCH",
+   "note": "maxi floral"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781a9",
+   "sheetIndex": 97,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "MISMATCH",
+   "note": "maxi abstract"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781ab",
+   "sheetIndex": 98,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Multicolour",
+   "pieces": "MISMATCH",
+   "note": "maxi abstract, different photo style (no FASTXHORIZON"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781ad",
+   "sheetIndex": 99,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Dark Green",
+   "pieces": "MISMATCH",
+   "note": "maxi chain print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781af",
+   "sheetIndex": 100,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "MISMATCH",
+   "note": "maxi abstract"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781b1",
+   "sheetIndex": 101,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Orange",
+   "pieces": "MISMATCH",
+   "note": "maxi leaf print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781b3",
+   "sheetIndex": 102,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon & Cream",
+   "pieces": "MISMATCH",
+   "note": "maxi geometric"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781b5",
+   "sheetIndex": 103,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Blue & Yellow",
+   "pieces": "MISMATCH",
+   "note": "maxi floral"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781b7",
+   "sheetIndex": 104,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "MISMATCH",
+   "note": "maxi"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781b9",
+   "sheetIndex": 105,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Beige",
+   "pieces": "MISMATCH",
+   "note": "maxi leaf print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781bb",
+   "sheetIndex": 106,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & Pink",
+   "pieces": "MISMATCH",
+   "note": "maxi"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781bd",
+   "sheetIndex": 107,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "MISMATCH",
+   "note": "maxi"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781bf",
+   "sheetIndex": 108,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive",
+   "pieces": "MISMATCH",
+   "note": "maxi"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781c1",
+   "sheetIndex": 109,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "2",
+   "note": "printed shirt + printed trouser (co-ord styling)"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781c3",
+   "sheetIndex": 110,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Beige & Purple",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781c5",
+   "sheetIndex": 111,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Teal",
+   "pieces": "2",
+   "note": "white floral shirt, chevron trouser"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781c7",
+   "sheetIndex": 112,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Royal Blue",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781c9",
+   "sheetIndex": 113,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Multicolour",
+   "pieces": "2",
+   "note": "blue/lime stripe print"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781cb",
+   "sheetIndex": 114,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Bottle Green",
+   "pieces": "2",
+   "note": "cream floral"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781cd",
+   "sheetIndex": 115,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Purple",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781cf",
+   "sheetIndex": 116,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Orange & Black",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781d1",
+   "sheetIndex": 117,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & Red",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781d3",
+   "sheetIndex": 118,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Yellow",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781d5",
+   "sheetIndex": 119,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "2",
+   "note": "chevron"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781d7",
+   "sheetIndex": 120,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781d9",
+   "sheetIndex": 121,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Royal Blue",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781db",
+   "sheetIndex": 122,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Red",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781dd",
+   "sheetIndex": 123,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781df",
+   "sheetIndex": 124,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Pink",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781e1",
+   "sheetIndex": 125,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Green",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781e3",
+   "sheetIndex": 126,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & Multicolour",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781e5",
+   "sheetIndex": 127,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & Mustard",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781e7",
+   "sheetIndex": 128,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Multicolour",
+   "pieces": "2",
+   "note": "striped trouser"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781e9",
+   "sheetIndex": 129,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Magenta",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781eb",
+   "sheetIndex": 130,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Green",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781ed",
+   "sheetIndex": 131,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black & Pink",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a0781ef",
+   "sheetIndex": 132,
+   "name": "Rupas Khaddar",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Mustard",
+   "pieces": "2",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a07821e",
+   "sheetIndex": 133,
+   "name": "Signature by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Olive",
+   "pieces": "3",
+   "note": "embroidered, Signature by AURA"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078220",
+   "sheetIndex": 134,
+   "name": "Signature by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Black",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078222",
+   "sheetIndex": 135,
+   "name": "Signature by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078224",
+   "sheetIndex": 136,
+   "name": "Signature by AURA DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Orange",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078210",
+   "sheetIndex": 137,
+   "name": "TAWAKKAL DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Navy Blue",
+   "pieces": "3",
+   "note": "TAWAKKAL"
+  },
+  {
+   "productId": "6aef6347a610bcbd2a078212",
+   "sheetIndex": 138,
+   "name": "TAWAKKAL DHANAK",
+   "imagesInspected": 1,
+   "kind": "clothing",
+   "colour": "Maroon",
+   "pieces": "3",
+   "note": ""
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d2b",
+   "sheetIndex": 139,
+   "name": "520 Charm Open Bangle with Crystal Accents",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "hinged gold-tone bangle with crystal \"520\" numerals and black round stone"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d2d",
+   "sheetIndex": 140,
+   "name": "Gold Textured Open Cuff Bangle",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone open cuff, textured leaf-shaped ends, worn on wrist"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d31",
+   "sheetIndex": 141,
+   "name": "Gold-Tone Red Stone Bangles – Pair",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-CHECK",
+   "note": "gold-tone bangle(s) with square red stones; appears to be two thin bangles stacked (supports \"pair\")"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95d4",
+   "sheetIndex": 142,
+   "name": "Golden Filigree Twist Bangle – Openwork Diagonal Pattern Kara Bangle for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone textured diagonal openwork bangle"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b519d",
+   "sheetIndex": 143,
+   "name": "Golden Multicolour Stone Filigree Kada Bangle – Traditional Bridal Cuff with Chain Charm for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-WATERMARK",
+   "note": "multicolour stone filigree kada; image shows ARTOMALL.COM supplier branding on box/background"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5175",
+   "sheetIndex": 144,
+   "name": "Golden Nail Cuff Bangle Bracelet – Polished Hinged Nail Design Kada for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone nail-design cuff bangle"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d33",
+   "sheetIndex": 145,
+   "name": "Red Flower Double Bangle Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "two thin crystal-set gold-tone bangles with red flower motif (supports \"double bangle set\")"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d29",
+   "sheetIndex": 146,
+   "name": "Roman Numeral Slim Bangle",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone hinged bangle with engraved Roman numerals and clear stones"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5987",
+   "sheetIndex": 147,
+   "name": "Bracelet with Shell & Heart Design",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone chain bracelet with fan/shell charms and crystal heart"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5989",
+   "sheetIndex": 148,
+   "name": "Butterfly Charm Bracelet with Sparkling Stones",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone chain bracelet with crystal butterfly charm (model shot)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d25",
+   "sheetIndex": 149,
+   "name": "Classic Gold-Tone Bar Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "slim gold-tone bar/cuff bracelet on wrist"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd4f",
+   "sheetIndex": 150,
+   "name": "Elegant Clover Charm Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "chain bracelet with BLACK clover charms (title omits colour)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd4d",
+   "sheetIndex": 151,
+   "name": "Elegant Double Charm Gold Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-IP",
+   "note": "charm is an interlocking double-C logo resembling a luxury brand trademark; legal/IP review"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd51",
+   "sheetIndex": 152,
+   "name": "Elegant Golden Heart Charm Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone chain with small heart charms and crystals"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd53",
+   "sheetIndex": 153,
+   "name": "Elegant V-Shaped Gold Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone V-shaped bar bracelet"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d27",
+   "sheetIndex": 154,
+   "name": "Gold & Ivory Panel Link Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "hinged cuff bangle-bracelet with ivory/white enamel panel"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d2f",
+   "sheetIndex": 155,
+   "name": "Gold-Tone Red Accent Cuff Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "gold-tone cuff with RED LIPS-shaped crystal charm (title says \"red accent\")"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d37",
+   "sheetIndex": 156,
+   "name": "Gold-Tone Red Stone Heart Chain Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone bracelet with red rectangular stones and heart detail"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5179",
+   "sheetIndex": 157,
+   "name": "Golden Black Blossom Flower Vine Bracelet – Statement Black Zircon Flower Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black flower zircon vine bracelet"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5187",
+   "sheetIndex": 158,
+   "name": "Golden Black Flower & Bow Vine Bracelet – Adjustable Black Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black flower & bow vine bracelet"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607e7",
+   "sheetIndex": 159,
+   "name": "Golden Black Flower Vine Bracelet – Black Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-WATERMARK",
+   "note": "black flower vine bracelet; supplier \"Arto\" logo on box"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607f9",
+   "sheetIndex": 160,
+   "name": "Golden Bow & Heart Charm Bracelet – Adjustable Chain Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-MINOR",
+   "note": "bow & heart charm chain; supplier code \"TBCH00614\" printed in image corner"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5191",
+   "sheetIndex": 161,
+   "name": "Golden Crystal Flower & Bow Vine Bracelet – Clear Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "clear crystal flower & bow vine"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5199",
+   "sheetIndex": 162,
+   "name": "Golden Emerald Green Flower & Bow Vine Bracelet – Green Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "emerald green flower & bow vine"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95c8",
+   "sheetIndex": 163,
+   "name": "Golden Flower Coin Charm Bracelet – Vintage Embossed Floral Medallion Bead Chain Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-MINOR",
+   "note": "coin medallion charm bracelet; supplier code \"TBCH00621\" in image corner"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607ed",
+   "sheetIndex": 164,
+   "name": "Golden Leaf Vine Bracelet with Multicolour Zircon Stones – Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "multicolour oval stones leaf vine"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95c6",
+   "sheetIndex": 165,
+   "name": "Golden Love Knot Snake Chain Bracelet – Double Strand Infinity Knot Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "double-strand snake chain love knot"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607fb",
+   "sheetIndex": 166,
+   "name": "Golden Mini Hearts Charm Bracelet – Dainty Chain Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-WATERMARK",
+   "note": "mini hearts chain bracelet; \"Arto\" branded box"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5177",
+   "sheetIndex": 167,
+   "name": "Golden Ocean Blue Oval Leaf Vine Bracelet – Blue Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "ocean blue oval stones leaf vine"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5183",
+   "sheetIndex": 168,
+   "name": "Golden Pink Flower & Bow Vine Bracelet – Pink Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pink flowers with red teardrop bow"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b517f",
+   "sheetIndex": 169,
+   "name": "Golden Pink Rose Floral Crystal Vine Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pink crystal floral vine"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b517b",
+   "sheetIndex": 170,
+   "name": "Golden Puffy Heart Charm Bracelet – Dainty Heart Station Chain Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "puffy gold heart station chain"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b518b",
+   "sheetIndex": 171,
+   "name": "Golden Purple Flower & Bow Vine Bracelet – Amethyst Purple Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "lilac/purple flowers with purple bow"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5193",
+   "sheetIndex": 172,
+   "name": "Golden Red Four Leaf Clover Bracelet – Adjustable 5 Clover Charm Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "five red clover charms on chain"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607fd",
+   "sheetIndex": 173,
+   "name": "Golden Red Rose Crystal Vine Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "red rose & green leaf vine (worn)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607f7",
+   "sheetIndex": 174,
+   "name": "Golden Royal Blue Leaf Vine Bracelet – Sapphire Blue Zircon Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "royal blue oval stones leaf vine"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5185",
+   "sheetIndex": 175,
+   "name": "Golden Ruby Red Flower & Bow Vine Bracelet – Red Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "ruby red flowers & bow vine"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b519b",
+   "sheetIndex": 176,
+   "name": "Golden Violet Flower & Bow Vine Bracelet – Adjustable Purple Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "purple flowers & bow vine"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d39",
+   "sheetIndex": 177,
+   "name": "Heart Design Bracelet with Sparkling Stones",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "crystal heart link bracelet"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5981",
+   "sheetIndex": 178,
+   "name": "Luxury Oval Stone Adjustable Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "oval opal-effect stone with crystal frame"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5985",
+   "sheetIndex": 179,
+   "name": "Minimalist Butterfly Charm Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "small butterfly charm chain"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607f5",
+   "sheetIndex": 180,
+   "name": "Silver Crystal Leaf Vine Bracelet – Clear Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone clear crystal leaf vine"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607ef",
+   "sheetIndex": 181,
+   "name": "Silver Emerald Green Flower & Bow Bracelet – Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-DUPLICATE",
+   "note": "silver emerald green flower & bow bracelet; SAME PHOTO as #182 (possible duplicate listing)"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5197",
+   "sheetIndex": 182,
+   "name": "Silver Emerald Green Flower & Bow Vine Bracelet – Adjustable Green Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-DUPLICATE",
+   "note": "identical photo to #181"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607eb",
+   "sheetIndex": 183,
+   "name": "Silver Flower Vine & Bow Bracelet with Multicolour Zircon Stones – Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone vine with multicolour flower stones and bow"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607e9",
+   "sheetIndex": 184,
+   "name": "Silver Midnight Black Leaf Vine Bracelet – Dark Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone vine with dark/black oval stones"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b518f",
+   "sheetIndex": 185,
+   "name": "Silver Pink Blossom Flower Vine Bracelet – Adjustable Pink Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone pink blossom flowers"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607f1",
+   "sheetIndex": 186,
+   "name": "Silver Pink Rose & Green Leaf Vine Bracelet – Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone pink oval stones with green leaves"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b518d",
+   "sheetIndex": 187,
+   "name": "Silver Purple Blossom Flower Vine Bracelet – Adjustable Amethyst Purple Zircon Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone purple blossom flowers"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607f3",
+   "sheetIndex": 188,
+   "name": "Silver Ruby Red & Green Leaf Vine Bracelet – Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone red stones with green leaves"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5181",
+   "sheetIndex": 189,
+   "name": "Silver Ruby Red Leaf Vine Bracelet – Red Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone red oval stones leaf vine"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5189",
+   "sheetIndex": 190,
+   "name": "Silver Sapphire Blue Flower & Butterfly Vine Bracelet – Adjustable Blue Zircon Stone Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone blue flowers with butterfly"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d35",
+   "sheetIndex": 191,
+   "name": "Silver-Tone Red Stone Heart Bracelet",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone crystal links with red stones (worn)"
+  },
+  {
+   "productId": "6ae60e3b8fd16fcfc11a2103",
+   "sheetIndex": 192,
+   "name": "Artificial Pearl & Gold Bridal Jewellery Set for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pearl multi-strand choker, matching earrings and maang tikka (model)"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95c0",
+   "sheetIndex": 193,
+   "name": "Pink Crystal Bridal Set – Silver Choker, Jhumka Earrings, Maang Tikka & Jhoomar",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pink & silver choker, jhumka earrings, maang tikka, jhoomar"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95c4",
+   "sheetIndex": 194,
+   "name": "Pink Kundan Bridal Set – Silver Choker, Jhumka Earrings, Maang Tikka & Jhoomar",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pink & silver necklace, earrings, maang tikka, extra head piece; \"kundan\" not visually verifiable"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95b8",
+   "sheetIndex": 195,
+   "name": "Pink Stone Silver Zircon Bridal Set – Necklace, Earrings & Maang Tikka",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver necklace with pink stones, drop earrings, maang tikka"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95c2",
+   "sheetIndex": 196,
+   "name": "Silver Crystal Bridal Set – Choker Necklace, Jhumka Earrings & Maang Tikka",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver crystal choker, jhumka earrings, maang tikka"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95bc",
+   "sheetIndex": 197,
+   "name": "White Crystal Floral Bridal Set – Silver Necklace, Teardrop Earrings & Maang Tikka",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "white crystal floral necklace, teardrop earrings, maang tikka"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703af",
+   "sheetIndex": 198,
+   "name": "Antique Golden Pearl Engraved Hoop Drop Earrings – Vintage Filigree Pearl Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pearl + engraved antique gold hoop drops"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607e1",
+   "sheetIndex": 199,
+   "name": "Black Clover Long Pearl Drop Earrings – Golden Pearl Dangle Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black clover top with long pearl drop"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd49",
+   "sheetIndex": 200,
+   "name": "Elegant Black & Gold Stud Earrings",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "small black & gold round stud (model)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd47",
+   "sheetIndex": 201,
+   "name": "Elegant Round Crystal Stud Earrings",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "round crystal stud (model)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607dd",
+   "sheetIndex": 202,
+   "name": "Emerald Green Flower Stud Earrings – Golden Zircon Floral Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "green flower stud with clear centre"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703a7",
+   "sheetIndex": 203,
+   "name": "Golden Art Deco Chevron Fringe Earrings – Long Chain Tassel Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "chevron top with long chain fringe"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703a9",
+   "sheetIndex": 204,
+   "name": "Golden Asymmetric Open Heart Hoop Earrings – Chunky Polished Heart Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "asymmetric open heart hoops"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b519f",
+   "sheetIndex": 205,
+   "name": "Golden Bar Stud Chain Fringe Earrings – Minimal Long Tassel Drop Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "bar top with chain fringe"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703bb",
+   "sheetIndex": 206,
+   "name": "Golden Baroque Pearl Drop Earrings – Hammered Rectangle Pearl Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "hammered gold top with rectangular baroque pearl"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703b9",
+   "sheetIndex": 207,
+   "name": "Golden Black Flower Zircon Cluster Stud Earrings – Sparkling Floral Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "crystal halo stud with black flower centre"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5173",
+   "sheetIndex": 208,
+   "name": "Golden Black Four Leaf Clover Stud Earrings – Beaded Border Clover Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black four-leaf clover studs (in box)"
+  },
+  {
+   "productId": "6ae5fc23110927d6b9170397",
+   "sheetIndex": 209,
+   "name": "Golden Blossom Paperclip Tassel Earrings – Flower Stud Long Chain Fringe Drop Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "flower stud, oval link and chain tassel"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703a3",
+   "sheetIndex": 210,
+   "name": "Golden Butterfly Paperclip Chain Drop Earrings – Long Oval Link Dangle Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "butterfly stud, oval paperclip link, chain drop"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703bf",
+   "sheetIndex": 211,
+   "name": "Golden Chunky Crescent Hoop Earrings – Bold Puffy Moon Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "chunky crescent hoops"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703ad",
+   "sheetIndex": 212,
+   "name": "Golden Chunky Teardrop Stud Earrings – Bold Puffy Water Drop Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "puffy teardrop studs"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95da",
+   "sheetIndex": 213,
+   "name": "Golden Double Circle Pearl Stud Earrings – Modern Orbit Ring Pearl Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pearl stud with double circle frame"
+  },
+  {
+   "productId": "6ae5fc23110927d6b9170399",
+   "sheetIndex": 214,
+   "name": "Golden Double Heart Pearl Tassel Drop Earrings – Long Chain Teardrop Pearl Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "stacked hearts with pearl tassel drops"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607df",
+   "sheetIndex": 215,
+   "name": "Golden Filigree Chandbali Earrings with Crystal Drops – Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "filigree chandbali with clear crystal drops"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607db",
+   "sheetIndex": 216,
+   "name": "Golden Hammered Disc Pearl Stud Earrings – Vintage Round Pearl Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "hammered disc frame with pearl"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703a5",
+   "sheetIndex": 217,
+   "name": "Golden Heart Petal Flower Crystal Tassel Earrings – Arch Chain Fringe Drop Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "flower stud with crystal, square crystal link, arch chain fringe"
+  },
+  {
+   "productId": "6ae5fc23110927d6b917039f",
+   "sheetIndex": 218,
+   "name": "Golden Honeybee Heart Hoop Earrings – Open Heart Bee Charm Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "open heart hoops with bee charm"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703c1",
+   "sheetIndex": 219,
+   "name": "Golden Horseshoe Tassel Drop Earrings – Long Chain Fringe Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "horseshoe top with long chain fringe"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703c3",
+   "sheetIndex": 220,
+   "name": "Golden Layered Triangle Drop Earrings – Sculptural Open Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "layered open triangle studs"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b51a1",
+   "sheetIndex": 221,
+   "name": "Golden Monstera Leaf Drop Earrings – Crystal Petal Tropical Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "crystal petal top with monstera leaf drop"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703ab",
+   "sheetIndex": 222,
+   "name": "Golden Puffy Heart Stud Earrings – Beaded Border Chunky Heart Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "puffy heart studs with beaded border"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703bd",
+   "sheetIndex": 223,
+   "name": "Golden Ribbed Croissant Hoop Earrings – Chunky Textured Mini Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "ribbed croissant mini hoops"
+  },
+  {
+   "productId": "6ae5fc23110927d6b917039b",
+   "sheetIndex": 224,
+   "name": "Golden Songbird Crystal Drop Stud Earrings – Bird Stud with Teardrop Zircon Charm for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "bird stud with teardrop crystal drop"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703b5",
+   "sheetIndex": 225,
+   "name": "Golden Swirl Twisted Hoop Earrings – Chunky Spiral Ribbed Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "twisted chunky hoops"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703b1",
+   "sheetIndex": 226,
+   "name": "Golden Tapered Half Hoop Earrings – Sleek C-Shape Claw Hoop Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "tapered half hoops"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95d8",
+   "sheetIndex": 227,
+   "name": "Golden Textured Monstera Leaf Drop Earrings – Crescent Stud Tropical Leaf Statement Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "crescent stud with textured monstera leaf drop (on stand)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607e3",
+   "sheetIndex": 228,
+   "name": "Golden Triple Layer Chunky Hoop Earrings – Bold Stacked Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-WATERMARK",
+   "note": "stacked triple hoops; \"AURELIA DESIGN\" watermark on image; finish looks rose-gold-tone"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703a1",
+   "sheetIndex": 229,
+   "name": "Golden Triple Oval Pearl Cluster Stud Earrings – Vintage Bold Pearl Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "three oval pearls cluster stud"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703b3",
+   "sheetIndex": 230,
+   "name": "Golden Twisted Rope Heart Hoop Earrings – Braided Love Heart Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "twisted rope hoops with heart detail"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95ce",
+   "sheetIndex": 231,
+   "name": "Golden Vintage Oval Pearl Stud Earrings – Bold Cushion Frame Pearl Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "cushion-frame oval pearl studs"
+  },
+  {
+   "productId": "6ae5fc23110927d6b917039d",
+   "sheetIndex": 232,
+   "name": "Golden Wavy Molten Hoop Earrings – Abstract Organic Shape Statement Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "wavy organic-shape hoops"
+  },
+  {
+   "productId": "6ae5fc23110927d6b9170395",
+   "sheetIndex": 233,
+   "name": "Sapphire Blue Zircon Bow Pearl Drop Earrings – Golden Double Chain Pearl Dangle Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "blue stone bow top with double chain and pearl drops"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95d0",
+   "sheetIndex": 234,
+   "name": "Silver Emerald Green Bow Stud Earrings – Round Green Zircon Ribbon Bow Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone bow stud with round green stone"
+  },
+  {
+   "productId": "6ae5fc23110927d6b91703b7",
+   "sheetIndex": 235,
+   "name": "Silver Emerald Green Leaf Wreath Stud Earrings – Zircon Laurel Statement Studs for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone laurel wreath studs with green marquise stones"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607e5",
+   "sheetIndex": 236,
+   "name": "Silver Triple Layer Chunky Hoop Earrings – Bold Stacked Hoops for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-WATERMARK",
+   "note": "silver stacked triple hoops; \"AURELIA DESIGN\" watermark on image"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec599b",
+   "sheetIndex": 237,
+   "name": "Beautiful Square Necklace and Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "square open pendant necklace with matching square drop earrings (model)"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5997",
+   "sheetIndex": 238,
+   "name": "Butterfly Necklace & Matching Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "crystal butterfly pendant with butterfly earrings (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d43",
+   "sheetIndex": 239,
+   "name": "Butterfly Necklace, Earrings & Bracelet Jewellery Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "butterfly pendant, butterfly studs and butterfly bracelet visible (model)"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec598f",
+   "sheetIndex": 240,
+   "name": "Butterfly Pendant Necklace & Drop Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black/gold butterfly pendant with butterfly drop earrings (model)"
+  },
+  {
+   "productId": "6ae60d870a2dd187de2a261a",
+   "sheetIndex": 241,
+   "name": "Classic 3-Piece Pearl Jewelry Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pearl necklace, pearl bracelet and pearl drop earrings (model)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd43",
+   "sheetIndex": 242,
+   "name": "Classic Round Crystal Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-CONTENT",
+   "note": "image shows necklace, stud earrings AND a matching bracelet; title mentions only necklace & earrings - confirm whether bracelet is included"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec598b",
+   "sheetIndex": 243,
+   "name": "Crystal Lock Pendant Necklace Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "lock pendant necklace with lock drop earrings (model)"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5991",
+   "sheetIndex": 244,
+   "name": "Cute Smiley Charm Necklace & Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "smiley circle pendant with matching earrings (model)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd45",
+   "sheetIndex": 245,
+   "name": "Elegant Artificial Jewellery Set – Necklace & Earrings",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "generic title; image shows silver-tone pendant and stud with square GREEN centre stone surrounded by clear crystals"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d4f",
+   "sheetIndex": 246,
+   "name": "Elegant Black Stone Jewellery Set for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "image shows black stone pendant necklace, black drop earrings and black stone ring (model)"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec599d",
+   "sheetIndex": 247,
+   "name": "Elegant Butterfly Necklace & Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rectangular bar pendant with black butterflies and matching earrings (model)"
+  },
+  {
+   "productId": "6ae60c2f67565d183477fbde",
+   "sheetIndex": 248,
+   "name": "Elegant Crystal Flower Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone crystal flower pendant and stud with red centre"
+  },
+  {
+   "productId": "6ae60c3267565d183477fbe4",
+   "sheetIndex": 249,
+   "name": "Elegant Crystal Pendant Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "round crystal in circular crystal frame, pendant and earring"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd3b",
+   "sheetIndex": 250,
+   "name": "Elegant Designer Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "generic \"Designer\"; image shows rose-gold-tone open square geometric pendant and earring"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5983",
+   "sheetIndex": 251,
+   "name": "Elegant Floral Circle Pendant Necklace Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black flower inside pearl-studded circle, pendant and earrings (model)"
+  },
+  {
+   "productId": "6ae60c3067565d183477fbe1",
+   "sheetIndex": 252,
+   "name": "Elegant Floral Tree Pendant Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "tree pendant and tree stud earring (rose-gold-tone)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd59",
+   "sheetIndex": 253,
+   "name": "Elegant Gold Necklace, Earrings & Bracelet Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-IP",
+   "note": "necklace, stud and bracelet each use an interlocking \"CD\" logo resembling a luxury brand trademark; legal/IP review"
+  },
+  {
+   "productId": "6ae60c3367565d183477fbe7",
+   "sheetIndex": 254,
+   "name": "Elegant Heart-Shaped Gold Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "puffy gold heart pendant and heart stud"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd41",
+   "sheetIndex": 255,
+   "name": "Elegant Leaf Charm Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-CONTENT",
+   "note": "title \"Leaf Charm\"; image shows crystal wreath pendant with gold bow and a rose-bud stud earring"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd5b",
+   "sheetIndex": 256,
+   "name": "Elegant Round Pendant Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-CONTENT",
+   "note": "round white pendant and stud showing an initial letter \"V\"; confirm whether other initials are offered"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95b6",
+   "sheetIndex": 257,
+   "name": "Emerald Green Stone Jewellery Set - Gold Necklace, Drop Earrings & Maang Tikka for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "green stone necklace, drop earrings and maang tikka"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd3d",
+   "sheetIndex": 258,
+   "name": "Floral Elegance Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-SIMILAR",
+   "note": "gold-tone crystal flower with red centre; same design family as #248 (silver-tone)"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5995",
+   "sheetIndex": 259,
+   "name": "Geometric Diamond Shape Jewelry Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "diamond-shape crystal pendant with matching drop earrings (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d49",
+   "sheetIndex": 260,
+   "name": "Gold-Tone Crystal Pendant Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "circular crystal pendant with matching earrings (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d47",
+   "sheetIndex": 261,
+   "name": "Gold-Tone Fan Necklace, Earrings & Ring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "fan-shaped pendant, earrings and ring visible (model)"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95d2",
+   "sheetIndex": 262,
+   "name": "Golden Green Four Leaf Clover Jewellery Set – Necklace, Bracelet, Earrings & Ring for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "green clover necklace, bracelet, studs and ring"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95d6",
+   "sheetIndex": 263,
+   "name": "Golden Phoenix Bird Pendant & Earrings Set – Zircon Wing Necklace with Hoop Drop Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-WATERMARK",
+   "note": "phoenix pendant & hoop earrings; \"XUPING\" brand watermark on image"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6080d",
+   "sheetIndex": 264,
+   "name": "Golden Puffy Heart Necklace, Earrings & Bracelet Set – 3 Piece Jewellery Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "puffy heart necklace, studs and bracelet"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95dc",
+   "sheetIndex": 265,
+   "name": "Golden Ruby Red Rose Pendant & Earrings Set – Red Zircon Rose Necklace with Drop Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-SIMILAR",
+   "note": "red rose pendant & drop earrings; very similar design to #269 - possible duplicate listing"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec598d",
+   "sheetIndex": 266,
+   "name": "Heart Crystal Necklace & Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "open crystal heart pendant and heart earrings (model)"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95b4",
+   "sheetIndex": 267,
+   "name": "Mint Green Kundan Pearl Jewellery Set – Choker, Chandbali Earrings & Maang Tikka",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "mint green & pearl choker, chandbali earrings, maang tikka"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5999",
+   "sheetIndex": 268,
+   "name": "Necklace & Matching Heart Earrings Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "crystal heart pendant with heart drop earrings (model)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6080f",
+   "sheetIndex": 269,
+   "name": "Red Rose Zircon Necklace & Earrings Set – Golden Jewellery Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-SIMILAR",
+   "note": "red rose pendant & red stone drop earrings; similar to #265"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd39",
+   "sheetIndex": 270,
+   "name": "Royal Pearl Sparkle Jewellery Set – 5 Piece Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-MISMATCH",
+   "note": "title says \"Pearl\"; image shows CLEAR CRYSTAL teardrop necklace, earrings, ring and bracelet - no pearls visible"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d45",
+   "sheetIndex": 271,
+   "name": "Ruby Red Pendant Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "red teardrop pendant and earrings (model)"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95ba",
+   "sheetIndex": 272,
+   "name": "Silver Crystal Choker Jewellery Set – Chandelier Earrings & Maang Tikka",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver crystal choker, chandelier earrings, maang tikka"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95be",
+   "sheetIndex": 273,
+   "name": "Silver Floral Pendant Crystal Bead Mala Necklace Set with Matching Earrings for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver floral pendant on crystal bead mala with matching earrings"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd3f",
+   "sheetIndex": 274,
+   "name": "Tree of Elegance Necklace & Earring Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "multicolour stone tree pendant and stud"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95cc",
+   "sheetIndex": 275,
+   "name": "Golden Rose Medallion Necklace & Bracelet Set – Vintage Oval Rose Pendant and Charm Bracelet for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-CONTENT",
+   "note": "title says Necklace & Bracelet Set; image shows only the rose medallion necklace"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d3b",
+   "sheetIndex": 276,
+   "name": "Classic Gold-Tone Red Stone Pendant Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "red stone pendant (model)"
+  },
+  {
+   "productId": "6ae60e3b8fd16fcfc11a2107",
+   "sheetIndex": 277,
+   "name": "Elegant Gold-Tone Layered Ruby Pendant Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "two-layer necklace with red drops (model)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd55",
+   "sheetIndex": 278,
+   "name": "Elegant Heart Pendant Gold Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "small heart pendant (model)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd57",
+   "sheetIndex": 279,
+   "name": "Elegant Multicolor Geometric Pendant Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "multicolour square stones geometric bar pendant (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d23",
+   "sheetIndex": 280,
+   "name": "Elegant Pearl Drop Star Pendant Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-MISMATCH",
+   "note": "title \"Pearl Drop Star Pendant\"; image shows a layered necklace with red stone pendant and crystal bar with red drops - no pearl or star visible"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d4b",
+   "sheetIndex": 281,
+   "name": "Gold & Black Pendant Necklace for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "black ring pendant (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d4d",
+   "sheetIndex": 282,
+   "name": "Gold-Plated Crystal Pendant Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-CLAIM",
+   "note": "crystal pendant OK; title claims \"Gold-Plated\" which cannot be verified from image"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d3d",
+   "sheetIndex": 283,
+   "name": "Gold-Tone Butterfly Layered Necklace with Black Charm",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "layered necklace with black stone and crystal butterfly (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d3f",
+   "sheetIndex": 284,
+   "name": "Gold-Tone Layered Necklace with Red Stone Drops",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "layered necklace with red stones and red drop fringe (model)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60805",
+   "sheetIndex": 285,
+   "name": "Golden Curved Bar Pendant Necklace – Minimal Smile Necklace for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "curved bar pendant"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b5195",
+   "sheetIndex": 286,
+   "name": "Golden Flower Pendant Necklace – Five Petal Blossom Pendant with Box Chain for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "flower pendant with crystal centre on box chain"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6080b",
+   "sheetIndex": 287,
+   "name": "Golden Ginkgo Leaf Pendant Necklace with Zircon Stone – Necklace for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "ginkgo leaf pendant with crystal"
+  },
+  {
+   "productId": "6ae5f3d63f4a141cb68b517d",
+   "sheetIndex": 288,
+   "name": "Golden Layered Figaro Chain Necklace Set of 4 – Multi-Length Link Chains for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "four layered figaro chains (model)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60807",
+   "sheetIndex": 289,
+   "name": "Golden Open Heart Knot Pendant Necklace – Snake Chain Necklace for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "open heart knot pendant on snake chain"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95ca",
+   "sheetIndex": 290,
+   "name": "Golden Puffy Heart Pendant Necklace – Minimal Polished Heart Charm Chain for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "small puffy heart on fine chain"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60809",
+   "sheetIndex": 291,
+   "name": "Golden Puffy Heart Pendant Necklace with Star Crystal – Necklace for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "puffy heart (locket-style) pendant with star-set crystal"
+  },
+  {
+   "productId": "6ae60bf571fb775057ec5993",
+   "sheetIndex": 292,
+   "name": "Layered Pearl & Butterfly Pendant Necklace Set",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "layered necklace with pearl bar, crystal teardrop and crystal butterfly (model)"
+  },
+  {
+   "productId": "6ae60d7d0633fee6a0808d41",
+   "sheetIndex": 293,
+   "name": "Traditional Gold-Tone Pearl Necklace",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "layered necklace: small heart pendant and crescent pendant with pearl border (model)"
+  },
+  {
+   "productId": "6ae60892176be9145445625d",
+   "sheetIndex": 294,
+   "name": "Blossom Duo Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "silver-tone open ring: pink round stone + light green pear stone (title \"Blossom Duo\" generic)"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd4b",
+   "sheetIndex": 295,
+   "name": "Blue Stone & Crystal Artificial Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone open ring with blue stone and clear crystal (worn)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6082f",
+   "sheetIndex": 296,
+   "name": "Celestial Star Sparkle Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone layered ring with star accents"
+  },
+  {
+   "productId": "6ae60892176be9145445624f",
+   "sheetIndex": 297,
+   "name": "Crystal & Emerald Elegance Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone open ring: green pear + clear round stone"
+  },
+  {
+   "productId": "6ae60892176be9145445624d",
+   "sheetIndex": 298,
+   "name": "Crystal Glow Duo Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "rose-gold-tone open ring: clear round + yellow pear stone"
+  },
+  {
+   "productId": "6ae60892176be91454456249",
+   "sheetIndex": 299,
+   "name": "Dual-Tone Gemstone Open Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "silver-tone open ring: green round + yellow pear stone"
+  },
+  {
+   "productId": "6ae60892176be9145445625f",
+   "sheetIndex": 300,
+   "name": "Dual-Tone Sparkle Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "IMPROVE",
+   "note": "rose-gold-tone open ring: clear round + pink pear stone"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60813",
+   "sheetIndex": 301,
+   "name": "Elegant Aqua Gemstone Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone open ring: aqua pear + clear round stone"
+  },
+  {
+   "productId": "6ae60892176be91454456255",
+   "sheetIndex": 302,
+   "name": "Elegant Bow Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone ring with bow and crystal band"
+  },
+  {
+   "productId": "6ae60892176be91454456253",
+   "sheetIndex": 303,
+   "name": "Elegant Butterfly Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone ring with two marquise crystals"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60831",
+   "sheetIndex": 304,
+   "name": "Elegant Butterfly Sparkle Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone pave butterfly ring"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60829",
+   "sheetIndex": 305,
+   "name": "Elegant Crown CZ Artificial Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone double band with crystal detail"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd31",
+   "sheetIndex": 306,
+   "name": "Elegant Crystal Bar Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone pave bar ring"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd37",
+   "sheetIndex": 307,
+   "name": "Elegant Double C Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-IP",
+   "note": "silver-tone ring with interlocking double-C logo resembling a luxury brand trademark"
+  },
+  {
+   "productId": "6ae60892176be91454456241",
+   "sheetIndex": 308,
+   "name": "Elegant Double Heart Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone double band with heart and bow"
+  },
+  {
+   "productId": "6ae60e3b8fd16fcfc11a2105",
+   "sheetIndex": 309,
+   "name": "Elegant Double Row Stone Ring for Women",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone band with rows of stones (worn)"
+  },
+  {
+   "productId": "6ae60892176be91454456259",
+   "sheetIndex": 310,
+   "name": "Elegant Double-Band Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone wrap band with crystals"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60833",
+   "sheetIndex": 311,
+   "name": "Elegant Double-Bloom Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone bypass ring with two crystal flowers"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60817",
+   "sheetIndex": 312,
+   "name": "Elegant Double-Line Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone multi-line band with crystal and bow centre"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60811",
+   "sheetIndex": 313,
+   "name": "Elegant Dual-Stone Artificial Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring: clear round + peach pear stone"
+  },
+  {
+   "productId": "6ae60892176be91454456257",
+   "sheetIndex": 314,
+   "name": "Elegant Floral Crystal Ring – Gold",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-IP",
+   "note": "title \"Floral Crystal Ring - Gold\"; image shows rose-gold-tone interlocking double-C logo ring (not floral) - mismatch and IP review"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd35",
+   "sheetIndex": 315,
+   "name": "Elegant Floral Crystal Ring – Silver",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone ring with marquise crystal flower"
+  },
+  {
+   "productId": "6ae60892176be91454456269",
+   "sheetIndex": 316,
+   "name": "Elegant Floral Double-Band Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone double band with crystal detail"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd2f",
+   "sheetIndex": 317,
+   "name": "Elegant Geometric Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone triple band with square crystal"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60827",
+   "sheetIndex": 318,
+   "name": "Elegant Gold-Tone Oval Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone ring with round pave and links"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6082b",
+   "sheetIndex": 319,
+   "name": "Elegant Golden Swan Artificial Jewellery Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone pave swan ring"
+  },
+  {
+   "productId": "6ae60892176be91454456243",
+   "sheetIndex": 320,
+   "name": "Elegant Golden Wave Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone wave ring (title says golden)"
+  },
+  {
+   "productId": "6ae60892176be9145445626d",
+   "sheetIndex": 321,
+   "name": "Elegant Heart Crystal Statement Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open crystal heart ring"
+  },
+  {
+   "productId": "6ae60892176be91454456265",
+   "sheetIndex": 322,
+   "name": "Elegant Infinity Bow Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone bow ring with crystal band"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60815",
+   "sheetIndex": 323,
+   "name": "Elegant Infinity Twist Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone infinity twist ring"
+  },
+  {
+   "productId": "6ae60892176be9145445626b",
+   "sheetIndex": 324,
+   "name": "Elegant Interlocking Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone interlocking infinity ring"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60837",
+   "sheetIndex": 325,
+   "name": "Elegant Leaf Sparkle Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone pave leaf ring"
+  },
+  {
+   "productId": "6ae60adc6975bfc5f20ebd33",
+   "sheetIndex": 326,
+   "name": "Elegant Open Circle Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring with heart outline and hexagon crystal"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6081d",
+   "sheetIndex": 327,
+   "name": "Elegant Open-Circle Statement Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone version of #326 design"
+  },
+  {
+   "productId": "6ae60892176be91454456251",
+   "sheetIndex": 328,
+   "name": "Elegant Open-Cuff Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone pave band"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60825",
+   "sheetIndex": 329,
+   "name": "Elegant Rose Gold CZ Open Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone open wrap ring with pave end"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6081f",
+   "sheetIndex": 330,
+   "name": "Elegant Rose-Gold Heart Double Band Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone layered ring with crystal heart"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60821",
+   "sheetIndex": 331,
+   "name": "Elegant Triple-Band Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone triple band with crystal bow centre"
+  },
+  {
+   "productId": "6ae60892176be9145445624b",
+   "sheetIndex": 332,
+   "name": "Emerald & Sunshine Duo Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring: green pear + yellow round stone"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60823",
+   "sheetIndex": 333,
+   "name": "Glamorous Gold-Tone Hexagon Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "pave hexagon ring; finish appears rose-gold-tone (title says gold-tone)"
+  },
+  {
+   "productId": "6ae5ed00be2548830ceb95b2",
+   "sheetIndex": 334,
+   "name": "Golden Baroque Pearl Ring - Adjustable Open Cuff Textured Gold Ring for Women with Free Gift Box",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-CLAIM",
+   "note": "gold-tone open cuff ring with baroque-style pearl; title promises \"Free Gift Box\" - remove unless confirmed"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6081b",
+   "sheetIndex": 335,
+   "name": "Heartbeat Love Gold-Tone Artificial Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone heartbeat line ring with crystal heart"
+  },
+  {
+   "productId": "6ae60892176be91454456267",
+   "sheetIndex": 336,
+   "name": "Modern Double Bar Crystal Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone wrap ring with pave bar and stones"
+  },
+  {
+   "productId": "6ae60892176be9145445625b",
+   "sheetIndex": 337,
+   "name": "Ocean Glow Gemstone Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring: two teal/blue stones"
+  },
+  {
+   "productId": "6ae60892176be91454456261",
+   "sheetIndex": 338,
+   "name": "Pink & Aqua Elegance Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring: aqua round + pink pear stone"
+  },
+  {
+   "productId": "6ae60892176be91454456245",
+   "sheetIndex": 339,
+   "name": "Pink & Crystal Blossom Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring: clear pear + pink round stone"
+  },
+  {
+   "productId": "6ae60892176be91454456247",
+   "sheetIndex": 340,
+   "name": "Pink Crystal Dual-Stone Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone open ring: pink round + light pink pear stone"
+  },
+  {
+   "productId": "6ae60892176be91454456263",
+   "sheetIndex": 341,
+   "name": "Royal Blue Crystal Butterfly Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "FLAG-MISMATCH",
+   "note": "title \"Royal Blue Crystal Butterfly Ring\"; image shows gold-tone open ring with clear round + blue pear stone - no butterfly visible"
+  },
+  {
+   "productId": "6ae60892176be9145445623f",
+   "sheetIndex": 342,
+   "name": "Royal Floral Sparkle Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "silver-tone crystal flower ring with pave band"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b6082d",
+   "sheetIndex": 343,
+   "name": "Royal Tiara Artificial Jewellery Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "rose-gold-tone crystal crown/tiara ring"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60835",
+   "sheetIndex": 344,
+   "name": "Sparkling Double-Flower Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-CHECK",
+   "note": "silver-tone ring with two pave motifs (shape reads as hearts/drops rather than flowers)"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60819",
+   "sheetIndex": 345,
+   "name": "Sparkling Heart Elegance Ring",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone open crystal heart ring"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b607ff",
+   "sheetIndex": 346,
+   "name": "Golden Chain Bracelet Watch for Women – Black Dial with Stone Bezel Quartz Watch",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK-CHECK",
+   "note": "gold-tone chain-link bracelet watch, black dial, crystal bezel; ring and perfume props in photo - confirm not included"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60803",
+   "sheetIndex": 347,
+   "name": "Golden Chain Link Bracelet Watch for Women – Asymmetric Dial Quartz Watch",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone U-link bracelet watch with asymmetric (triangular) black dial"
+  },
+  {
+   "productId": "6ae6076fe7cc26ba80b60801",
+   "sheetIndex": 348,
+   "name": "XIMILI Golden Bracelet Watch for Women – Black Dial with Stone Bezel & U-Link Chain",
+   "imagesInspected": 1,
+   "kind": "jewellery",
+   "verdict": "OK",
+   "note": "gold-tone U-link bracelet watch, black dial, crystal bezel; XIMILI legible on dial; image text \"Boxes not included\""
+  }
+ ]
+}

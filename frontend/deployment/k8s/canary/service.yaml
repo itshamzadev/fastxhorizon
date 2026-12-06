@@ -1,0 +1,45 @@
+﻿---
+# Frontend Service - Routes to both stable and canary based on weights
+apiVersion: v1
+kind: Service
+metadata:
+  name: FASTXHORIZON-electronics-frontend
+  namespace: FASTXHORIZON-ecommerce
+  labels:
+    app: FASTXHORIZON-electronics
+    component: frontend
+spec:
+  type: LoadBalancer
+  selector:
+    app: FASTXHORIZON-electronics
+    component: frontend
+    # No version selector - will route to both stable and canary
+  ports:
+  - name: http
+    port: 80
+    targetPort: 3000
+    protocol: TCP
+  sessionAffinity: None  # Required for proper canary distribution
+
+---
+# Backend Service - Routes to both stable and canary based on weights
+apiVersion: v1
+kind: Service
+metadata:
+  name: FASTXHORIZON-electronics-backend
+  namespace: FASTXHORIZON-ecommerce
+  labels:
+    app: FASTXHORIZON-electronics
+    component: backend
+spec:
+  type: LoadBalancer
+  selector:
+    app: FASTXHORIZON-electronics
+    component: backend
+    # No version selector - will route to both stable and canary
+  ports:
+  - name: http
+    port: 80
+    targetPort: 5000
+    protocol: TCP
+  sessionAffinity: None  # Required for proper canary distribution

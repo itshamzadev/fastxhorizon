@@ -1,0 +1,29 @@
+﻿---
+# Pod Disruption Budget for Frontend
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: FASTXHORIZON-electronics-frontend-pdb
+  namespace: FASTXHORIZON-ecommerce
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: FASTXHORIZON-electronics
+      component: frontend
+  unhealthyPodEvictionPolicy: AlwaysAllow
+
+---
+# Pod Disruption Budget for Backend
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: FASTXHORIZON-electronics-backend-pdb
+  namespace: FASTXHORIZON-ecommerce
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: FASTXHORIZON-electronics
+      component: backend
+  unhealthyPodEvictionPolicy: AlwaysAllow

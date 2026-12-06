@@ -1,0 +1,6 @@
+/*
+ * Storefront styles live in styles/design-system.css (single theme).
+ * This file is kept because several modules import it; it intentionally
+ * holds no rules so legacy styles cannot override the design system.
+ * Fonts are loaded from public/index.html (preconnect + stylesheet link).
+ */

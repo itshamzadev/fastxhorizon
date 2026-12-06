@@ -1,0 +1,80 @@
+import * as React from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { CircularProgress } from '@mui/material';
+import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
+import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import { apiClient } from '../services/apiClient';
+import { getCustomerToken } from '../services/wishlist';
+import { useNotifier } from '../context/NotificationProvider';
+import { EmptyState } from '../components/ui';
+import MyPayments from '../components/payments/MyPayments';
+
+/** Customer account hub: profile summary and shortcuts. */
+export default function Account() {
+  const navigate = useNavigate();
+  const { notify } = useNotifier();
+  const token = getCustomerToken();
+  const [profile, setProfile] = React.useState(null);
+  const [loading, setLoading] = React.useState(Boolean(token));
+  const lastOrder = React.useMemo(() => { try { return JSON.parse(localStorage.getItem('fastxhorizonLastOrder') || 'null'); } catch (_) { return null; } }, []);
+
+  React.useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    apiClient.get('auth/me')
+      .then(({ data }) => { if (active) setProfile(data?.data || null); })
+      .catch(() => { if (active) setProfile(null); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [token]);
+
+  const signOut = () => {
+    sessionStorage.removeItem('MERNEcommerceToken');
+    notify({ severity: 'success', message: 'Signed out successfully.' });
+    navigate('/');
+  };
+
+  if (!token) {
+    return (
+      <div className="fx-container fx-page">
+        <EmptyState icon={<PersonOutlineRoundedIcon />} title="Sign in to your account" text="Sign in to check out, keep your wishlist in sync and see your latest order reference."
+          actions={<><RouterLink to="/login?returnTo=%2Faccount" className="fx-btn">Sign in</RouterLink><RouterLink to="/register" className="fx-btn fx-btn--ghost">Create account</RouterLink></>} />
+      </div>
+    );
+  }
+
+  if (loading) return <div className="fx-route-loading"><CircularProgress sx={{ color: 'var(--fx-ink)' }} /><span>Loading your account…</span></div>;
+
+  const firstName = String(profile?.name || '').trim().split(/\s+/)[0];
+  return (
+    <div className="fx-container fx-page">
+      <header className="fx-page-head" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'end' }}>
+        <div style={{ display: 'grid', gap: 10 }}>
+          <span className="fx-eyebrow">My account</span>
+          <h1 className="fx-h1">{firstName ? `Hello, ${firstName}` : 'Your account'}</h1>
+          {profile?.email && <p className="fx-lead">Signed in as {profile.email}</p>}
+        </div>
+        <button type="button" className="fx-btn fx-btn--ghost fx-btn--sm" onClick={signOut}>Sign out</button>
+      </header>
+
+      <div className="fx-account">
+        {lastOrder?.orderNumber && (
+          <div className="fx-account__card">
+            <ReceiptLongOutlinedIcon />
+            <h2>Latest order</h2>
+            <p>Order number <strong style={{ color: 'var(--fx-ink)' }}>#{lastOrder.orderNumber}</strong> (placed on this device). Contact support with this number for any update.</p>
+          </div>
+        )}
+        <RouterLink to="/wishlist" className="fx-account__card"><FavoriteBorderRoundedIcon /><h2>Wishlist</h2><p>The pieces you have saved for later.</p></RouterLink>
+        <RouterLink to="/cart" className="fx-account__card"><ShoppingBagOutlinedIcon /><h2>Shopping bag</h2><p>Review your bag and continue to checkout.</p></RouterLink>
+        <RouterLink to="/support" className="fx-account__card"><SupportAgentOutlinedIcon /><h2>Customer support</h2><p>Help with products, orders, payments and delivery.</p></RouterLink>
+        <RouterLink to="/shipping-returns" className="fx-account__card"><LocalShippingOutlinedIcon /><h2>Shipping &amp; returns</h2><p>Delivery, damaged-item and refund information.</p></RouterLink>
+      </div>
+      <MyPayments />
+    </div>
+  );
+}

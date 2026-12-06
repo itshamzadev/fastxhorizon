@@ -1,0 +1,128 @@
+# FASTXHORIZON .gitignore
+# Everything listed here stays on the local disk; it is only kept out of Git.
+
+# --- Secrets and credentials ---------------------------------------------
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*.ppk
+credentials*.json
+service-account*.json
+*secret*.json
+.netrc
+
+# --- Database dumps, backups and exports (may contain customer data) -----
+/FXH_FULL_BACKUP/
+**/FXH_FULL_BACKUP/
+**/backups/
+dump/
+mongodump*/
+*.bson
+*.ejson
+*.archive
+*.archive.gz
+*.sqlite
+*.sqlite-*
+*.db
+*.bak
+*.backup*
+*.dump
+**/catalog-export*.json
+**/*yourmart*.csv
+**/*supplier*.csv
+**/*customer*.csv
+**/*orders*.csv
+
+# --- Customer uploads and private evidence --------------------------------
+backend/data/private/
+backend/storage/
+/storage/
+**/uploads/
+**/payment-proof/
+**/private-arrangement-evidence/
+e2e/.private-evidence/
+
+# --- Product media and raw supplier photos ---------------------------------
+# Served in production from the persistent mount (MEDIA_STORAGE_ROOT), copied
+# with rsync, never through Git.
+backend/data/media/products/
+backend/data/media/originals/
+backend/data/media/variants/
+/21 to 145/
+/BinNoor Fab 1-20/
+/New Winter Collection/
+fxh-stock-management-software/media/
+
+# --- Local-only archives, migration packages and reference material --------
+/others/
+backend/others/
+/_archive/
+backend/faiss_stores/
+# Root-level screenshots duplicate the copies used in frontend/public.
+/*.png
+
+# --- Script output (re-generated, may contain database ids) ----------------
+backend/scripts/winter-collection/out/
+backend/scripts/catalog-upgrade/out/*
+!backend/scripts/catalog-upgrade/out/plan-v35.json
+# Contain real bank/wallet account numbers and IBANs; the repository is public.
+backend/scripts/configure-manual-payments-local.js
+backend/__tests__/manualPayments.spec.js
+# Local-only demo seeders and fixtures.
+backend/scripts/add-local-demo-products.js
+frontend/public/demo-products.local.js
+orders-app/
+
+# --- Dependencies and build output -----------------------------------------
+node_modules/
+dist/
+build/
+fxh-stock-management-software/dist-electron/
+fxh-stock-management-software/release/
+fxh-stock-management-software/.vite/
+*.tsbuildinfo
+
+# --- Tests and QA artifacts ---------------------------------------------------
+coverage/
+test-results/
+playwright-report/
+qa-screenshots/
+e2e/report/
+e2e/artifacts/
+
+# --- Archives and temporary files ------------------------------------------
+*.zip
+*.tar
+*.gz
+*.7z
+*.rar
+*.partial
+*.tmp
+*.temp
+*.swp
+*~
+tmp/
+temp/
+*.log
+npm-debug.log*
+
+# --- Editors, OS and local tooling ------------------------------------------
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,324 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Shop snapshot matches the rendered markup (loaded, empty products) 1`] = `
+<DocumentFragment>
+  <div
+    class="fx-container fx-shop"
+  >
+    <header
+      class="fx-shop__head"
+    >
+      <h1
+        class="fx-h1"
+      >
+        Shop
+      </h1>
+      <p
+        class="fx-lead"
+      >
+        Designer suits, fine jewellery, beauty and personal care, and watches. Filter by category, label and availability.
+      </p>
+    </header>
+    <div
+      class="fx-shop__bar"
+    >
+      <div
+        class="fx-shop__bar-left"
+      >
+        <button
+          class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeSmall MuiButton-outlinedSizeSmall MuiButton-colorPrimary fx-shop__filter-btn css-1o8f3o-MuiButtonBase-root-MuiButton-root"
+          tabindex="0"
+          type="button"
+        >
+          <span
+            class="MuiButton-icon MuiButton-startIcon MuiButton-iconSizeSmall css-y6rp3m-MuiButton-startIcon"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="TuneRoundedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M3 18c0 .55.45 1 1 1h5v-2H4c-.55 0-1 .45-1 1M3 6c0 .55.45 1 1 1h9V5H4c-.55 0-1 .45-1 1m10 14v-1h7c.55 0 1-.45 1-1s-.45-1-1-1h-7v-1c0-.55-.45-1-1-1s-1 .45-1 1v4c0 .55.45 1 1 1s1-.45 1-1M7 10v1H4c-.55 0-1 .45-1 1s.45 1 1 1h3v1c0 .55.45 1 1 1s1-.45 1-1v-4c0-.55-.45-1-1-1s-1 .45-1 1m14 2c0-.55-.45-1-1-1h-9v2h9c.55 0 1-.45 1-1m-5-3c.55 0 1-.45 1-1V7h3c.55 0 1-.45 1-1s-.45-1-1-1h-3V4c0-.55-.45-1-1-1s-1 .45-1 1v4c0 .55.45 1 1 1"
+              />
+            </svg>
+          </span>
+          Filters
+          <span
+            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+          />
+        </button>
+        <span
+          class="fx-shop__count"
+        >
+          Loading products…
+        </span>
+      </div>
+      <div
+        class="fx-shop__bar-right"
+      >
+        <div
+          class="MuiFormControl-root fx-shop__sort css-1nrlq1o-MuiFormControl-root"
+        >
+          <div
+            class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-formControl MuiInputBase-sizeSmall css-1yk1gt9-MuiInputBase-root-MuiOutlinedInput-root-MuiSelect-root"
+          >
+            <div
+              aria-controls=":r0:"
+              aria-expanded="false"
+              aria-haspopup="listbox"
+              aria-label="Sort products"
+              class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputSizeSmall css-jedpe8-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input"
+              role="combobox"
+              tabindex="0"
+            >
+              Sort: Recommended
+            </div>
+            <input
+              aria-hidden="true"
+              aria-invalid="false"
+              class="MuiSelect-nativeInput css-yf8vq0-MuiSelect-nativeInput"
+              tabindex="-1"
+              value="featured"
+            />
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium MuiSelect-icon MuiSelect-iconOutlined css-hfutr2-MuiSvgIcon-root-MuiSelect-icon"
+              data-testid="ArrowDropDownIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M7 10l5 5 5-5z"
+              />
+            </svg>
+            <fieldset
+              aria-hidden="true"
+              class="MuiOutlinedInput-notchedOutline css-r01yff-MuiNotchedOutlined-root-MuiOutlinedInput-notchedOutline"
+            >
+              <legend
+                class="css-1whs34k-MuiNotchedOutlined-root"
+              >
+                <span
+                  class="notranslate"
+                >
+                  ​
+                </span>
+              </legend>
+            </fieldset>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div
+      class="fx-shop__layout"
+    >
+      <aside
+        aria-label="Filters"
+        class="fx-shop__aside"
+      >
+        <div
+          class="fx-filters"
+        >
+          <div
+            class="fx-filter"
+          >
+            <h2
+              class="fx-filter__title"
+            >
+              Availability
+            </h2>
+            <div
+              class="fx-filter__chips"
+            >
+              <button
+                aria-pressed="true"
+                class="fx-pill"
+                type="button"
+              >
+                All
+              </button>
+              <button
+                aria-pressed="false"
+                class="fx-pill"
+                type="button"
+              >
+                In stock
+              </button>
+            </div>
+          </div>
+          <div
+            aria-label="Shop categories"
+            class="fx-filter"
+          >
+            <h2
+              class="fx-filter__title"
+            >
+              Categories
+            </h2>
+            <ul
+              class="fx-filter__list"
+            >
+              <li>
+                <button
+                  aria-current="true"
+                  class="fx-filter__option"
+                  type="button"
+                >
+                  All
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+      <div
+        class="fx-shop__results"
+        style="min-width: 0;"
+      >
+        <div
+          aria-busy="true"
+          aria-label="Loading products"
+          role="progressbar"
+        >
+          <ul
+            aria-hidden="true"
+            class="fx-grid"
+          >
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+            <li
+              class="fx-skeleton-card"
+            >
+              <span
+                class="fx-skeleton"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line"
+              />
+              <span
+                class="fx-skeleton fx-skeleton--line fx-skeleton--short"
+              />
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</DocumentFragment>
+`;

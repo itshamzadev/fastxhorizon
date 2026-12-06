@@ -1,0 +1,316 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`NavigationBar snapshot matches the rendered markup 1`] = `
+<DocumentFragment>
+  <header
+    class="fx-header"
+  >
+    <div
+      class="fx-container fx-header__bar"
+    >
+      <div
+        style="display: flex; align-items: center;"
+      >
+        <button
+          aria-label="Open navigation menu"
+          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__menu css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          tabindex="0"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+            data-testid="MenuRoundedIcon"
+            focusable="false"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M4 18h16c.55 0 1-.45 1-1s-.45-1-1-1H4c-.55 0-1 .45-1 1s.45 1 1 1m0-5h16c.55 0 1-.45 1-1s-.45-1-1-1H4c-.55 0-1 .45-1 1s.45 1 1 1M3 7c0 .55.45 1 1 1h16c.55 0 1-.45 1-1s-.45-1-1-1H4c-.55 0-1 .45-1 1"
+            />
+          </svg>
+          <span
+            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+          />
+        </button>
+        <a
+          aria-label="FastXHorizon home"
+          class="fx-header__logo fx-header__desktop-only"
+          href="/"
+        >
+          <img
+            alt="FastXHorizon"
+            height="61"
+            src="/fastxhorizon-logo-400.webp"
+            width="184"
+          />
+        </a>
+      </div>
+      <a
+        aria-label="FastXHorizon home"
+        class="fx-header__logo fx-header__mobile-logo"
+        href="/"
+        style="justify-self: center;"
+      >
+        <img
+          alt="FastXHorizon"
+          height="61"
+          src="/fastxhorizon-logo-400.webp"
+          width="184"
+        />
+      </a>
+      <div
+        class="fx-header__actions"
+      >
+        <button
+          aria-expanded="false"
+          aria-label="Search products"
+          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__search-toggle css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          tabindex="0"
+          type="button"
+        >
+          <svg
+            aria-hidden="true"
+            class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+            data-testid="SearchRoundedIcon"
+            focusable="false"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M15.5 14h-.79l-.28-.27c1.2-1.4 1.82-3.31 1.48-5.34-.47-2.78-2.79-5-5.59-5.34-4.23-.52-7.79 3.04-7.27 7.27.34 2.8 2.56 5.12 5.34 5.59 2.03.34 3.94-.28 5.34-1.48l.27.28v.79l4.25 4.25c.41.41 1.08.41 1.49 0 .41-.41.41-1.08 0-1.49zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"
+            />
+          </svg>
+          <span
+            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+          />
+        </button>
+        <a
+          aria-label="Sign in"
+          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__desktop-only css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-mui-internal-clone-element="true"
+          href="/login"
+          tabindex="0"
+        >
+          <svg
+            aria-hidden="true"
+            class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+            data-testid="PersonOutlineRoundedIcon"
+            focusable="false"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 5.9c1.16 0 2.1.94 2.1 2.1s-.94 2.1-2.1 2.1S9.9 9.16 9.9 8s.94-2.1 2.1-2.1m0 9c2.97 0 6.1 1.46 6.1 2.1v1.1H5.9V17c0-.64 3.13-2.1 6.1-2.1M12 4C9.79 4 8 5.79 8 8s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4m0 9c-2.67 0-8 1.34-8 4v2c0 .55.45 1 1 1h14c.55 0 1-.45 1-1v-2c0-2.66-5.33-4-8-4"
+            />
+          </svg>
+          <span
+            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+          />
+        </a>
+        <a
+          aria-label="Wishlist"
+          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__desktop-only css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-mui-internal-clone-element="true"
+          href="/wishlist"
+          tabindex="0"
+        >
+          <span
+            class="MuiBadge-root css-1c32n2y-MuiBadge-root"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="FavoriteBorderRoundedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M19.66 3.99c-2.64-1.8-5.9-.96-7.66 1.1-1.76-2.06-5.02-2.91-7.66-1.1-1.4.96-2.28 2.58-2.34 4.29-.14 3.88 3.3 6.99 8.55 11.76l.1.09c.76.69 1.93.69 2.69-.01l.11-.1c5.25-4.76 8.68-7.87 8.55-11.75-.06-1.7-.94-3.32-2.34-4.28M12.1 18.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05"
+              />
+            </svg>
+            <span
+              class="MuiBadge-badge MuiBadge-standard MuiBadge-invisible MuiBadge-anchorOriginTopRight MuiBadge-anchorOriginTopRightCircular MuiBadge-overlapCircular css-2v5rxe-MuiBadge-badge"
+            >
+              0
+            </span>
+          </span>
+          <span
+            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+          />
+        </a>
+        <a
+          aria-label="Shopping bag, 0 items"
+          class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-mui-internal-clone-element="true"
+          href="/cart"
+          tabindex="0"
+        >
+          <span
+            class="MuiBadge-root css-1c32n2y-MuiBadge-root"
+          >
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="ShoppingBagOutlinedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M18 6h-2c0-2.21-1.79-4-4-4S8 3.79 8 6H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2m-6-2c1.1 0 2 .9 2 2h-4c0-1.1.9-2 2-2m6 16H6V8h2v2c0 .55.45 1 1 1s1-.45 1-1V8h4v2c0 .55.45 1 1 1s1-.45 1-1V8h2z"
+              />
+            </svg>
+            <span
+              class="MuiBadge-badge MuiBadge-standard MuiBadge-invisible MuiBadge-anchorOriginTopRight MuiBadge-anchorOriginTopRightCircular MuiBadge-overlapCircular css-2v5rxe-MuiBadge-badge"
+            >
+              0
+            </span>
+          </span>
+          <span
+            class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+          />
+        </a>
+      </div>
+      <div
+        class="fx-header__search"
+      >
+        <form
+          class="fx-search"
+          role="search"
+        >
+          <svg
+            aria-hidden="true"
+            class="MuiSvgIcon-root MuiSvgIcon-fontSizeSmall css-ptiqhd-MuiSvgIcon-root"
+            data-testid="SearchRoundedIcon"
+            focusable="false"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M15.5 14h-.79l-.28-.27c1.2-1.4 1.82-3.31 1.48-5.34-.47-2.78-2.79-5-5.59-5.34-4.23-.52-7.79 3.04-7.27 7.27.34 2.8 2.56 5.12 5.34 5.59 2.03.34 3.94-.28 5.34-1.48l.27.28v.79l4.25 4.25c.41.41 1.08.41 1.49 0 .41-.41.41-1.08 0-1.49zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14"
+            />
+          </svg>
+          <div
+            class="MuiInputBase-root MuiInputBase-colorPrimary css-1le28he-MuiInputBase-root"
+          >
+            <input
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-label="Search products"
+              class="MuiInputBase-input css-yz9k0d-MuiInputBase-input"
+              placeholder="Search suits, jewellery, skincare…"
+              role="combobox"
+              type="text"
+              value=""
+            />
+          </div>
+        </form>
+      </div>
+    </div>
+    <nav
+      aria-label="Primary navigation"
+      class="fx-nav"
+    >
+      <ul
+        class="fx-container fx-nav__list"
+      >
+        <li
+          class="fx-nav__item"
+        >
+          <a
+            class="fx-nav__link"
+            href="/collections/new-winter-collection"
+          >
+            Winter Collection
+          </a>
+        </li>
+        <li
+          class="fx-nav__item"
+        >
+          <a
+            aria-expanded="false"
+            aria-haspopup="true"
+            class="fx-nav__link"
+            href="/shop?categoryPath=clothing"
+          >
+            Clothing
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="ExpandMoreRoundedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M15.88 9.29 12 13.17 8.12 9.29a.9959.9959 0 0 0-1.41 0c-.39.39-.39 1.02 0 1.41l4.59 4.59c.39.39 1.02.39 1.41 0l4.59-4.59c.39-.39.39-1.02 0-1.41-.39-.38-1.03-.39-1.42 0"
+              />
+            </svg>
+          </a>
+        </li>
+        <li
+          class="fx-nav__item"
+        >
+          <a
+            aria-expanded="false"
+            aria-haspopup="true"
+            class="fx-nav__link"
+            href="/shop?categoryPath=jewellery"
+          >
+            Jewellery
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="ExpandMoreRoundedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M15.88 9.29 12 13.17 8.12 9.29a.9959.9959 0 0 0-1.41 0c-.39.39-.39 1.02 0 1.41l4.59 4.59c.39.39 1.02.39 1.41 0l4.59-4.59c.39-.39.39-1.02 0-1.41-.39-.38-1.03-.39-1.42 0"
+              />
+            </svg>
+          </a>
+        </li>
+        <li
+          class="fx-nav__item"
+        >
+          <a
+            aria-expanded="false"
+            aria-haspopup="true"
+            class="fx-nav__link"
+            href="/shop?categoryPath=beauty-personal-care"
+          >
+            Beauty & Personal Care
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="ExpandMoreRoundedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M15.88 9.29 12 13.17 8.12 9.29a.9959.9959 0 0 0-1.41 0c-.39.39-.39 1.02 0 1.41l4.59 4.59c.39.39 1.02.39 1.41 0l4.59-4.59c.39-.39.39-1.02 0-1.41-.39-.38-1.03-.39-1.42 0"
+              />
+            </svg>
+          </a>
+        </li>
+        <li
+          class="fx-nav__item"
+        >
+          <a
+            class="fx-nav__link"
+            href="/shop?categoryPath=watches"
+          >
+            Watches
+          </a>
+        </li>
+        <li
+          class="fx-nav__item"
+        >
+          <a
+            class="fx-nav__link"
+            href="/shop"
+          >
+            Shop All
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </header>
+</DocumentFragment>
+`;

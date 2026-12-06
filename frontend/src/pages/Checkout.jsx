@@ -1,0 +1,222 @@
+import React, { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Alert, Checkbox, CircularProgress } from '@mui/material';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
+import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import CheckoutForm from '../components/CheckoutForm';
+import { useNotifier } from '../context/NotificationProvider';
+import { apiClient, withRetry } from '../services/apiClient';
+import { formatPrice } from '../utils/currency';
+import { optimizedMediaUrl } from '../utils/media';
+import { trackCartEvent } from '../analytics/tiktokEvents';
+import { identifyTikTokCustomer } from '../analytics/tiktokPixel';
+import { hasMetaConsent } from '../analytics/metaPixel';
+import { trackMetaCart } from '../analytics/metaEvents';
+import { isAvailabilityBased, isSupplierBased } from '../utils/catalog';
+
+const STEPS = ['Delivery details', 'Payment type', 'Payment method', 'Review & place order'];
+const keyOf = item => item?.cartKey || item?._id || item?.id;
+
+function Checkout({ cartItems = [], onOrderComplete }) {
+  const navigate = useNavigate();
+  const [orderCreated, setOrderCreated] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [checkoutStep, setCheckoutStep] = useState(1);
+  const { notify } = useNotifier();
+  const idempotencyKeyRef = useRef(null);
+  const [selectedItems, setSelectedItems] = useState(() => new Set(cartItems.map(keyOf).filter(Boolean)));
+
+  const handleSubmit = async formData => {
+    if (!selectedItems.size) {
+      notify({ severity: 'warning', message: 'Select at least one item before checking out.' });
+      return;
+    }
+    const itemsToPurchase = cartItems.filter(item => { const id = keyOf(item); return id && selectedItems.has(id); });
+    if (!itemsToPurchase.length) {
+      notify({ severity: 'warning', message: 'Selected items are unavailable. Please refresh your cart.' });
+      return;
+    }
+
+    setLoading(true);
+    setErrorMessage('');
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = window.crypto?.randomUUID?.() || `checkout-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+
+    try {
+      const orderPayload = {
+        ...formData,
+        marketingConsent: hasMetaConsent(),
+        idempotencyKey: idempotencyKeyRef.current,
+        items: itemsToPurchase
+          .map(item => ({
+            productId: item._id || item.id,
+            variantId: item.selectedVariantId || item.selectedVariant?._id || item.selectedVariant?.id || undefined,
+            quantity: item.quantity || 1,
+          }))
+          .filter(item => item.productId),
+      };
+
+      if (!orderPayload.items.length) {
+        setLoading(false);
+        notify({ severity: 'error', message: 'Unable to place order: missing product information.' });
+        return;
+      }
+
+      const { data } = await withRetry(() => apiClient.post('checkout/create-order', orderPayload));
+
+      const normalizedEmail = formData.email?.trim() || '';
+      const orderItems = Array.isArray(data?.items) && data.items.length ? data.items : itemsToPurchase;
+      const orderEventId = data?.orderNumber ? `order:${data.orderNumber}` : `order:created:${Date.now()}`;
+      void identifyTikTokCustomer({ email: normalizedEmail });
+      trackCartEvent('PlaceAnOrder', orderItems, orderEventId);
+      trackMetaCart('OrderPlaced', orderItems, orderEventId, { order_id: data?.orderNumber || undefined });
+      if (data?.paymentStatus === 'verified' || data?.paymentLifecycle === 'VERIFIED') {
+        trackCartEvent('Purchase', orderItems, `${orderEventId}:purchase`, { payment_status: 'verified', payment_lifecycle: 'VERIFIED' });
+        trackCartEvent('CompletePayment', orderItems, `${orderEventId}:complete-payment`, { payment_status: 'verified', payment_lifecycle: 'VERIFIED' });
+        trackMetaCart('Purchase', orderItems, `${orderEventId}:purchase`, { payment_status: 'verified', order_id: data?.orderNumber || undefined });
+      }
+
+      setLoading(false);
+      setOrderCreated(true);
+      onOrderComplete?.();
+
+      if (data?.orderNumber) {
+        try {
+          localStorage.setItem('fastxhorizonLastOrder', JSON.stringify({ orderNumber: data.orderNumber, email: normalizedEmail }));
+        } catch (storageError) {
+          console.warn('Unable to persist last order reference', storageError);
+        }
+      }
+
+      notify({ severity: 'success', message: 'Order placed successfully! Redirecting…' });
+      if (Array.isArray(data?.quantityAdjustments) && data.quantityAdjustments.length) {
+        notify({ severity: 'info', message: 'Your order was adjusted to the available stock quantity.' });
+      }
+
+      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null } });
+    } catch (error) {
+      console.error('Error creating order:', error);
+      setLoading(false);
+      const message = error?.response?.data?.error || error?.response?.data?.message || (error?.response?.status === 413 ? 'Payment evidence is too large. Please use a smaller screenshot or enter the TID instead.' : error?.response?.status === 409 ? 'This order could not be confirmed because the selected item is no longer available. Please refresh your cart and try again.' : 'Something went wrong while placing your order.');
+      setErrorMessage(message);
+      notify({ severity: 'error', message });
+    }
+  };
+
+  const itemsToShow = cartItems.filter(item => { const id = keyOf(item); return id && selectedItems.has(id); });
+  const total = itemsToShow.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
+  const confirmFirst = itemsToShow.some(item => isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item));
+  React.useEffect(() => {
+    if (itemsToShow.length) {
+      const eventId = `checkout:${itemsToShow.map(item => item._id || item.id).sort().join(',')}`;
+      trackCartEvent('InitiateCheckout', itemsToShow, eventId);
+      trackMetaCart('InitiateCheckout', itemsToShow, eventId);
+    }
+  }, [itemsToShow]);
+  const allSelected = cartItems.length > 0 && cartItems.every(item => selectedItems.has(keyOf(item)));
+
+  const toggleItem = id => {
+    if (!id) return;
+    setSelectedItems(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  };
+  const toggleAll = () => {
+    setSelectedItems(prev => (prev.size === cartItems.length ? new Set() : new Set(cartItems.map(keyOf).filter(Boolean))));
+  };
+
+  return (
+    <div className="fx-container fx-page">
+      <header className="fx-page-head">
+        <span className="fx-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><LockOutlinedIcon sx={{ fontSize: 15 }} />Secure checkout</span>
+        <h1 className="fx-h1">Checkout</h1>
+      </header>
+
+      <ol className="fx-stepper" aria-label="Checkout progress">
+        {STEPS.map((label, index) => {
+          const state = index + 1 < checkoutStep ? 'done' : index + 1 === checkoutStep ? 'current' : 'todo';
+          return <li key={label} data-state={state} aria-current={state === 'current' ? 'step' : undefined}><span>{label}</span></li>;
+        })}
+      </ol>
+
+      {orderCreated ? (
+        <div className="fx-empty">
+          <span className="fx-empty__icon"><ShoppingBagOutlinedIcon /></span>
+          <h2>Thank you for your order!</h2>
+          <p>Your order has been received. Redirecting you to the confirmation page.</p>
+        </div>
+      ) : (
+        <div className="fx-checkout">
+          <section aria-label="Checkout details">
+            {cartItems.length > 0 && (
+              <details className="fx-details">
+                <summary>
+                  <span>Items in this order ({itemsToShow.length}/{cartItems.length} selected)</span>
+                  <ExpandMoreRoundedIcon />
+                </summary>
+                <div className="fx-details__body">
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, color: 'var(--fx-muted)' }}>
+                    <Checkbox size="small" checked={allSelected} indeterminate={selectedItems.size > 0 && !allSelected} onChange={toggleAll} inputProps={{ 'aria-label': allSelected ? 'Deselect all items' : 'Select all items' }} />
+                    Select all
+                  </label>
+                  <ul className="fx-select-list">
+                    {cartItems.map(item => {
+                      const id = keyOf(item);
+                      if (!id) return null;
+                      const image = item.image || item.images?.[0];
+                      return (
+                        <li key={id}>
+                          <Checkbox size="small" checked={selectedItems.has(id)} onChange={() => toggleItem(id)} inputProps={{ 'aria-label': `Include ${item.name}` }} />
+                          {image ? <img src={optimizedMediaUrl(image, 120)} alt="" /> : <span className="fx-summary__ph" />}
+                          <span>{item.name}</span>
+                          <b>{formatPrice(item.price || 0)}</b>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {selectedItems.size === 0 && <p className="fx-small">No items selected. Choose at least one item to proceed.</p>}
+                </div>
+              </details>
+            )}
+
+            <div className="fx-panel">
+              {loading && <CircularProgress size={22} sx={{ mb: 2, color: 'var(--fx-ink)' }} />}
+              {errorMessage && <Alert severity="error" sx={{ mb: 3 }}>{errorMessage}</Alert>}
+              <CheckoutForm onSubmit={handleSubmit} submitting={loading} cartItems={itemsToShow} onStepChange={setCheckoutStep} />
+              <p className="fx-small" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '20px 0 0' }}><LockOutlinedIcon sx={{ fontSize: 16 }} />Your details are transmitted securely. Payment evidence is reviewed by our team.</p>
+            </div>
+          </section>
+
+          <aside className="fx-summary fx-summary--sticky" aria-label="Order summary">
+            <h2>Order summary</h2>
+            <span className="fx-small">{itemsToShow.length} selected item{itemsToShow.length !== 1 ? 's' : ''}</span>
+            <ul className="fx-summary__items">
+              {itemsToShow.map(item => {
+                const image = item.image || item.images?.[0];
+                return (
+                  <li key={keyOf(item)} className="fx-summary__item">
+                    {image ? <img src={optimizedMediaUrl(image, 120)} alt="" /> : <span className="fx-summary__ph" />}
+                    <div style={{ minWidth: 0 }}><span>{item.name}</span><small>{(item.sku || item.selectedVariant?.sku) ? `SKU ${item.sku || item.selectedVariant?.sku} · ` : ''}Qty {item.quantity || 1}</small></div>
+                    <b>{formatPrice((Number(item.price) || 0) * (Number(item.quantity) || 1))}</b>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="fx-summary__row"><span>Delivery</span><span>Confirmed with your order</span></div>
+            <div className="fx-summary__total"><span>Total due</span><strong>{formatPrice(total)}</strong></div>
+            {confirmFirst && <p className="fx-summary__note">Jewellery availability is confirmed after you order. If an item cannot be supplied, you receive a full refund for it.</p>}
+            <ul className="fx-assure fx-assure--plain">
+              <li><LocalShippingOutlinedIcon /><span>Delivery across Pakistan</span></li>
+              <li><SupportAgentOutlinedIcon /><span>Questions? Our support team can help with your order.</span></li>
+            </ul>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Checkout;

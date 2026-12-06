@@ -1,0 +1,99 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`OrderSuccess snapshot matches the rendered markup 1`] = `
+<DocumentFragment>
+  <div
+    class="fx-container fx-page"
+  >
+    <div
+      class="fx-success"
+    >
+      <span
+        class="fx-success__icon"
+      >
+        <svg
+          aria-hidden="true"
+          class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+          data-testid="CheckCircleOutlineIcon"
+          focusable="false"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M16.59 7.58 10 14.17l-3.59-3.58L5 12l5 5 8-8zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8"
+          />
+        </svg>
+      </span>
+      <span
+        class="fx-eyebrow"
+      >
+        Order received
+      </span>
+      <h1
+        class="fx-h1"
+      >
+        Order Successful!
+      </h1>
+      <p
+        class="fx-lead"
+        style="text-align: center;"
+      >
+        Thank you for your purchase. Your order has been received and the next status updates will be shared through your account.
+      </p>
+      <div
+        class="fx-summary fx-success__next"
+      >
+        <h2
+          style="font-size: 1.4rem;"
+        >
+          What happens next
+        </h2>
+        <ol
+          class="fx-steps"
+          style="border-top: 0;"
+        >
+          <li>
+            <h3>
+              Confirmation
+            </h3>
+            <p>
+              Our team confirms your order and payment. Jewellery availability is confirmed; if unavailable you are refunded in full.
+            </p>
+          </li>
+          <li>
+            <h3>
+              Dispatch
+            </h3>
+            <p>
+              Your order is packed and handed to our delivery partner.
+            </p>
+          </li>
+          <li>
+            <h3>
+              Delivery
+            </h3>
+            <p>
+              Your order arrives at the address you provided.
+            </p>
+          </li>
+        </ol>
+      </div>
+      <div
+        class="fx-empty__actions"
+      >
+        <a
+          class="fx-btn"
+          href="/shop"
+        >
+          Continue shopping
+        </a>
+        <a
+          class="fx-btn fx-btn--ghost"
+          href="/support"
+        >
+          Need support?
+        </a>
+      </div>
+    </div>
+  </div>
+</DocumentFragment>
+`;

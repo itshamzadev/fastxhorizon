@@ -1,0 +1,71 @@
+{
+  "short_name": "FASTXHORIZON",
+  "name": "FASTXHORIZON",
+  "lang": "en",
+  "dir": "ltr",
+  "description": "Shop jewellery, fashion, watches and everyday essentials from FASTXHORIZON across Pakistan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait-primary",
+  "theme_color": "#0f172a",
+  "background_color": "#0b1120",
+  "categories": ["shopping"],
+  "icons": [
+    {
+      "src": "fastxhorizon.png",
+      "type": "image/png"
+    },
+    {
+      "src": "fastxhorizon.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "fastxhorizon.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shop products",
+      "short_name": "Shop",
+      "url": "/shop",
+      "icons": [
+        {
+          "src": "fastxhorizon.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "View Cart",
+      "short_name": "Cart",
+      "url": "/cart",
+      "icons": [
+        {
+          "src": "fastxhorizon.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Contact Support",
+      "short_name": "Support",
+      "url": "/support#contact",
+      "icons": [
+        {
+          "src": "fastxhorizon.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
