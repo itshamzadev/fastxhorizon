@@ -1,0 +1,2096 @@
+{
+ "releaseId": "fxh-db-1.1.0-catalog-update",
+ "version": "1.1.0",
+ "type": "INCREMENTAL_UPDATE",
+ "checksum": "ce3793869160c61842b99f1106f3f453b3f1994b8ccfec80a34361d4e2dc0d82",
+ "summary": {
+  "totalLocalProducts": 406,
+  "totalBaselineProducts": 377,
+  "newProducts": 29,
+  "existingProductsToUpdate": 38,
+  "newVariants": 4,
+  "requiredMedia": 29,
+  "packagedMedia": 29,
+  "packagedMediaBytes": 7380732,
+  "newCategories": 8,
+  "categoryUpdates": 0,
+  "newBrands": [
+   "Nishat",
+   "KAMS Botanics",
+   "Elaaf"
+  ],
+  "priceChanges": 71,
+  "proposedInventoryAdjustments": 0,
+  "protectedInventoryDifferences": 294,
+  "settingChanges": 0,
+  "counterUpdates": 1,
+  "baselineConflicts": 0,
+  "protectedCollections": [
+   "users",
+   "orders",
+   "paymentsubmissions",
+   "paymentconfigurations",
+   "refunds",
+   "admins",
+   "adminsessions",
+   "admindevices",
+   "admindevicesessions",
+   "adminauditlogs",
+   "adminnotifications",
+   "adminnotificationoutboxes",
+   "customermessages",
+   "newslettersubscribers",
+   "newslettercampaigns",
+   "arrangementrequests",
+   "offlinesales",
+   "reviews",
+   "stocksyncevents",
+   "stockmanagerdevices",
+   "stockmanageridentities",
+   "metaevents",
+   "tiktokevents",
+   "catalogimports"
+  ]
+ },
+ "report": {
+  "excludedTestProducts": [],
+  "productsWithoutSku": [],
+  "productsOnlyInProduction": [],
+  "ignoredDifferences": {
+   "draftSellingPrice": 3,
+   "status": 1
+  },
+  "protectedInventoryDifferences": [
+   {
+    "sku": "FXH-FXH-AT-0001",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0002",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0003",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0004",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0005",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0006",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0007",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0008",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0009",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0010",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0011",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0012",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0013",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0014",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0015",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0016",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0017",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0018",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0019",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0020",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0021",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0022",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0023",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0024",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0025",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0026",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0027",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0028",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0029",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0030",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0031",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0032",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0033",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0034",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0035",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0036",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0037",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0038",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0039",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0040",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0041",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0042",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0043",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0044",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0045",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0046",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0047",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0048",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0049",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0050",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0051",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0052",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0053",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0054",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0055",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0056",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0057",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0058",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0059",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0060",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0061",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0062",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0063",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0064",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0065",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0066",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0067",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0068",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0069",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0070",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0071",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0072",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0073",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0074",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0075",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0076",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0077",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0078",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0079",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0080",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0081",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0082",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0083",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0084",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0085",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0086",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0087",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0088",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0092",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0093",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0094",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0095",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0096",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0097",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0098",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0099",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0100",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0101",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0102",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0103",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0104",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0105",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0106",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0107",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0108",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0109",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0110",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0111",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0112",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0113",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0114",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0115",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0116",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0117",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0118",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0119",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0120",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0121",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0122",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0123",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0124",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0125",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0126",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0127",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0128",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0129",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0130",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0131",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0132",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0133",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0134",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0135",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0136",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0137",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0138",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0139",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0140",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0141",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0142",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0143",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0144",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0145",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0146",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0147",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0148",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0149",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0150",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0151",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0152",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0153",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0154",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0155",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0156",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0157",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0158",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0159",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0160",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0161",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0162",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0163",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0164",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0165",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0166",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0167",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0168",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0169",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0170",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0171",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0172",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0173",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0174",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0175",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0176",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0177",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0178",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0179",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0180",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0181",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0182",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0183",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0184",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0185",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0186",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0187",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0188",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0189",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0190",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0191",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0192",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0193",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0194",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0195",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0196",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0197",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0198",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0199",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0200",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0201",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0202",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0203",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0204",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0205",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0206",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0207",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0208",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0209",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-AT-0210",
+    "fields": [
+     "availabilityStatus",
+     "inventoryMode"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0222",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0222",
+    "variantSku": "FXH-FXH-BN-0222",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0271",
+    "fields": [
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0275",
+    "fields": [
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0281",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0281",
+    "variantSku": "FXH-FXH-BN-0281",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0282",
+    "variantSku": "FXH-FXH-BN-0282-01",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0282",
+    "variantSku": "FXH-FXH-BN-0282-03",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0311",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0311",
+    "variantSku": "FXH-FXH-BN-0311",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0320",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0320",
+    "variantSku": "FXH-FXH-BN-0320",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0321",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0321",
+    "variantSku": "FXH-FXH-BN-0321",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0322",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0322",
+    "variantSku": "FXH-FXH-BN-0322",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0325",
+    "fields": [
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-BN-0327",
+    "fields": [
+     "stock",
+     "availabilityStatus"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0001",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0001",
+    "variantSku": "FXH-FXH-WC-0001-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0001",
+    "variantSku": "FXH-FXH-WC-0001-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0001",
+    "variantSku": "FXH-FXH-WC-0001-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0001",
+    "variantSku": "FXH-FXH-WC-0001-04",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0001",
+    "variantSku": "FXH-FXH-WC-0001-05",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "variantSku": "FXH-FXH-WC-0002-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "variantSku": "FXH-FXH-WC-0002-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "variantSku": "FXH-FXH-WC-0002-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "variantSku": "FXH-FXH-WC-0002-04",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "variantSku": "FXH-FXH-WC-0002-05",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0002",
+    "variantSku": "FXH-FXH-WC-0002-06",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0003",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0003",
+    "variantSku": "FXH-FXH-WC-0003-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0003",
+    "variantSku": "FXH-FXH-WC-0003-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0003",
+    "variantSku": "FXH-FXH-WC-0003-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0003",
+    "variantSku": "FXH-FXH-WC-0003-04",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0004",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0004",
+    "variantSku": "FXH-FXH-WC-0004-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0004",
+    "variantSku": "FXH-FXH-WC-0004-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0004",
+    "variantSku": "FXH-FXH-WC-0004-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0005",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0005",
+    "variantSku": "FXH-FXH-WC-0005-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0005",
+    "variantSku": "FXH-FXH-WC-0005-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0006",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0006",
+    "variantSku": "FXH-FXH-WC-0006-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0006",
+    "variantSku": "FXH-FXH-WC-0006-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0007",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0008",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0009",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0010",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0010",
+    "variantSku": "FXH-FXH-WC-0010-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0010",
+    "variantSku": "FXH-FXH-WC-0010-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0010",
+    "variantSku": "FXH-FXH-WC-0010-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0010",
+    "variantSku": "FXH-FXH-WC-0010-04",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0010",
+    "variantSku": "FXH-FXH-WC-0010-05",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0011",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0011",
+    "variantSku": "FXH-FXH-WC-0011-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0011",
+    "variantSku": "FXH-FXH-WC-0011-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0012",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0012",
+    "variantSku": "FXH-FXH-WC-0012-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0012",
+    "variantSku": "FXH-FXH-WC-0012-05",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0012",
+    "variantSku": "FXH-FXH-WC-0012-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0012",
+    "variantSku": "FXH-FXH-WC-0012-04",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0012",
+    "variantSku": "FXH-FXH-WC-0012-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0013",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0014",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0015",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0016",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0017",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0018",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0019",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0020",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "variantSku": "FXH-FXH-WC-0021-01",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "variantSku": "FXH-FXH-WC-0021-02",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "variantSku": "FXH-FXH-WC-0021-03",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "variantSku": "FXH-FXH-WC-0021-04",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "variantSku": "FXH-FXH-WC-0021-05",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0021",
+    "variantSku": "FXH-FXH-WC-0021-06",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0022",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0023",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0024",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0025",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0026",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0027",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0028",
+    "fields": [
+     "stock"
+    ]
+   },
+   {
+    "sku": "FXH-FXH-WC-0029",
+    "fields": [
+     "stock"
+    ]
+   }
+  ],
+  "categoryStructureDifferences": [],
+  "missingLocalMedia": [],
+  "baselineConflicts": []
+ },
+ "inventoryProposals": []
+}
