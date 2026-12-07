@@ -47,6 +47,9 @@ mongodump*/
 **/*orders*.csv
 
 # --- Customer uploads and private evidence --------------------------------
+# Locally captured emails (EMAIL_TRANSPORT=capture) can contain customer data.
+**/email-capture/
+*.eml
 backend/data/private/
 backend/storage/
 /storage/

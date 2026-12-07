@@ -12,6 +12,7 @@ const AdminAuditLog = require('../models/adminAuditLog');
 const auth = require('../middleware/auth');
 const { sendTikTokEvent } = require('../services/tiktokEventsApi');
 const { sendMetaEvent } = require('../services/metaConversionsApi');
+const emailEvents = require('../services/email/events');
 const { requireAdminSession, requireAdminPermission } = require('../middleware/adminAuth');
 const {
   ACCOUNT_TYPES, PROVIDERS, CHANNELS, PaymentValidationError, isValidIban, normalizeIban, normalizeMobile,
@@ -115,6 +116,7 @@ router.post('/submit', auth, async (req, res, next) => {
     );
     if (!updated) { await PaymentSubmission.deleteOne({ _id: created._id }); return res.status(409).json({ code: 'conflict', message: 'This order changed while you were submitting. Please refresh and try again.' }); }
     void enqueueAdminNotification({ type: 'payment_submitted', title: 'Payment proof submitted', body: `Order #${order.orderNumber} — ${method.name} — PKR ${Number(order.total).toLocaleString('en-PK')} awaiting verification`, orderId: order._id, data: { orderId: String(order._id), orderNumber: order.orderNumber, submissionId: String(created._id) }, dedupeKey: `payment:${created._id}:submitted` }).catch(() => {});
+    void emailEvents.paymentSubmitted(created.toObject ? created.toObject() : created, updated.toObject ? updated.toObject() : updated);
     return res.status(201).json({ data: { id: String(created._id), orderNumber: order.orderNumber, state: created.state, paymentStatus: updated.paymentStatus }, message: 'Payment proof submitted and is pending verification.' });
   } catch (error) { return sendError(res, error, next); }
 });
@@ -360,6 +362,9 @@ admin.post('/reviews/:id/decision', requireAdminPermission('payments.manage'), a
       void sendMetaEvent({ eventName: 'Purchase', eventId: `order:${order.orderNumber}:purchase`, consent: order.marketingConsent === true, userData: { email: order.email }, customData: { content_ids: (order.items || []).map(item => String(item.productId)), contents: (order.items || []).map(item => ({ content_id: String(item.productId), content_name: item.name, quantity: item.quantity })), value: order.total, order_id: order.orderNumber } }).catch(() => {});
     }
     await audit(req, `manual_payment_${state.toLowerCase()}`, { submissionId: String(submission._id), orderId: String(order._id), orderNumber: order.orderNumber, methodKey: submission.methodKey, amount: submission.amount, receivedAmount, note, reason: state === 'REJECTED' ? reason : '' });
+    // Only after the verified/rejected decision is stored: the customer email
+    // (and the invoice for a verified payment) is queued, never sent inline.
+    void emailEvents.paymentDecided(submission.toObject ? submission.toObject() : submission, order.toObject ? order.toObject() : order, state);
     return res.json({ data: { id: String(submission._id), state, orderPaymentStatus: order.paymentStatus } });
   } catch (error) { return next(error); }
 });

@@ -22,6 +22,8 @@ export interface CustomerMessage extends CustomerMessageSummary {
   notes: { text: string; by: string; at: string }[]
   handledBy: string
   isCustomer: boolean
+  /** Replies sent from info@fastxhorizon.com through the email queue. */
+  replies: { id: string; subject: string; body: string; by: string; at: string; emailJobId: string | null; emailStatus: string | null }[]
 }
 
 export type MessageCounts = Record<MessageStatus, number> & { total: number }
@@ -51,6 +53,11 @@ export const messagesService = {
   },
   async update(id: string, body: { status?: MessageStatus; note?: string }) {
     const response = await apiClient.patch<{ data: CustomerMessage }>(`/admin/customer-messages/${id}`, body)
+    return response.data
+  },
+  /** Sends a reply from info@fastxhorizon.com (the sender cannot be changed). */
+  async reply(id: string, body: { subject: string; body: string }) {
+    const response = await apiClient.post<{ data: CustomerMessage }>(`/admin/customer-messages/${id}/reply`, body)
     return response.data
   },
 }

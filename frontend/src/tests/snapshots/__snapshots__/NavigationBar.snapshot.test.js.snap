@@ -38,11 +38,30 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
           href="/"
         >
           <img
-            alt="FastXHorizon"
-            height="61"
-            src="/fastxhorizon-logo-400.webp"
-            width="184"
+            alt=""
+            height="56"
+            src="/fastxhorizon-logo-200.webp"
+            width="56"
           />
+          <span
+            aria-hidden="true"
+            class="fx-brand"
+          >
+            <span
+              class="fx-brand__name"
+            >
+              FAST
+              <em>
+                X
+              </em>
+              HORIZON
+            </span>
+            <span
+              class="fx-brand__tagline"
+            >
+              Style, chosen with care
+            </span>
+          </span>
         </a>
       </div>
       <a
@@ -52,11 +71,30 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         style="justify-self: center;"
       >
         <img
-          alt="FastXHorizon"
-          height="61"
-          src="/fastxhorizon-logo-400.webp"
-          width="184"
+          alt=""
+          height="56"
+          src="/fastxhorizon-logo-200.webp"
+          width="56"
         />
+        <span
+          aria-hidden="true"
+          class="fx-brand"
+        >
+          <span
+            class="fx-brand__name"
+          >
+            FAST
+            <em>
+              X
+            </em>
+            HORIZON
+          </span>
+          <span
+            class="fx-brand__tagline"
+          >
+            Style, chosen with care
+          </span>
+        </span>
       </a>
       <div
         class="fx-header__actions"

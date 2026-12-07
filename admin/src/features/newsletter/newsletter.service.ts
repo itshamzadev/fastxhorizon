@@ -28,13 +28,18 @@ export interface MailStatus {
   configured: boolean
   from: string
   missing: string[]
+  marketingPaused?: boolean
+  approvalRequired?: boolean
 }
 
 export interface NewsletterCampaign {
   id: string
   subject: string
   audience: string
-  status: 'sending' | 'sent' | 'failed'
+  status: 'draft' | 'pending_approval' | 'scheduled' | 'sending' | 'paused' | 'sent' | 'cancelled' | 'failed'
+  approvedBy?: string
+  approvedAt?: string | null
+  suppressed?: number
   recipients: number
   sent: number
   failed: number
@@ -67,12 +72,13 @@ export const newsletterService = {
     return (await apiClient.get<{ data: NewsletterCampaign[] }>('/admin/newsletter/campaigns')).data
   },
   async preview(draft: CampaignDraft) {
-    return (await apiClient.post<{ data: { recipients: number; mail: MailStatus } }>('/admin/newsletter/campaigns/preview', draft)).data
+    return (await apiClient.post<{ data: { recipients: number } }>('/admin/newsletter/campaigns/preview', draft)).data
   },
   async sendTest(draft: CampaignDraft) {
-    return (await apiClient.post<{ data: { sentTo: string } }>('/admin/newsletter/campaigns/test', draft)).data
+    return (await apiClient.post<{ data: { sentTo: string; status: string } }>('/admin/newsletter/campaigns/test', draft)).data
   },
-  async send(draft: CampaignDraft, confirmRecipients: number) {
-    return (await apiClient.post<{ data: { id: string; recipients: number } }>('/admin/newsletter/campaigns', { ...draft, confirmRecipients })).data
+  /** Creates the campaign and submits it for Super Admin approval (nothing is sent yet). */
+  async submit(draft: CampaignDraft) {
+    return (await apiClient.post<{ data: { id: string; recipients: number; status: string } }>('/admin/newsletter/campaigns', draft)).data
   },
 }

@@ -53,6 +53,8 @@ async function runBackupJob(jobId) {
     job.finishedAt = new Date();
     await job.save().catch(() => {});
   } finally {
+    // Internal alert (notifications@) when email is active; never throws.
+    void require('../services/email/events').databaseJobFinished(job);
     ctx.stopHeartbeat();
     if (lockHeld) await releaseLock(job._id).catch(() => {});
   }

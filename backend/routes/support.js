@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const CustomerMessage = require('../models/customerMessage');
 const Product = require('../models/product');
 const { enqueueAdminNotification } = require('../services/adminNotifications');
+const emailEvents = require('../services/email/events');
 
 const router = express.Router();
 const TOPICS = ['Order or delivery', 'Payment', 'Return or damaged item', 'Product question', 'Something else'];
@@ -75,6 +76,8 @@ router.post('/messages', async (req, res, next) => {
       data: { messageId: String(saved._id), reference: saved.reference },
       dedupeKey: `customer-message:${saved._id}`,
     }).catch(() => {});
+    // Acknowledgement (from info@) + management notice, queued after saving.
+    void emailEvents.supportMessageReceived(saved);
     return res.status(201).json({ data: { reference: saved.reference }, message: 'Message received.' });
   } catch (error) { return next(error); }
 });

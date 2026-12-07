@@ -17,7 +17,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
         >
           <img
             alt="FastXHorizon"
-            src="/fastxhorizon-logo-400.webp"
+            src="/fastxhorizon-logo-200.webp"
           />
         </a>
         <p>

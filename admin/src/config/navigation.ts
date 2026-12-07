@@ -2,6 +2,7 @@ import {
   BadgePercent,
   BarChart3,
   Database,
+  MailCheck,
   Boxes,
   FolderTree,
   History,
@@ -94,6 +95,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'System Management',
     items: [
       { label: 'Database & Updates', to: '/dashboard/system/database', icon: Database, superAdminOnly: true },
+      { label: 'Email Management', to: '/dashboard/system/email', icon: MailCheck, superAdminOnly: true },
     ],
   },
   {

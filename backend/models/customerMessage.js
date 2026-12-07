@@ -30,6 +30,19 @@ const customerMessageSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     status: { type: String, enum: ['new', 'in_progress', 'replied', 'closed'], default: 'new', index: true },
     notes: { type: [NoteSchema], default: [] },
+    // Email replies written by staff and sent from info@ (sender locked).
+    // Customer replies to info@ arrive in the Google Workspace inbox; they are
+    // not synchronised into this history.
+    replies: {
+      type: [new mongoose.Schema({
+        subject: { type: String, maxlength: 200, default: '' },
+        body: { type: String, required: true, maxlength: 5000 },
+        by: { type: String, default: '' },
+        at: { type: Date, default: Date.now },
+        emailJobId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      }, { _id: true })],
+      default: [],
+    },
     handledBy: { type: String, default: '' },
     statusChangedAt: { type: Date, default: null },
   },

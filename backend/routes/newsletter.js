@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const NewsletterSubscriber = require('../models/newsletterSubscriber');
-const { isMailConfigured, sendMail, textToHtml, escapeHtml } = require('../services/mailer');
+const EmailSuppression = require('../models/emailSuppression');
 
 const router = express.Router();
 const attempts = new Map();
@@ -65,14 +65,16 @@ function validSignature(id, sig) {
   return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
 }
 
-async function sendConfirmation(subscriber, token) {
-  const link = `${siteUrl()}/newsletter/confirm?token=${token}`;
-  const text = `Please confirm that you want to receive emails from FASTXHORIZON.\n\nConfirm your subscription:\n${link}\n\nThis link expires in 24 hours. If you did not ask for this, ignore this email and you will not be subscribed.`;
-  await sendMail({
-    to: subscriber.email,
-    subject: 'Confirm your FASTXHORIZON subscription',
-    text,
-    html: textToHtml(text.replace(link, '[link below]'), `<a href="${escapeHtml(link)}" style="display:inline-block;background:#1a1714;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:700">Confirm subscription</a>`),
+const LIST_LABELS = { footer: 'FASTXHORIZON updates', 'perfume-launch': 'FASTXHORIZON perfume launch updates' };
+
+/** Queues the double opt-in email (marketing@). Nothing else is sent until confirmed. */
+async function sendConfirmation(subscriber, token, source) {
+  const { safeEnqueue } = require('../services/email/emailService');
+  return safeEnqueue({
+    templateId: 'marketing.newsletter_confirmation', to: subscriber.email,
+    idempotencyKey: `newsletter:${subscriber._id}:confirm:${hashToken(token).slice(0, 16)}`,
+    related: { subscriberId: subscriber._id }, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    vars: { confirmUrl: `${siteUrl()}/newsletter/confirm?token=${token}`, listLabel: LIST_LABELS[source] || 'FASTXHORIZON updates' },
   });
 }
 
@@ -111,17 +113,14 @@ router.post('/subscribe', async (req, res, next) => {
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
 
-    // Never mark a subscriber confirmed without a confirmation click.
-    if (!isMailConfigured()) {
-      return res.status(202).json({ data: { status: 'pending', deliveryAvailable: false }, message: 'Subscription saved. Confirmation delivery is not configured yet.' });
-    }
-    try {
-      await sendConfirmation(saved, token);
+    // Never mark a subscriber confirmed without a confirmation click. The
+    // email is queued; while the email system is not active nothing is sent
+    // and the visitor is told so honestly.
+    const result = await sendConfirmation(saved, token, source);
+    if (['queued', 'duplicate'].includes(result.status)) {
       return res.status(202).json({ data: { status: 'pending', deliveryAvailable: true }, message: 'Check your inbox to confirm your subscription.' });
-    } catch (error) {
-      console.error('Newsletter confirmation email failed:', error.message);
-      return res.status(202).json({ data: { status: 'pending', deliveryAvailable: false }, message: 'Subscription saved. We could not send the confirmation email right now.' });
     }
+    return res.status(202).json({ data: { status: 'pending', deliveryAvailable: false }, message: 'Subscription saved. Confirmation emails are not being sent yet; we will not email you until you confirm.' });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ code: 'already_subscribed', message: 'This email is already subscribed.' });
     return next(error);
@@ -132,9 +131,11 @@ router.get('/confirm', async (req, res, next) => {
   try {
     const token = String(req.query.token || '');
     if (!token || token.length > 128) return res.status(400).json({ code: 'invalid_token', message: 'Invalid confirmation token.' });
-    const subscriber = await NewsletterSubscriber.findOne({ confirmationTokenHash: hashToken(token), confirmationTokenExpiresAt: { $gt: new Date() } }).select('+confirmationTokenHash +confirmationTokenExpiresAt');
+    const subscriber = await NewsletterSubscriber.findOne({ confirmationTokenHash: hashToken(token), confirmationTokenExpiresAt: { $gt: new Date() } }).select('+confirmationTokenHash +confirmationTokenExpiresAt email status');
     if (!subscriber || subscriber.status === 'unsubscribed') return res.status(400).json({ code: 'invalid_token', message: 'This confirmation link is invalid or expired.' });
     await NewsletterSubscriber.updateOne({ _id: subscriber._id }, { $set: { status: 'confirmed', confirmedAt: new Date() }, $unset: { confirmationTokenHash: 1, confirmationTokenExpiresAt: 1 } });
+    // A fresh double opt-in lifts an earlier unsubscribe (never a bounce or complaint).
+    await EmailSuppression.deleteOne({ email: subscriber.email, reason: 'unsubscribed' }).catch(() => {});
     return res.json({ data: { status: 'confirmed' } });
   } catch (error) { return next(error); }
 });
@@ -147,12 +148,14 @@ async function unsubscribe(req, res, next) {
     const token = String(params.token || '');
     let subscriber = null;
     if (id && /^[a-f0-9]{24}$/i.test(id) && validSignature(id, sig)) {
-      subscriber = await NewsletterSubscriber.findById(id).select('_id status');
+      subscriber = await NewsletterSubscriber.findById(id).select('_id status email');
     } else if (token && token.length <= 128) {
-      subscriber = await NewsletterSubscriber.findOne({ confirmationTokenHash: hashToken(token) }).select('+confirmationTokenHash');
+      subscriber = await NewsletterSubscriber.findOne({ confirmationTokenHash: hashToken(token) }).select('+confirmationTokenHash email');
     }
     if (!subscriber) return res.status(400).json({ code: 'invalid_token', message: 'This unsubscribe link is invalid.' });
     await NewsletterSubscriber.updateOne({ _id: subscriber._id }, { $set: { status: 'unsubscribed', unsubscribedAt: new Date() }, $unset: { confirmationTokenHash: 1, confirmationTokenExpiresAt: 1 } });
+    // Takes effect immediately: queued campaign emails to this address are suppressed.
+    if (subscriber.email) await EmailSuppression.updateOne({ email: subscriber.email }, { $setOnInsert: { email: subscriber.email, reason: 'unsubscribed', scope: 'marketing', source: 'unsubscribe-link' } }, { upsert: true }).catch(() => {});
     return res.json({ data: { status: 'unsubscribed' } });
   } catch (error) { return next(error); }
 }

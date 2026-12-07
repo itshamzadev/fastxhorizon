@@ -18,7 +18,7 @@ import ResetPassword from '../../pages/ResetPassword';
 describe('ResetPassword snapshot', () => {
   it('matches the rendered markup', () => {
     const { asFragment } = render(
-      <MemoryRouter initialEntries={['/reset-password']}>
+      <MemoryRouter initialEntries={['/reset-password?token=' + 'a'.repeat(64)]}>
         <ResetPassword />
       </MemoryRouter>
     );

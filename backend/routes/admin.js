@@ -17,6 +17,7 @@ const { SUPPLIER, safeFilename, buildEntries, makeProductDocument, wooPreview, a
 const { ingestSupplierImages, auditExternalProductImages } = require('../services/supplierImageIngestion');
 const { SETTING_KEY, DEFAULT_MESSAGE, publicAnnouncement } = require('./storefront');
 const { enqueueAdminNotification } = require('../services/adminNotifications');
+const emailEvents = require('../services/email/events');
 const { enqueueOrderStockEvents, markOrderStockSyncFailed } = require('../services/stockManagerOutbox');
 const categoryTree = require('../services/categoryTree');
 const { invalidateCategoryCache } = require('../services/productCategorySync');
@@ -283,7 +284,7 @@ function orderStatus(order) {
 }
 
 function orderView(order) {
-  return { id: String(order._id), number: order.orderNumber, customerName: order.name, customerEmail: order.email, phone: order.phone || '', items: (order.items || []).map((item) => ({ productId: String(item.productId), name: item.name, sku: item.sku || item.currentSku || '', skuIsCurrent: !item.sku && Boolean(item.currentSku), variant: item.variantOptions && typeof item.variantOptions === 'object' ? Object.values(item.variantOptions).filter(Boolean).join(' / ') : '', quantity: item.quantity, unitPrice: item.price })), subtotal: order.total, shipping: 0, tax: 0, total: order.total, currency: order.currency || null, status: orderStatus(order), paymentStatus: order.paymentStatus || 'pending', paymentLifecycle: order.paymentLifecycle || 'PENDING_PAYMENT_VERIFICATION', availabilityStatus: order.availabilityStatus || 'CONFIRMED', paymentMethod: order.paymentMethod || 'cod', placedAt: order.createdAt, updatedAt: order.updatedAt, shippingAddress: order.shippingAddress || '', statusHistory: order.statusHistory || [] };
+  return { id: String(order._id), number: order.orderNumber, customerName: order.name, customerEmail: order.email, phone: order.phone || '', items: (order.items || []).map((item) => ({ productId: String(item.productId), name: item.name, sku: item.sku || item.currentSku || '', skuIsCurrent: !item.sku && Boolean(item.currentSku), variant: item.variantOptions && typeof item.variantOptions === 'object' ? Object.values(item.variantOptions).filter(Boolean).join(' / ') : '', quantity: item.quantity, unitPrice: item.price })), subtotal: order.total, shipping: 0, tax: 0, total: order.total, currency: order.currency || null, status: orderStatus(order), paymentStatus: order.paymentStatus || 'pending', paymentLifecycle: order.paymentLifecycle || 'PENDING_PAYMENT_VERIFICATION', availabilityStatus: order.availabilityStatus || 'CONFIRMED', paymentMethod: order.paymentMethod || 'cod', placedAt: order.createdAt, updatedAt: order.updatedAt, shippingAddress: order.shippingAddress || '', statusHistory: order.statusHistory || [], courierName: order.courierName || '', trackingNumber: order.trackingNumber || '', trackingUrl: order.trackingUrl || '', fulfillmentEvents: order.fulfillmentEvents || [] };
 }
 
 async function audit(req, action, success = true, metadata = {}) {
@@ -860,9 +861,15 @@ router.patch('/customers/:id', requireAdminPermission('customers.manage'), async
     if (req.body?.name !== undefined) update.name = String(req.body.name).trim();
     if (req.body?.email !== undefined) update.email = String(req.body.email).trim().toLowerCase();
     if (req.body?.status !== undefined && ['active', 'suspended'].includes(req.body.status)) update.status = req.body.status;
+    const before = update.email !== undefined ? await User.findById(req.params.id).select('email').lean() : null;
+    const emailChanging = Boolean(before && update.email && before.email !== update.email);
+    // A new login email has to be confirmed again by the customer.
+    if (emailChanging) update.emailVerifiedAt = null;
     const user = await User.findByIdAndUpdate(req.params.id, { $set: update }, { new: true, runValidators: true }).select('name email date status').lean();
     if (!user) return res.status(404).json({ code: 'not_found', message: 'Customer not found.' });
     await audit(req, 'customer_updated', true, { customerId: req.params.id, fields: Object.keys(update) });
+    // Security notice to the old and the new address.
+    if (emailChanging) void emailEvents.emailChanged(user, before.email, user.email);
     return res.json({ data: { id: String(user._id), name: user.name, email: user.email, role: 'customer', status: user.status || 'active', createdAt: user.date, lastLoginAt: null } });
   } catch (error) { if (error.code === 11000) return res.status(409).json({ code: 'conflict', message: 'That email is already registered.' }); return next(error); }
 });
@@ -909,7 +916,7 @@ router.get('/orders/:id/payment-details', requireAdminPermission('payments.read'
 
 router.patch('/orders/:id', requireAdminPermission('orders.manage'), async (req, res, next) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id) || !ORDER_STATUSES.has(req.body?.status)) return res.status(400).json({ code: 'validation_error', message: 'A valid order status is required.' }); const order = await Order.findById(req.params.id); if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' }); const current = orderStatus(order); const target = req.body.status; const progress = { pending: 0, processing: 1, shipped: 2, delivered: 3 }; if (target !== current && (current === 'cancelled' || (target !== 'cancelled' && progress[target] < progress[current]))) return res.status(409).json({ code: 'conflict', message: `Cannot move an order from ${current} to ${target}. Fulfillment status can only move forward.` }); if (target === 'cancelled') order.statusIndex = -1; else if (target === 'pending') order.statusIndex = 0; else if (target === 'processing') order.statusIndex = Math.max(order.statusIndex, 1); else if (target === 'shipped') order.statusIndex = Math.max(order.statusIndex, 6); else if (target === 'delivered') order.statusIndex = Math.max(order.statusIndex, 9); order.updatedAt = new Date(); await order.save(); if (target === 'cancelled' && current !== 'cancelled') { try { await enqueueOrderStockEvents(order, 'ORDER_CANCELLED'); } catch (eventError) { await markOrderStockSyncFailed(order, eventError); } } await audit(req, 'order_status_changed', true, { orderId: req.params.id, from: current, to: target }); return res.json({ data: orderView(order) });
+    if (!mongoose.Types.ObjectId.isValid(req.params.id) || !ORDER_STATUSES.has(req.body?.status)) return res.status(400).json({ code: 'validation_error', message: 'A valid order status is required.' }); const order = await Order.findById(req.params.id); if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' }); const current = orderStatus(order); const target = req.body.status; const progress = { pending: 0, processing: 1, shipped: 2, delivered: 3 }; if (target !== current && (current === 'cancelled' || (target !== 'cancelled' && progress[target] < progress[current]))) return res.status(409).json({ code: 'conflict', message: `Cannot move an order from ${current} to ${target}. Fulfillment status can only move forward.` }); if (target === 'cancelled') order.statusIndex = -1; else if (target === 'pending') order.statusIndex = 0; else if (target === 'processing') order.statusIndex = Math.max(order.statusIndex, 1); else if (target === 'shipped') order.statusIndex = Math.max(order.statusIndex, 6); else if (target === 'delivered') order.statusIndex = Math.max(order.statusIndex, 9); order.updatedAt = new Date(); await order.save(); if (target === 'cancelled' && current !== 'cancelled') { try { await enqueueOrderStockEvents(order, 'ORDER_CANCELLED'); } catch (eventError) { await markOrderStockSyncFailed(order, eventError); } } await audit(req, 'order_status_changed', true, { orderId: req.params.id, from: current, to: target }); void emailEvents.orderStatusChanged(order.toObject(), current, target); return res.json({ data: orderView(order) });
   } catch (error) { return next(error); }
 });
 
@@ -922,11 +929,14 @@ router.patch('/orders/:id/availability', requireAdminPermission('orders.manage')
     if (order.availabilityStatus !== 'PENDING_CONFIRMATION') return res.status(409).json({ code: 'conflict', message: 'Availability has already been confirmed.' });
     order.availabilityStatus = status;
     await order.save();
+    let startedRefund = null;
     if (status === 'UNAVAILABLE' && order.paymentStatus === 'verified') {
       const existing = await Refund.findOne({ orderId: order._id, state: { $in: ['REFUND_PENDING', 'REFUND_PROCESSING', 'REFUNDED'] } });
-      if (!existing) await Refund.create({ orderId: order._id, amount: order.total, currency: order.currency || 'PKR', reason: 'Availability could not be confirmed for one or more items.', method: 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
+      if (!existing) startedRefund = await Refund.create({ orderId: order._id, amount: order.total, currency: order.currency || 'PKR', reason: 'Availability could not be confirmed for one or more items.', method: 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
     }
     await audit(req, 'order_availability_updated', true, { orderId: req.params.id, status });
+    void emailEvents.availabilityDecided(order.toObject(), status);
+    if (startedRefund) void emailEvents.refundInitiated(startedRefund.toObject(), order.toObject());
     return res.json({ data: { id: String(order._id), availabilityStatus: order.availabilityStatus, refundWorkflowStarted: status === 'UNAVAILABLE' && order.paymentStatus === 'verified' } });
   } catch (error) { return next(error); }
 });
@@ -943,6 +953,7 @@ router.post('/orders/:id/refund', requireAdminPermission('refunds.manage'), asyn
     if (existing) return res.status(409).json({ code: 'conflict', message: 'A refund workflow already exists for this order.' });
     const refund = await Refund.create({ orderId: order._id, amount, currency: order.currency || 'PKR', reason: String(req.body?.reason || '').trim().slice(0, 500) || 'Customer refund requested.', method: req.body?.method === 'PAYMENT_REVERSAL' ? 'PAYMENT_REVERSAL' : 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
     await audit(req, 'refund_initiated', true, { orderId: String(order._id), refundId: String(refund._id), amount });
+    void emailEvents.refundInitiated(refund.toObject(), order.toObject());
     return res.status(201).json({ data: refund });
   } catch (error) { return next(error); }
 });
@@ -959,7 +970,80 @@ router.patch('/refunds/:id', requireAdminPermission('refunds.manage'), async (re
     if (state === 'REFUNDED') { refund.completedBy = req.admin._id; refund.completedAt = new Date(); await Order.findByIdAndUpdate(refund.orderId, { $set: { paymentStatus: 'refunded', paymentLifecycle: 'REFUNDED', updatedAt: new Date() } }); }
     await refund.save();
     await audit(req, 'refund_state_updated', true, { refundId: req.params.id, state });
+    // "Refund completed" is only emailed once a real repayment reference was recorded.
+    if (state === 'REFUNDED') { const refundedOrder = await Order.findById(refund.orderId).lean(); if (refundedOrder) void emailEvents.refundCompleted(refund.toObject(), refundedOrder); }
     return res.json({ data: refund });
+  } catch (error) { return next(error); }
+});
+
+/* --------------------- Shipment, fulfilment and invoices --------------------- */
+
+const TRACKING_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 \-/]{3,59}$/;
+
+/** Records the courier and tracking number entered by staff (never invented). */
+router.patch('/orders/:id/shipment', requireAdminPermission('orders.manage'), async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Order not found.' });
+    const courierName = String(req.body?.courierName ?? '').replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 60);
+    const trackingNumber = String(req.body?.trackingNumber ?? '').trim();
+    const trackingUrl = String(req.body?.trackingUrl ?? '').trim();
+    if (!courierName || courierName.length < 2) return res.status(400).json({ code: 'validation_error', message: 'Enter the courier name.' });
+    if (!TRACKING_PATTERN.test(trackingNumber)) return res.status(400).json({ code: 'validation_error', message: 'Enter the tracking number exactly as issued by the courier (letters, digits, spaces, - or /).' });
+    if (trackingUrl && !/^https:\/\/[^\s<>"']{4,490}$/i.test(trackingUrl)) return res.status(400).json({ code: 'validation_error', message: 'The tracking link must be an https:// address.' });
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' });
+    if (order.statusIndex < 0) return res.status(409).json({ code: 'conflict', message: 'Tracking cannot be added to a cancelled order.' });
+    const previous = { courierName: order.courierName || '', trackingNumber: order.trackingNumber || '', trackingUrl: order.trackingUrl || '' };
+    if (previous.courierName === courierName && previous.trackingNumber === trackingNumber && previous.trackingUrl === trackingUrl) return res.json({ data: orderView(order), message: 'No changes.' });
+    order.courierName = courierName; order.trackingNumber = trackingNumber; order.trackingUrl = trackingUrl; order.updatedAt = new Date();
+    await order.save();
+    await audit(req, 'order_shipment_updated', true, { orderId: req.params.id, previousTrackingNumber: previous.trackingNumber, trackingNumber, courierName });
+    void emailEvents.trackingUpdated(order.toObject(), { previousTrackingNumber: previous.trackingNumber && previous.trackingNumber !== trackingNumber ? previous.trackingNumber : '' });
+    return res.json({ data: orderView(order) });
+  } catch (error) { return next(error); }
+});
+
+/** Staff-confirmed fulfilment milestones: packed, ready for dispatch, out for delivery, failed attempt, returned. */
+router.post('/orders/:id/fulfillment-events', requireAdminPermission('orders.manage'), async (req, res, next) => {
+  try {
+    const code = String(req.body?.code || '');
+    const definition = emailEvents.FULFILLMENT_EVENTS[code];
+    if (!definition || !mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ code: 'validation_error', message: 'Choose a valid fulfilment step.' });
+    const note = String(req.body?.note || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, 500);
+    if (['delivery_failed', 'returned'].includes(code) && note.length < 3) return res.status(400).json({ code: 'validation_error', message: 'Add a short note the customer will see (at least 3 characters).' });
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' });
+    if (order.statusIndex < 0) return res.status(409).json({ code: 'conflict', message: 'This order is cancelled.' });
+    const done = (order.fulfillmentEvents || []).filter((event) => event.code === code);
+    if (done.length && code !== 'delivery_failed') return res.status(409).json({ code: 'conflict', message: `“${definition.label}” is already recorded for this order.` });
+    if (code === 'out_for_delivery' && order.statusIndex < 5) return res.status(409).json({ code: 'conflict', message: 'Mark the order as shipped (dispatched) first.' });
+    if (code === 'returned' && order.statusIndex < 5) return res.status(409).json({ code: 'conflict', message: 'Only dispatched or delivered orders can be returned.' });
+    order.fulfillmentEvents.push({ code, note, by: req.admin.email, at: new Date() });
+    if (definition.statusIndex !== null && order.statusIndex < definition.statusIndex) order.statusIndex = definition.statusIndex;
+    order.updatedAt = new Date();
+    await order.save();
+    await audit(req, 'order_fulfillment_recorded', true, { orderId: req.params.id, code, note: note.slice(0, 200) });
+    void emailEvents.fulfillmentRecorded(order.toObject(), code, { note, sequence: done.length });
+    return res.status(201).json({ data: orderView(order) });
+  } catch (error) { return next(error); }
+});
+
+/** Issues (once) and returns the invoice PDF for an order. */
+router.get('/orders/:id/invoice.pdf', requireAdminPermission('orders.read'), async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Order not found.' });
+    const order = await Order.findById(req.params.id).lean();
+    if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' });
+    if (order.statusIndex < 0) return res.status(409).json({ code: 'conflict', message: 'No invoice is issued for a cancelled order.' });
+    const { issueInvoice, renderInvoicePdf } = require('../services/email/invoices');
+    const { invoice, created } = await issueInvoice(order, { createdBy: req.admin.email });
+    const pdf = await renderInvoicePdf(invoice);
+    await audit(req, created ? 'invoice_issued' : 'invoice_downloaded', true, { orderId: String(order._id), invoiceNumber: invoice.number });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${invoice.number}.pdf"`);
+    return res.send(pdf);
   } catch (error) { return next(error); }
 });
 

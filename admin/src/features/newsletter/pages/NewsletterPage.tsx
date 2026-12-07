@@ -25,7 +25,8 @@ import {
 
 type View = 'subscribers' | 'compose' | 'history'
 const STATUS_TONES: Record<NewsletterSubscriber['status'], BadgeTone> = { confirmed: 'success', pending: 'warning', unsubscribed: 'neutral' }
-const CAMPAIGN_TONES: Record<NewsletterCampaign['status'], BadgeTone> = { sending: 'info', sent: 'success', failed: 'destructive' }
+const CAMPAIGN_TONES: Record<NewsletterCampaign['status'], BadgeTone> = { draft: 'neutral', pending_approval: 'warning', scheduled: 'info', sending: 'info', paused: 'warning', sent: 'success', cancelled: 'neutral', failed: 'destructive' }
+const CAMPAIGN_LABELS: Record<NewsletterCampaign['status'], string> = { draft: 'draft', pending_approval: 'awaiting approval', scheduled: 'approved · scheduled', sending: 'sending', paused: 'paused', sent: 'finished', cancelled: 'cancelled', failed: 'failed' }
 
 function listLabel(key: string, lists: NewsletterList[]) {
   return lists.find((list) => list.key === key)?.label ?? key
@@ -46,7 +47,7 @@ export function NewsletterPage() {
   return (
     <>
       <PageHeader title="Newsletter" description="Subscribers from the footer and the perfume launch signup, and emails sent to them." />
-      <Tabs label="Newsletter sections" value={view} onChange={setView} items={[{ value: 'subscribers', label: 'Subscribers' }, { value: 'compose', label: 'Send email' }, { value: 'history', label: 'Sent emails' }]} />
+      <Tabs label="Newsletter sections" value={view} onChange={setView} items={[{ value: 'subscribers', label: 'Subscribers' }, { value: 'compose', label: 'New email' }, { value: 'history', label: 'Campaigns' }]} />
       <div style={{ marginTop: 16 }}>
         {view === 'subscribers' && <SubscribersView lists={lists} onChanged={() => void loadMeta()} />}
         {view === 'compose' && <ComposeView lists={lists} mail={mail} onSent={() => setView('history')} />}
@@ -156,18 +157,18 @@ function ComposeView({ lists, mail, onSent }: { lists: NewsletterList[]; mail: M
 
   const valid = draft.subject.trim().length >= 3 && draft.body.trim().length >= 10
   const audienceOptions = useMemo(() => [{ value: 'all', label: 'All confirmed subscribers' }, ...lists.map((item) => ({ value: item.key, label: `${item.label} (${item.confirmed} confirmed)` }))], [lists])
-  const canSend = Boolean(mail?.configured) && valid && (recipients ?? 0) > 0
+  const canSend = valid && (recipients ?? 0) > 0
 
   const sendTest = async () => {
     setBusy('test')
-    try { const result = await newsletterService.sendTest(draft); toast.success('Test email sent', `Check ${result.sentTo}`) } catch (error) { toast.error('Test email failed', getUserMessage(error)) } finally { setBusy('') }
+    try { const result = await newsletterService.sendTest(draft); toast.success('Test email queued', `It will arrive at ${result.sentTo} shortly.`) } catch (error) { toast.error('Test email failed', getUserMessage(error)) } finally { setBusy('') }
   }
   const send = async () => {
     if (recipients === null) return
     setBusy('send')
     try {
-      const result = await newsletterService.send(draft, recipients)
-      toast.success('Sending started', `${result.recipients} emails are being sent.`)
+      const result = await newsletterService.submit(draft)
+      toast.success('Submitted for approval', `A Super Admin must approve it in Email Management before it goes to ${result.recipients} subscriber(s).`)
       setConfirmOpen(false)
       setDraft({ subject: '', body: '', audience: draft.audience })
       onSent()
@@ -176,14 +177,18 @@ function ComposeView({ lists, mail, onSent }: { lists: NewsletterList[]; mail: M
 
   return (
     <>
+<div style={{ marginBottom: 16 }}>
+        <Alert tone="info" title="Every campaign needs approval">
+          Submitting creates the campaign; nothing is sent until a Super Admin approves it in System Management → Email Management (password + authenticator). Emails go from marketing@fastxhorizon.com only to confirmed, non-suppressed subscribers.
+        </Alert>
+      </div>
       {mail && !mail.configured && (
         <div style={{ marginBottom: 16 }}>
-          <Alert tone="warning" title="Email sending is switched off">
-            No email (SMTP) account is connected yet, so nothing can be sent and nobody has received a confirmation email. Add {mail.missing.join(', ')} to the backend <code>.env</code> and restart the backend. You can still write and preview the email.
+          <Alert tone="warning" title="Email sending is not active yet">
+            {mail.missing.join(' ')} You can still prepare and submit campaigns.
           </Alert>
         </div>
       )}
-      {mail?.configured && <div style={{ marginBottom: 16 }}><Alert tone="success" title="Email sending is connected">Emails are sent from {mail.from}.</Alert></div>}
 
       <div className="compose-grid">
         <div className="card" style={{ padding: 18, display: 'grid', gap: 12 }}>
@@ -197,8 +202,8 @@ function ComposeView({ lists, mail, onSent }: { lists: NewsletterList[]; mail: M
             <Textarea id="nl-body" rows={10} value={draft.body} maxLength={10000} onChange={(event) => setDraft({ ...draft, body: event.target.value })} />
           </Field>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <Button variant="primary" disabled={!canSend || busy !== ''} onClick={() => setConfirmOpen(true)}><Send size={14} aria-hidden="true" /> Send to {recipients ?? '…'} subscribers</Button>
-            <Button variant="secondary" disabled={!mail?.configured || !valid || busy !== ''} isLoading={busy === 'test'} onClick={() => void sendTest()}>Send test to me</Button>
+            <Button variant="primary" disabled={!canSend || busy !== ''} onClick={() => setConfirmOpen(true)}><Send size={14} aria-hidden="true" /> Submit for approval ({recipients ?? '…'} subscribers)</Button>
+            <Button variant="secondary" disabled={!valid || busy !== ''} isLoading={busy === 'test'} onClick={() => void sendTest()}>Send test to me</Button>
             {recipients === 0 && <span className="text-muted text-sm">No confirmed subscribers in this list yet.</span>}
           </div>
         </div>
@@ -215,8 +220,8 @@ function ComposeView({ lists, mail, onSent }: { lists: NewsletterList[]; mail: M
         </div>
       </div>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Send this email?" description={`“${draft.subject}” will be emailed to ${recipients} confirmed subscriber${recipients === 1 ? '' : 's'} (${draft.audience === 'all' ? 'all lists' : listLabel(draft.audience, lists)}). This cannot be undone.`}
-        footer={<><Button variant="ghost" onClick={() => setConfirmOpen(false)}>Cancel</Button><Button variant="primary" isLoading={busy === 'send'} onClick={() => void send()}>Send now</Button></>} />
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Submit for approval?" description={`“${draft.subject}” for ${recipients} confirmed subscriber${recipients === 1 ? '' : 's'} (${draft.audience === 'all' ? 'all lists' : listLabel(draft.audience, lists)}) will wait for Super Admin approval. Nothing is sent now.`}
+        footer={<><Button variant="ghost" onClick={() => setConfirmOpen(false)}>Cancel</Button><Button variant="primary" isLoading={busy === 'send'} onClick={() => void send()}>Submit</Button></>} />
     </>
   )
 }
@@ -227,7 +232,7 @@ function HistoryView({ lists }: { lists: NewsletterList[] }) {
   const load = useCallback(() => { setError(null); newsletterService.campaigns().then(setItems).catch(setError) }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    if (!items?.some((item) => item.status === 'sending')) return undefined
+    if (!items?.some((item) => ['sending', 'scheduled'].includes(item.status))) return undefined
     const timer = window.setInterval(load, 4000)
     return () => window.clearInterval(timer)
   }, [items, load])
@@ -236,16 +241,16 @@ function HistoryView({ lists }: { lists: NewsletterList[] }) {
   return (
     <div className="table-container">
       <table className="table" aria-label="Sent newsletter emails">
-        <thead><tr><th>Sent</th><th>Subject</th><th>Audience</th><th>Result</th><th>By</th></tr></thead>
+        <thead><tr><th>Created</th><th>Subject</th><th>Audience</th><th>Result</th><th>By</th></tr></thead>
         <tbody>
           {!items && <tr><td colSpan={5}><Skeleton style={{ height: 18, width: '60%' }} /></td></tr>}
-          {items?.length === 0 && <tr><td colSpan={5}><EmptyState icon={<Send size={18} />} title="No emails sent yet" description="Emails you send from the “Send email” tab will be listed here." compact /></td></tr>}
+          {items?.length === 0 && <tr><td colSpan={5}><EmptyState icon={<Send size={18} />} title="No campaigns yet" description="Campaigns you submit from the “New email” tab will be listed here." compact /></td></tr>}
           {items?.map((item) => (
             <tr key={item.id}>
               <td>{formatDateTime(item.createdAt)}</td>
               <td>{item.subject}</td>
               <td>{item.audience === 'all' ? 'All lists' : listLabel(item.audience, lists)}</td>
-              <td><Badge tone={CAMPAIGN_TONES[item.status]} dot>{item.status}</Badge> <span className="text-sm">{item.sent}/{item.recipients} sent{item.failed ? `, ${item.failed} failed` : ''}</span>{item.lastError && <div className="text-sm" style={{ color: 'var(--destructive)' }}>{item.lastError}</div>}</td>
+              <td><Badge tone={CAMPAIGN_TONES[item.status] || 'neutral'} dot>{CAMPAIGN_LABELS[item.status] || item.status}</Badge> <span className="text-sm">{item.sent}/{item.recipients} accepted{item.failed ? `, ${item.failed} failed` : ''}</span>{item.lastError && <div className="text-sm" style={{ color: 'var(--destructive)' }}>{item.lastError}</div>}</td>
               <td className="text-sm">{item.createdBy}</td>
             </tr>
           ))}

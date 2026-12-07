@@ -12,6 +12,7 @@ import { getCustomerToken } from '../services/wishlist';
 import { useNotifier } from '../context/NotificationProvider';
 import { EmptyState } from '../components/ui';
 import MyPayments from '../components/payments/MyPayments';
+import EmailVerificationCard from '../components/account/EmailVerificationCard';
 
 /** Customer account hub: profile summary and shortcuts. */
 export default function Account() {
@@ -62,6 +63,9 @@ export default function Account() {
       </header>
 
       <div className="fx-account">
+        {profile && profile.emailVerified === false && (
+          <EmailVerificationCard email={profile.email} onVerified={() => setProfile((current) => ({ ...current, emailVerified: true }))} />
+        )}
         {lastOrder?.orderNumber && (
           <div className="fx-account__card">
             <ReceiptLongOutlinedIcon />

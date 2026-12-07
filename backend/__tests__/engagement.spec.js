@@ -5,9 +5,10 @@ jest.mock('../models/customerMessage', () => ({ create: jest.fn(async (doc) => (
 jest.mock('../models/product', () => ({ findById: jest.fn(() => ({ select: () => ({ lean: async () => ({ _id: '64b000000000000000000001', name: 'Ring', sku: 'FXH-FXH-AT-0001' }) }) })) }));
 jest.mock('../services/adminNotifications', () => ({ enqueueAdminNotification: jest.fn(async () => null) }));
 jest.mock('../models/newsletterSubscriber', () => ({}));
+jest.mock('../services/email/events', () => ({ supportMessageReceived: jest.fn(async () => null) }));
 
 const CustomerMessage = require('../models/customerMessage');
-const mailer = require('../services/mailer');
+const emailEvents = require('../services/email/events');
 
 function supportApp() {
   const app = express();
@@ -26,6 +27,7 @@ describe('POST /api/support/messages', () => {
     const saved = CustomerMessage.create.mock.calls[0][0];
     expect(saved.product.sku).toBe('FXH-FXH-AT-0001');
     expect(saved.topic).toBe('Product question');
+    expect(emailEvents.supportMessageReceived).toHaveBeenCalled();
   });
 
   test('requires a way to reply and a message', async () => {
@@ -47,26 +49,25 @@ describe('POST /api/support/messages', () => {
   });
 });
 
-describe('mailer configuration', () => {
-  const keys = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'];
+describe('email transport configuration', () => {
+  const keys = ['EMAIL_TRANSPORT', 'EMAIL_ENABLED', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_REQUIRE_TLS', 'NODE_ENV'];
   const saved = {};
   beforeEach(() => keys.forEach((key) => { saved[key] = process.env[key]; delete process.env[key]; }));
   afterEach(() => keys.forEach((key) => { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; }));
+  const config = () => require('../services/email/config');
 
-  test('reports missing settings and refuses to send', async () => {
-    expect(mailer.isMailConfigured()).toBe(false);
-    expect(mailer.mailStatus().missing).toEqual(keys);
-    await expect(mailer.sendMail({ to: 'x@example.com', subject: 's', text: 't' })).rejects.toMatchObject({ code: 'mail_not_configured' });
+  test('real SMTP refuses to run without EMAIL_ENABLED and a host', () => {
+    process.env.EMAIL_TRANSPORT = 'smtp_auth';
+    expect(config().canDeliver()).toBe(false);
+    expect(config().transportProblems().join(' ')).toMatch(/EMAIL_ENABLED/);
   });
 
-  test('is configured only when every value is present, without exposing the password', () => {
-    Object.assign(process.env, { SMTP_HOST: 'smtp.example.com', SMTP_PORT: '587', SMTP_USER: 'u', SMTP_PASS: 'secret', MAIL_FROM: 'Shop <shop@example.com>' });
-    expect(mailer.isMailConfigured()).toBe(true);
-    expect(JSON.stringify(mailer.mailStatus())).not.toContain('secret');
-  });
-
-  test('textToHtml escapes HTML', () => {
-    expect(mailer.textToHtml('<b>hi</b>')).toContain('&lt;b&gt;hi&lt;/b&gt;');
+  test('describeTransport never exposes the password', () => {
+    Object.assign(process.env, { EMAIL_TRANSPORT: 'smtp_auth', EMAIL_ENABLED: 'true', SMTP_HOST: 'smtp-relay.gmail.com', SMTP_PORT: '587', SMTP_USER: 'info@fastxhorizon.com', SMTP_PASS: 'super-secret-pass' });
+    const view = config().describeTransport();
+    expect(view.canDeliver).toBe(true);
+    expect(view.tlsCertificateValidation).toBe(true);
+    expect(JSON.stringify(view)).not.toContain('super-secret-pass');
   });
 });
 
@@ -81,12 +82,11 @@ describe('newsletter unsubscribe links', () => {
     expect(unsubscribeUrl('64b000000000000000000001')).toContain(`sig=${a}`);
   });
 
-  test('campaign emails carry a one-click unsubscribe header and escaped body', () => {
-    const { renderEmail, audienceFilter } = require('../services/newsletterCampaigns');
-    const email = renderEmail({ subject: 'Launch', body: 'Hello <friends>' }, '64b000000000000000000001');
-    expect(email.headers['List-Unsubscribe']).toMatch(/newsletter\/unsubscribe\?id=/);
-    expect(email.html).toContain('Hello &lt;friends&gt;');
+  test('campaign audience filters only confirmed subscribers and campaign input is plain text', () => {
+    const { audienceFilter, campaignInput } = require('../services/email/campaigns');
     expect(audienceFilter('perfume-launch')).toEqual({ status: 'confirmed', $or: [{ interests: 'perfume-launch' }, { source: 'perfume-launch' }] });
     expect(audienceFilter('all')).toEqual({ status: 'confirmed' });
+    expect(campaignInput({ subject: 'Launch', body: '<b>Hello friends</b>' }).errors).toContain('Use plain text only (no HTML).');
+    expect(campaignInput({ subject: 'Launch', body: 'Hello friends', ctaLabel: 'Shop', ctaUrl: 'https://evil.example' }).errors.join(' ')).toMatch(/fastxhorizon.com/);
   });
 });

@@ -108,6 +108,22 @@ const OrderSchema = new mongoose.Schema(
     stockSyncState: { type: String, enum: ['PENDING', 'APPLIED', 'ERROR'], default: 'PENDING', index: true },
     stockSyncLastError: { type: String, default: '' },
     marketingConsent: { type: Boolean, default: false },
+    // Shipment details entered by staff. Never invented: emails only mention
+    // a courier or tracking number after an admin recorded it here.
+    courierName: { type: String, trim: true, maxlength: 60, default: '' },
+    trackingNumber: { type: String, trim: true, maxlength: 60, default: '' },
+    trackingUrl: { type: String, trim: true, maxlength: 500, default: '' },
+    // Fulfilment milestones confirmed by staff (packed, out for delivery,
+    // failed delivery attempt, returned ...), newest last.
+    fulfillmentEvents: {
+      type: [new mongoose.Schema({
+        code: { type: String, required: true },
+        note: { type: String, maxlength: 500, default: '' },
+        by: { type: String, default: '' },
+        at: { type: Date, default: Date.now },
+      }, { _id: false })],
+      default: [],
+    },
   },
   { timestamps: true }
 );

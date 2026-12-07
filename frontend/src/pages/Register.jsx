@@ -43,7 +43,7 @@ function Register() {
       trackMetaEvent('CompleteRegistration', { value: 0, currency: TIKTOK_CURRENCY }, eventId);
       // Keep the original key for existing integrations/tests while the
       // storefront uses MERNEcommerceToken for its session indicator.
-      notify({ severity: 'success', message: 'Account created! Redirecting you home…' });
+      notify({ severity: 'success', message: 'Account created! Check your inbox to confirm your email address.' });
       navigate('/', { replace: true });
     } catch (err) {
       if (err.response?.data?.errors) {

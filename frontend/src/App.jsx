@@ -18,6 +18,8 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
+import TrackOrder from './pages/TrackOrder';
 import NotFoundPage from './pages/NotFoundPage';
 import Footer from './components/Footer';
 import About from './pages/About';
@@ -367,6 +369,10 @@ function App() {
               <Route path="/forgot-password" element={<ForgotPassword />} />
 
               <Route path="/reset-password" element={<ResetPassword />} />
+
+              <Route path="/verify-email" element={<VerifyEmail />} />
+
+              <Route path="/orders/track" element={<TrackOrder />} />
 
               <Route path="/account" element={<Account />} />
 

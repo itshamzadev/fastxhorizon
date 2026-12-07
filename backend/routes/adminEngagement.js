@@ -19,8 +19,12 @@ const StorefrontSetting = require('../models/storefrontSetting');
 const Order = require('../models/order');
 const PaymentSubmission = require('../models/paymentSubmission');
 const { requireAdminSession, requireAdminPermission } = require('../middleware/adminAuth');
-const { mailStatus, isMailConfigured, sendMail } = require('../services/mailer');
-const { AUDIENCE_PATTERN, audienceFilter, renderEmail, runCampaign } = require('../services/newsletterCampaigns');
+const EmailJob = require('../models/emailJob');
+const emailConfig = require('../services/email/config');
+const { enqueueEmail } = require('../services/email/emailService');
+const { manualSender } = require('../services/email/senderRegistry');
+const { getSettings } = require('../services/email/settingsStore');
+const { campaignInput, audienceRecipients, campaignVars, campaignCounts } = require('../services/email/campaigns');
 const { SETTING_KEY, publicHomepage } = require('./storefront');
 
 const router = express.Router();
@@ -61,13 +65,14 @@ router.get('/attention', requireAdminPermission('dashboard.read'), async (req, r
 /* ----------------------------- Notifications ---------------------------- */
 
 // Admin UI icon/tone per stored notification type.
-const NOTIFICATION_KINDS = { new_order: 'success', payment_submitted: 'warning', customer_message: 'info', product_request: 'info' };
+const NOTIFICATION_KINDS = { new_order: 'success', payment_submitted: 'warning', customer_message: 'info', product_request: 'info', system_alert: 'warning' };
 
 function notificationView(item) {
   const data = item.data || {};
   let link = null;
   if (item.orderId) link = `/dashboard/orders/${item.orderId}`;
   else if (data.messageId) link = `/dashboard/messages?open=${data.messageId}`;
+  else if (item.type === 'system_alert') link = '/dashboard/system/email';
   return { id: String(item._id), type: NOTIFICATION_KINDS[item.type] || 'info', title: item.title, message: item.body, read: Boolean(item.readAt), createdAt: item.createdAt, link };
 }
 
@@ -102,8 +107,17 @@ function messageView(item, { full = false } = {}) {
     product: item.product?.id ? { id: String(item.product.id), name: item.product.name, sku: item.product.sku } : null,
     preview: String(item.message || '').slice(0, 140),
   };
-  if (full) Object.assign(view, { message: item.message, notes: item.notes || [], handledBy: item.handledBy || '', isCustomer: Boolean(item.userId) });
+  if (full) Object.assign(view, { message: item.message, notes: item.notes || [], handledBy: item.handledBy || '', isCustomer: Boolean(item.userId), replies: (item.replies || []).map((reply) => ({ id: String(reply._id), subject: reply.subject, body: reply.body, by: reply.by, at: reply.at, emailJobId: reply.emailJobId ? String(reply.emailJobId) : null, emailStatus: reply.emailStatus || null })) });
   return view;
+}
+
+/** Adds the outbox status to each reply (smtp_accepted, failed, ...). */
+async function withReplyStatuses(item) {
+  const ids = (item.replies || []).map((reply) => reply.emailJobId).filter(Boolean);
+  if (!ids.length) return item;
+  const jobs = await EmailJob.find({ _id: { $in: ids } }).select('status').lean();
+  const byId = new Map(jobs.map((job) => [String(job._id), job.status]));
+  return { ...item, replies: item.replies.map((reply) => ({ ...reply, emailStatus: reply.emailJobId ? (byId.get(String(reply.emailJobId)) || 'removed') : null })) };
 }
 
 router.get('/customer-messages/overview', requireAdminPermission('support.manage'), async (req, res, next) => {
@@ -138,7 +152,7 @@ router.get('/customer-messages/:id', requireAdminPermission('support.manage'), a
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Message not found.' });
     const item = await CustomerMessage.findById(req.params.id).lean();
     if (!item) return res.status(404).json({ code: 'not_found', message: 'Message not found.' });
-    return res.json({ data: messageView(item, { full: true }) });
+    return res.json({ data: messageView(await withReplyStatuses(item), { full: true }) });
   } catch (error) { return next(error); }
 });
 
@@ -159,9 +173,53 @@ router.patch('/customer-messages/:id', requireAdminPermission('support.manage'),
   } catch (error) { return next(error); }
 });
 
+/**
+ * Manual email reply to a customer message. The sender is always info@ (the
+ * only manual identity); the request cannot choose another sender. The reply
+ * is queued and recorded in the conversation history.
+ */
+router.post('/customer-messages/:id/reply', requireAdminPermission('support.manage'), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Message not found.' });
+    if (req.body?.from || req.body?.sender) return res.status(400).json({ code: 'sender_locked', message: 'Manual replies are always sent from info@fastxhorizon.com.' });
+    const body = String(req.body?.body ?? '').replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 5000);
+    if (body.length < 5) return res.status(400).json({ code: 'validation_error', message: 'Write a reply of at least 5 characters.' });
+    const message = await CustomerMessage.findById(req.params.id).lean();
+    if (!message) return res.status(404).json({ code: 'not_found', message: 'Message not found.' });
+    if (!message.email) return res.status(409).json({ code: 'no_email', message: 'This customer left only a phone number. Reply by phone instead.' });
+    const settings = await getSettings();
+    if (!settings.active || !emailConfig.canDeliver()) return res.status(409).json({ code: 'email_inactive', message: 'Email sending is not active yet. Activate it in Email Management first.' });
+    const sender = manualSender();
+    const subjectLine = plainText(req.body?.subject, 150).replace(/[\r\n]+/g, ' ') || `Re: your message (${message.reference})`;
+    const replyId = new mongoose.Types.ObjectId();
+    const result = await enqueueEmail({
+      templateId: 'support.reply', manual: true, createdBy: req.admin.email, to: message.email,
+      idempotencyKey: `support:${message._id}:reply:${replyId}`, related: { messageId: message._id, userId: message.userId || null },
+      vars: { name: String(message.name || '').split(/\s+/)[0] || 'there', reference: message.reference, body, subjectLine },
+    });
+    if (result.status !== 'queued') return res.status(409).json({ code: 'not_queued', message: `The reply could not be queued (${result.reason || result.status}).` });
+    const item = await CustomerMessage.findByIdAndUpdate(message._id, {
+      $push: { replies: { _id: replyId, subject: subjectLine, body, by: req.admin.email, at: new Date(), emailJobId: result.job._id } },
+      $set: { status: 'replied', statusChangedAt: new Date(), handledBy: req.admin.email },
+    }, { new: true }).lean();
+    await audit(req, 'customer_message_replied', true, { messageId: String(message._id), reference: message.reference, emailJobId: String(result.job._id), from: sender.address });
+    return res.status(201).json({ data: messageView(await withReplyStatuses(item), { full: true }) });
+  } catch (error) { return next(error); }
+});
+
 /* ------------------------------ Newsletter ------------------------------- */
 
-router.get('/newsletter/mail-status', requireAdminPermission('newsletter.read'), (req, res) => res.json({ data: mailStatus() }));
+// Marketing email now runs through the email queue. Admins with newsletter.send
+// prepare a campaign and submit it; a Super Admin approves it (password + MFA)
+// in System Management → Email Management. Nothing is emailed from here.
+router.get('/newsletter/mail-status', requireAdminPermission('newsletter.read'), async (req, res, next) => {
+  try {
+    const settings = await getSettings();
+    const problems = emailConfig.transportProblems();
+    if (!settings.active) problems.unshift('Email sending has not been activated in Email Management.');
+    return res.json({ data: { configured: Boolean(settings.active && emailConfig.canDeliver()), from: emailConfig.describeTransport().mode, marketingPaused: Boolean(settings.marketingPaused), missing: problems, approvalRequired: true } });
+  } catch (error) { return next(error); }
+});
 
 router.get('/newsletter/lists', requireAdminPermission('newsletter.read'), async (req, res, next) => {
   try {
@@ -181,62 +239,66 @@ router.get('/newsletter/lists', requireAdminPermission('newsletter.read'), async
   } catch (error) { return next(error); }
 });
 
+function campaignView(item) {
+  return {
+    id: String(item._id), subject: item.subject, heading: item.heading || '', preheader: item.preheader || '', body: item.body,
+    ctaLabel: item.ctaLabel || '', ctaUrl: item.ctaUrl || '', productSkus: item.productSkus || [], audience: item.audience, status: item.status,
+    scheduledAt: item.scheduledAt || null, recipients: item.recipients || 0, approvedRecipients: item.approvedRecipients ?? null,
+    queued: item.queued || 0, sent: item.sent || 0, failed: item.failed || 0, suppressed: item.suppressed || 0, lastError: item.lastError || '',
+    createdBy: item.createdByEmail, createdAt: item.createdAt, submittedAt: item.submittedAt || null, submittedBy: item.submittedBy || '',
+    approvedAt: item.approvedAt || null, approvedBy: item.approvedBy || '', cancelledAt: item.cancelledAt || null, startedAt: item.startedAt || null, finishedAt: item.finishedAt || null,
+  };
+}
+
 router.get('/newsletter/campaigns', requireAdminPermission('newsletter.read'), async (req, res, next) => {
   try {
     const items = await NewsletterCampaign.find().sort({ createdAt: -1 }).limit(50).lean();
-    return res.json({ data: items.map((item) => ({ id: String(item._id), subject: item.subject, audience: item.audience, status: item.status, recipients: item.recipients, sent: item.sent, failed: item.failed, lastError: item.lastError, createdBy: item.createdByEmail, createdAt: item.createdAt, finishedAt: item.finishedAt })) });
+    return res.json({ data: items.map(campaignView) });
   } catch (error) { return next(error); }
 });
 
-function campaignInput(body) {
-  const subject = plainText(body?.subject, 150);
-  const text = String(body?.body ?? '').replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 10000);
-  const audience = String(body?.audience || 'all').trim().toLowerCase();
-  const errors = [];
-  if (subject.length < 3) errors.push('Subject must be at least 3 characters.');
-  if (text.length < 10) errors.push('Message must be at least 10 characters.');
-  if (audience !== 'all' && !AUDIENCE_PATTERN.test(audience)) errors.push('Unknown audience.');
-  return { subject, body: text, audience, errors };
-}
-
 router.post('/newsletter/campaigns/preview', requireAdminPermission('newsletter.read'), async (req, res, next) => {
   try {
-    const input = campaignInput(req.body);
-    const recipients = await NewsletterSubscriber.countDocuments(audienceFilter(input.audience));
-    return res.json({ data: { recipients, mail: mailStatus() } });
+    const { input, errors } = campaignInput(req.body);
+    if (errors.length && errors.includes('Unknown audience.')) return res.status(400).json({ code: 'validation_error', message: 'Unknown audience.' });
+    const recipients = (await audienceRecipients(input.audience)).length;
+    return res.json({ data: { recipients, approvalRequired: true } });
   } catch (error) { return next(error); }
 });
 
 router.post('/newsletter/campaigns/test', requireAdminPermission('newsletter.send'), async (req, res, next) => {
   try {
-    if (!isMailConfigured()) return res.status(409).json({ code: 'mail_not_configured', message: 'Email delivery is not configured. Add SMTP settings to the backend .env first.' });
-    const input = campaignInput(req.body);
-    if (input.errors.length) return res.status(400).json({ code: 'validation_error', message: input.errors[0] });
-    await sendMail({ to: req.admin.email, subject: `[Test] ${input.subject}`, ...renderEmail(input, req.admin._id) });
-    await audit(req, 'newsletter_test_sent', true, { subjectLength: input.subject.length });
-    return res.json({ data: { sentTo: req.admin.email } });
-  } catch (error) {
-    await audit(req, 'newsletter_test_sent', false, { error: String(error.message).slice(0, 200) });
-    return res.status(502).json({ code: 'mail_failed', message: `The test email could not be sent: ${String(error.message).slice(0, 160)}` });
-  }
+    const { input, errors } = campaignInput(req.body);
+    if (errors.length) return res.status(400).json({ code: 'validation_error', message: errors[0] });
+    const to = String(req.admin.email || '').toLowerCase();
+    if (!emailConfig.testRecipientAllowed(to)) return res.status(409).json({ code: 'test_recipient_not_allowed', message: 'Test emails go only to staff addresses on the allowed test list.' });
+    if (!emailConfig.canDeliver()) return res.status(409).json({ code: 'mail_not_configured', message: 'Email transport is not ready. Check SMTP Configuration in Email Management.' });
+    const result = await enqueueEmail({
+      templateId: 'marketing.campaign', to, isTest: true, bypassActivation: true, createdBy: req.admin.email,
+      idempotencyKey: `campaign-test:${req.admin._id}:${Date.now()}`, vars: await campaignVars(input),
+      unsubscribeUrl: `${emailConfig.siteUrl()}/newsletter/unsubscribe`,
+    });
+    if (result.status !== 'queued') return res.status(409).json({ code: 'not_queued', message: `The test email could not be queued (${result.reason || result.status}).` });
+    await audit(req, 'newsletter_test_queued', true, { emailJobId: String(result.job._id) });
+    return res.status(202).json({ data: { sentTo: to, emailJobId: String(result.job._id), status: 'queued' } });
+  } catch (error) { return next(error); }
 });
 
+// Creates the campaign and submits it for Super Admin approval. Recipients are
+// counted again (and must be confirmed) at approval time.
 router.post('/newsletter/campaigns', requireAdminPermission('newsletter.send'), async (req, res, next) => {
   try {
-    if (!isMailConfigured()) return res.status(409).json({ code: 'mail_not_configured', message: 'Email delivery is not configured. Add SMTP settings to the backend .env first.' });
-    const input = campaignInput(req.body);
-    if (input.errors.length) return res.status(400).json({ code: 'validation_error', message: input.errors[0] });
-    const recipients = await NewsletterSubscriber.countDocuments(audienceFilter(input.audience));
+    const { input, errors } = campaignInput(req.body);
+    if (errors.length) return res.status(400).json({ code: 'validation_error', message: errors[0] });
+    if (input.scheduledAt && input.scheduledAt.getTime() < Date.now() - 60_000) return res.status(400).json({ code: 'validation_error', message: 'The schedule time is in the past.' });
+    const recipients = (await audienceRecipients(input.audience)).length;
     if (!recipients) return res.status(400).json({ code: 'no_recipients', message: 'No confirmed subscribers in this list yet.' });
-    if (Number(req.body?.confirmRecipients) !== recipients) return res.status(409).json({ code: 'recipients_changed', message: `This will email ${recipients} confirmed subscribers. Confirm that number to send.`, recipients });
-    const running = await NewsletterCampaign.exists({ status: 'sending' });
-    if (running) return res.status(409).json({ code: 'campaign_running', message: 'Another email is still being sent. Wait until it finishes.' });
-    const campaign = await NewsletterCampaign.create({ subject: input.subject, body: input.body, audience: input.audience, recipients, createdBy: req.admin._id, createdByEmail: req.admin.email });
-    await audit(req, 'newsletter_campaign_started', true, { campaignId: String(campaign._id), audience: input.audience, recipients });
-    setImmediate(() => runCampaign(campaign._id).catch(async (error) => {
-      await NewsletterCampaign.updateOne({ _id: campaign._id }, { $set: { status: 'failed', lastError: String(error.message).slice(0, 500), finishedAt: new Date() } });
-    }));
-    return res.status(202).json({ data: { id: String(campaign._id), recipients } });
+    const now = new Date();
+    const campaign = await NewsletterCampaign.create({
+      ...input, status: 'pending_approval', recipients, createdBy: req.admin._id, createdByEmail: req.admin.email, submittedAt: now, submittedBy: req.admin.email,
+    });
+    await audit(req, 'newsletter_campaign_submitted', true, { campaignId: String(campaign._id), audience: input.audience, recipients });
+    return res.status(201).json({ data: campaignView(campaign.toObject()), message: 'Submitted for approval. A Super Admin must approve it in Email Management before anything is sent.' });
   } catch (error) { return next(error); }
 });
 

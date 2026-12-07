@@ -24,6 +24,7 @@ import {
 } from '@/components/display/status-badges'
 import { useToast } from '@/components/feedback/ToastProvider'
 import { useOrder, useOrderPaymentDetails, useUpdateOrder } from '../hooks/use-orders'
+import { OrderShipmentCard, type ShipmentFields } from '../components/OrderShipmentCard'
 
 /**
  * Order detail with inline status management — the canonical example of a
@@ -264,6 +265,8 @@ export function OrderDetailPage() {
                 </>}
               </CardContent>
             </Card>
+
+            <OrderShipmentCard order={data as unknown as ShipmentFields} />
           </div>
         </div>
       )}

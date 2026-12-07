@@ -7,7 +7,8 @@ const MEDIA_ROOT = path.resolve(process.env.MEDIA_STORAGE_ROOT || path.join(proc
 const ORIGINAL_ROOT = path.join(MEDIA_ROOT, 'products');
 const VARIANT_ROOT = path.join(MEDIA_ROOT, 'variants');
 const ALLOWED_WIDTHS = [160, 240, 320, 480, 640, 960, 1280, 1600];
-const ALLOWED_FORMATS = new Set(['webp', 'avif']);
+// jpeg is for email: Outlook and some mobile mail apps cannot show WebP/AVIF.
+const ALLOWED_FORMATS = new Set(['webp', 'avif', 'jpeg']);
 
 function normalizeWidth(value) {
   const requested = Number.parseInt(String(value || ''), 10);
@@ -51,6 +52,7 @@ async function ensureVariant(filename, width, format) {
     .rotate()
     .resize({ width: paths.width, fit: 'inside', withoutEnlargement: true });
   if (paths.format === 'avif') output.avif({ quality: 55, effort: 4 });
+  else if (paths.format === 'jpeg') output.flatten({ background: '#ffffff' }).jpeg({ quality: 80, mozjpeg: true });
   else output.webp({ quality: 78, effort: 4 });
   try {
     await output.toFile(temporary);

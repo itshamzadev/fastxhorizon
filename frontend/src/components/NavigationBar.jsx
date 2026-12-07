@@ -20,8 +20,9 @@ import { useWishlist } from '../context/WishlistContext';
 import { optimizedMediaUrl } from '../utils/media';
 import { pickProducts, productImage } from '../utils/catalog';
 
-// Lightweight WebP copy of /fastxhorizon.png (the original stays for SEO/OG).
-const LOGO_SRC = '/fastxhorizon-logo-400.webp';
+// Lightweight 200px WebP of the round FXH badge (/fastxhorizon.png is the 512px original for SEO).
+const LOGO_SRC = '/fastxhorizon-logo-200.webp';
+const BRAND_TAGLINE = 'Style, chosen with care';
 const WINTER = '/collections/new-winter-collection';
 const shopPath = path => `/shop?categoryPath=${encodeURIComponent(path)}`;
 const BEAUTY = 'beauty-personal-care';
@@ -286,10 +287,10 @@ function NavigationBar({ cartItemCount, products = [] }) {
         <div className="fx-container fx-header__bar">
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <IconButton className="fx-icon-btn fx-header__menu" aria-label="Open navigation menu" onClick={() => setMobileMenuOpen(true)}><MenuRoundedIcon /></IconButton>
-            <Link to="/" className="fx-header__logo fx-header__desktop-only" aria-label="FastXHorizon home"><img src={LOGO_SRC} alt="FastXHorizon" width="184" height="61" /></Link>
+            <Link to="/" className="fx-header__logo fx-header__desktop-only" aria-label="FastXHorizon home"><img src={LOGO_SRC} alt="" width="56" height="56" /><span className="fx-brand" aria-hidden="true"><span className="fx-brand__name">FAST<em>X</em>HORIZON</span><span className="fx-brand__tagline">{BRAND_TAGLINE}</span></span></Link>
           </div>
 
-          <Link to="/" className="fx-header__logo fx-header__mobile-logo" aria-label="FastXHorizon home" style={{ justifySelf: 'center' }}><img src={LOGO_SRC} alt="FastXHorizon" width="184" height="61" /></Link>
+          <Link to="/" className="fx-header__logo fx-header__mobile-logo" aria-label="FastXHorizon home" style={{ justifySelf: 'center' }}><img src={LOGO_SRC} alt="" width="56" height="56" /><span className="fx-brand" aria-hidden="true"><span className="fx-brand__name">FAST<em>X</em>HORIZON</span><span className="fx-brand__tagline">{BRAND_TAGLINE}</span></span></Link>
 
           <div className="fx-header__actions">
             <IconButton className="fx-icon-btn fx-header__search-toggle" aria-label={searchOpen ? 'Close search' : 'Search products'} aria-expanded={searchOpen} onClick={toggleMobileSearch}>{searchOpen ? <CloseRoundedIcon /> : <SearchRoundedIcon />}</IconButton>

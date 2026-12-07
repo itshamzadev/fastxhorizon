@@ -89,6 +89,15 @@ mongoose
     retryPendingOrderStockEvents().catch((error) => console.error('Stock Manager outbox retry failed:', error.message));
     setInterval(() => retryPendingOrderStockEvents().catch((error) => console.error('Stock Manager outbox retry failed:', error.message)), 30_000).unref();
 
+    // Email system: queue worker, campaign dispatcher, report scheduler and
+    // reconciler. Nothing is sent until a Super Admin activates email in
+    // Email Management; jobs from another environment/database are cancelled.
+    try {
+      require('./services/email').startEmailSystem();
+    } catch (error) {
+      console.error('Email system failed to start:', error.message);
+    }
+
     // 3. Start Express server
     app.listen(PORT, BIND_HOST, () => {
       console.log(`Server ready on ${BIND_HOST}:${PORT}.`);
@@ -187,6 +196,8 @@ app.use('/api/payments', paymentRoutes.publicRouter);
 app.use('/api/arrangements', require('./routes/arrangements'));
 app.use('/api/auth', authRoutes);
 app.use('/api/admin/auth', adminAuthRoutes);
+// System Management → Email Management (Super Admin only).
+app.use('/api/admin/system/email', require('./routes/emailAdmin'));
 // System Management → Database & Updates (Super Admin only).
 app.use('/api/admin/system/database', require('./routes/databaseAdmin'));
 app.use('/api/admin', require('./routes/adminEngagement'));

@@ -11,6 +11,7 @@ const { sendTikTokEvent } = require('../services/tiktokEventsApi');
 const { sendMetaEvent } = require('../services/metaConversionsApi');
 const { enqueueOrderStockEvents, markOrderStockSyncFailed } = require('../services/stockManagerOutbox');
 const { PaymentValidationError, publicMethod, validateProof, isMethodLive } = require('../services/manualPayments');
+const emailEvents = require('../services/email/events');
 
 const router = express.Router();
 
@@ -264,6 +265,7 @@ router.post('/create-order', auth, async (req, res) => {
     // Reserve inventory using an atomic conditional update. Roll back any
     // earlier reservations if a later line cannot be fulfilled.
     const reserved = [];
+    const stockAfterSale = [];
     try {
       for (const item of fulfillableItems) {
         const candidate = await Product.findById(item.productId).select('stock status inventoryMode availabilityStatus');
@@ -277,6 +279,7 @@ router.post('/create-order', auth, async (req, res) => {
           ? (availabilityMode ? candidate : await Product.findOneAndUpdate({ _id: item.productId, stock: { $gte: item.quantity }, status: { $ne: 'archived' } }, { $inc: { stock: -item.quantity }, $set: { updatedAt: new Date() } }, { new: true }))
           : null;
         if (!updated) throw new Error('INSUFFICIENT_STOCK');
+        if (!availabilityMode && !supplierBased) stockAfterSale.push(updated);
         if (!availabilityMode && !supplierBased && Number(updated.stock) === 0) {
           await Product.updateOne({ _id: updated._id, stock: 0 }, { $set: { availabilityStatus: 'OUT_OF_STOCK', updatedAt: new Date() } });
         } else if (!availabilityMode && !supplierBased && Number(updated.stock) > 0) {
@@ -347,6 +350,11 @@ router.post('/create-order', auth, async (req, res) => {
       data: { orderId: String(order._id), orderNumber },
       dedupeKey: `order:${orderNumber}:created`,
     }).catch((error) => console.error('New-order notification enqueue failed:', error.message));
+
+    // Customer + management emails are recorded after the order is saved and
+    // sent by the background worker; they can never fail the order.
+    void emailEvents.orderPlaced(order.toObject(), { methodName: method?.name || '' });
+    for (const product of stockAfterSale) void emailEvents.stockLevelChanged(product.toObject ? product.toObject() : product);
 
     void sendTikTokEvent({
       eventName: 'PlaceAnOrder',

@@ -16,8 +16,8 @@ import { apiClient } from '../services/apiClient';
 import { OPEN_PRIVACY_CHOICES_EVENT } from './MarketingConsentBanner';
 import { CONTACT } from '../utils/contact';
 
-// Lightweight WebP copy of /fastxhorizon.png (the original stays for SEO/OG).
-const LOGO_SRC = '/fastxhorizon-logo-400.webp';
+// Lightweight 200px WebP of the round FXH badge (/fastxhorizon.png is the 512px original for SEO).
+const LOGO_SRC = '/fastxhorizon-logo-200.webp';
 
 const shopLinks = [
   { label: 'Winter Collection', to: '/collections/new-winter-collection' },

@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Dialog } from '@/components/ui/Dialog'
-import { Field, Textarea } from '@/components/ui/Input'
+import { Field, Input, Textarea } from '@/components/ui/Input'
 import { EmptyState, ErrorState } from '@/components/ui/Feedback'
 import { Pagination } from '@/components/ui/Pagination'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -145,8 +145,11 @@ function MessageDialog({ id, onClose, onChanged, onError, onSaved }: { id: strin
   const [loadError, setLoadError] = useState<unknown>(null)
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  const [replySubjectText, setReplySubjectText] = useState('')
+  const [replyBody, setReplyBody] = useState('')
 
   useEffect(() => {
+    setReplyBody(''); setReplySubjectText('')
     if (!id) { setItem(null); setLoadError(null); setNote(''); return }
     let alive = true
     setItem(null)
@@ -185,6 +188,22 @@ function MessageDialog({ id, onClose, onChanged, onError, onSaved }: { id: strin
 
   const replySubject = item ? `Re: ${item.topic} (${item.reference})` : ''
 
+  const sendReply = async () => {
+    if (!item) return
+    setSaving(true)
+    try {
+      const updated = await messagesService.reply(item.id, { subject: replySubjectText.trim() || replySubject, body: replyBody.trim() })
+      setItem(updated)
+      setReplyBody('')
+      onChanged()
+      onSaved('Reply queued from info@fastxhorizon.com')
+    } catch (error) {
+      onError(getUserMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <Dialog open={Boolean(id)} onClose={onClose} size="lg" title={item ? `${item.topic} · ${item.reference}` : 'Customer message'} description={item ? `From ${item.name}, ${formatDateTime(item.createdAt)}` : undefined}
       footer={item && (
@@ -216,11 +235,29 @@ function MessageDialog({ id, onClose, onChanged, onError, onSaved }: { id: strin
           <div className="msg-detail__body">{item.message}</div>
 
           <div className="msg-detail__actions">
-            {item.email && <a className="btn btn--primary btn--sm" href={`mailto:${item.email}?subject=${encodeURIComponent(replySubject)}`}><Mail size={14} aria-hidden="true" /> Reply by email</a>}
+            {item.email && <a className="btn btn--primary btn--sm" href={`mailto:${item.email}?subject=${encodeURIComponent(replySubject)}`}><Mail size={14} aria-hidden="true" /> Open in email app</a>}
             {item.phone && whatsappLink(item.phone) && <a className="btn btn--secondary btn--sm" href={whatsappLink(item.phone)} target="_blank" rel="noopener noreferrer"><Phone size={14} aria-hidden="true" /> WhatsApp</a>}
             {item.phone && <a className="btn btn--secondary btn--sm" href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
           </div>
-          <p className="text-muted text-sm" style={{ margin: 0 }}>Replies open your own email or WhatsApp. After replying, mark the message as replied.</p>
+          <p className="text-muted text-sm" style={{ margin: 0 }}>Use the reply box below to answer from info@fastxhorizon.com. Email app and WhatsApp replies are not recorded here; mark the message as replied afterwards.</p>
+
+          {item.email && (
+            <div className="msg-reply">
+              <strong className="text-sm">Conversation</strong>
+              {(item.replies || []).length === 0 ? <p className="text-muted text-sm" style={{ margin: '4px 0 0' }}>No replies sent from here yet.</p> : (
+                <ul className="msg-notes" style={{ marginTop: 6 }}>
+                  {(item.replies || []).map((reply) => <li key={reply.id}><strong>{reply.subject}</strong><div style={{ whiteSpace: 'pre-wrap' }}>{reply.body}</div><small>{reply.by} · {formatDateTime(reply.at)} · {reply.emailStatus === 'smtp_accepted' ? 'accepted by mail server' : reply.emailStatus || 'not queued'}</small></li>)}
+                </ul>
+              )}
+              <Field id="msg-reply-subject" label="Subject">
+                <Input id="msg-reply-subject" value={replySubjectText} maxLength={150} placeholder={replySubject} onChange={(event) => setReplySubjectText(event.target.value)} />
+              </Field>
+              <Field id="msg-reply-body" label="Reply from info@fastxhorizon.com" hint="Sent through the email queue with your name recorded. Replies the customer sends back arrive in the info@ inbox; they are not synchronised into this page.">
+                <Textarea id="msg-reply-body" rows={5} value={replyBody} maxLength={5000} onChange={(event) => setReplyBody(event.target.value)} />
+              </Field>
+              <Button size="sm" disabled={saving || replyBody.trim().length < 5} onClick={() => void sendReply()}><Mail size={14} aria-hidden="true" /> Send reply</Button>
+            </div>
+          )}
 
           <div>
             <strong className="text-sm">Internal notes</strong>
