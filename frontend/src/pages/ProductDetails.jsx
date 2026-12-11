@@ -15,6 +15,7 @@ import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import AutorenewRoundedIcon from '@mui/icons-material/AutorenewRounded';
 import ImageNotSupportedRoundedIcon from '@mui/icons-material/ImageNotSupportedRounded';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import { formatPrice } from '../utils/currency';
 import { apiClient, withRetry } from '../services/apiClient';
 import { optimizedMediaUrl, resolveMediaUrl, responsiveMediaProps } from '../utils/media';
@@ -27,6 +28,7 @@ import { getValidDiscount } from '../utils/pricing';
 import { displayOptionValue } from '../utils/productRequest';
 import { categoryKey, isPackshot } from '../utils/catalog';
 import { CopyButton } from '../components/payments/ManualPayment';
+import { downloadProductImages } from '../utils/downloadImages';
 import { EmptyState, ProductGrid, ProductGridSkeleton, SectionHead } from '../components/ui';
 
 const AVAILABILITY_MODES = ['AVAILABILITY_BASED', 'AVAILABILITY'];
@@ -39,6 +41,7 @@ function ProductDetails({ addToCart }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [recommended, setRecommended] = useState([]);
+  const [downloading, setDownloading] = useState(false);
   const [recLoading, setRecLoading] = useState(true);
   const [similarError, setSimilarError] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
@@ -183,6 +186,11 @@ function ProductDetails({ addToCart }) {
   const handleAddToCart = useCallback(() => { if (!product || !canAddToCart || !variantAvailable) return; addToCart(buildCartItem()); }, [addToCart, buildCartItem, canAddToCart, product, variantAvailable]);
   const handleBuyNow = () => { if (!purchasable) return; addToCart(buildCartItem()); navigate('/cart'); };
   const imageCount = displayedImages.length;
+  const handleDownloadImages = async () => {
+    if (downloading || !variantAvailable) return;
+    setDownloading(true);
+    try { await downloadProductImages(displayedImages, displayedSku || product?.name); } finally { setDownloading(false); }
+  };
   const currentImage = imageCount ? displayedImages[galleryIndex % imageCount] : '';
 
   if (loading) {
@@ -265,6 +273,12 @@ function ProductDetails({ addToCart }) {
                   </button>
                 ))}
               </div>
+            )}
+            {imageCount > 0 && variantAvailable && (
+              <button type="button" className="fx-gallery__download" onClick={handleDownloadImages} disabled={downloading} data-testid="download-images">
+                <FileDownloadOutlinedIcon fontSize="small" />
+                {downloading ? 'Downloading…' : imageCount > 1 ? `Download images (${imageCount})` : 'Download image'}
+              </button>
             )}
           </div>
 

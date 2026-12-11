@@ -550,6 +550,10 @@ main.fx-main { min-height: 60vh; }
 .fx-gallery__nav--next.MuiIconButton-root { right: 14px; }
 .fx-gallery__count { position: absolute; right: 14px; bottom: 14px; z-index: 2; padding: 4px 10px; border-radius: var(--fx-pill); background: rgba(26, 23, 20, .78); color: #FFFFFF; font-size: 12px; font-weight: 700; }
 .fx-gallery__badges { position: absolute; top: 14px; left: 14px; z-index: 2; display: flex; gap: 6px; }
+.fx-gallery__download { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--fx-line); border-radius: var(--fx-pill); background: var(--fx-surface, #FFFFFF); color: var(--fx-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s ease, background .2s ease, color .2s ease; }
+.fx-gallery__download:hover:not(:disabled) { border-color: var(--fx-ink); background: var(--fx-ink); color: var(--fx-on-ink); }
+.fx-gallery__download:disabled { opacity: .6; cursor: progress; }
+@media (min-width: 960px) { .fx-gallery--thumbs .fx-gallery__download { grid-column: 2; } }
 .fx-gallery__thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
 .fx-gallery__thumb { flex: 0 0 72px; aspect-ratio: 4 / 5; padding: 0; overflow: hidden; border: 1px solid var(--fx-line); border-radius: var(--fx-radius-sm); background: var(--fx-canvas); cursor: pointer; transition: border-color .2s ease, opacity .2s ease; opacity: .72; }
 .fx-gallery__thumb:hover { opacity: 1; }
