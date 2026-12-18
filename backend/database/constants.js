@@ -68,6 +68,9 @@ const PRODUCT_PRIVATE_FIELDS = Object.freeze([
   '__v', 'weaviateId', 'pineconeId', 'supplierImageSources', 'catalogReview',
   'sourcePrice', 'confirmedSupplierCost', 'operationalCostEstimate', 'targetProfit',
   'estimatedNetProfit', 'draftSellingPrice', 'rating', 'numReviews', 'sourceUrl',
+  // Local merchant id: production's official store has its own id, and its
+  // migration links products that have no merchant yet.
+  'merchantId',
 ]);
 
 /** Fields kept on new category documents. */
