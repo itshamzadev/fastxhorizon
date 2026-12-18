@@ -75,6 +75,19 @@ exports[`Checkout snapshot matches the rendered markup (empty cart) 1`] = `
           class="fx-panel"
         >
           <div
+            class="fx-note"
+            data-testid="guest-checkout-note"
+            style="margin-bottom: 20px;"
+          >
+            You are checking out as a guest. 
+            <a
+              href="/login?returnTo=%2Fcheckout"
+            >
+              Sign in
+            </a>
+             to keep this order in your account. Guests can track the order with the order number and phone number.
+          </div>
+          <div
             class="fx-route-loading"
             style="min-height: 200px;"
           >

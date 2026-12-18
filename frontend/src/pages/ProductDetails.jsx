@@ -28,7 +28,10 @@ import { getValidDiscount } from '../utils/pricing';
 import { displayOptionValue } from '../utils/productRequest';
 import { categoryKey, isPackshot } from '../utils/catalog';
 import { CopyButton } from '../components/payments/ManualPayment';
+import { SoldBy } from '../components/marketplace/SellerBits';
+import CustomDesignPicker from '../components/CustomDesignPicker';
 import { downloadProductImages } from '../utils/downloadImages';
+import '../styles/marketplace.css';
 import { EmptyState, ProductGrid, ProductGridSkeleton, SectionHead } from '../components/ui';
 
 const AVAILABILITY_MODES = ['AVAILABILITY_BASED', 'AVAILABILITY'];
@@ -49,6 +52,9 @@ function ProductDetails({ addToCart }) {
   const [tab, setTab] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [showStickyBuy, setShowStickyBuy] = useState(false);
+  const [designChoice, setDesignChoice] = useState(null);
+  const [designQty, setDesignQty] = useState(1);
+  useEffect(() => { setDesignChoice(null); setDesignQty(1); }, [id]);
   const [reviews, setReviews] = useState({ reviews: [], average: 0, total: 0, distribution: {} });
   const [reviewForm, setReviewForm] = useState({ rating: 5, title: '', comment: '' });
   const [reviewMessage, setReviewMessage] = useState('');
@@ -181,9 +187,12 @@ function ProductDetails({ addToCart }) {
   const leafCategoryName = breadcrumb.length ? breadcrumb[breadcrumb.length - 1].name : formatCategory(product?.category);
   const shopLinkFor = crumb => (crumb.path ? `/shop?categoryPath=${encodeURIComponent(crumb.path)}` : `/shop?category=${encodeURIComponent(crumb.name)}`);
   const isJewellery = ['jewellery', 'watches'].includes(categoryKey(product));
-  const purchasable = variantAvailable && canAddToCart;
-  const buildCartItem = useCallback(() => ({ ...product, price: displayedPrice, sku: displayedSku, image: displayedImages[0] || product.image, selectedVariantId: selectedVariant?._id || selectedVariant?.id, selectedVariant }), [displayedImages, displayedPrice, displayedSku, product, selectedVariant]);
-  const handleAddToCart = useCallback(() => { if (!product || !canAddToCart || !variantAvailable) return; addToCart(buildCartItem()); }, [addToCart, buildCartItem, canAddToCart, product, variantAvailable]);
+  // Customizable products (for example printed mugs) need the customer's design.
+  const customizable = product?.customDesign?.enabled === true;
+  const designReady = !customizable || Boolean(designChoice);
+  const purchasable = variantAvailable && canAddToCart && designReady;
+  const buildCartItem = useCallback(() => ({ ...product, price: displayedPrice, sku: displayedSku, image: displayedImages[0] || product.image, selectedVariantId: selectedVariant?._id || selectedVariant?.id, selectedVariant, ...(customizable && designChoice ? { designChoice, quantity: designQty } : {}) }), [customizable, designChoice, designQty, displayedImages, displayedPrice, displayedSku, product, selectedVariant]);
+  const handleAddToCart = useCallback(() => { if (!product || !canAddToCart || !variantAvailable || !designReady) return; addToCart(buildCartItem()); }, [addToCart, buildCartItem, canAddToCart, designReady, product, variantAvailable]);
   const handleBuyNow = () => { if (!purchasable) return; addToCart(buildCartItem()); navigate('/cart'); };
   const imageCount = displayedImages.length;
   const handleDownloadImages = async () => {
@@ -210,6 +219,8 @@ function ProductDetails({ addToCart }) {
     ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Select an option', text: 'Choose your option to see its availability.' }
     : !variantAvailable
       ? { tone: 'off', icon: <HighlightOffRoundedIcon />, title: 'Sold out', text: 'This piece is currently out of stock.' }
+      : customizable
+        ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Made to order', text: 'Printed with your design after your order is confirmed.' }
       : supplierProduct || supplierVariant
         ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: 'Subject to supplier confirmation.' }
         : availabilityBased
@@ -295,6 +306,7 @@ function ProductDetails({ addToCart }) {
               {displayedOriginalPrice && <s>{formatPrice(displayedOriginalPrice)}</s>}
               {displayedDiscountPercent > 0 && <span className="fx-badge fx-badge--sale">Save {displayedDiscountPercent}%</span>}
             </div>
+            <SoldBy seller={product.seller} />
             {(product.shortDescription || product.description) && <p className="fx-pdp__summary">{product.shortDescription || String(product.description).slice(0, 260)}{!product.shortDescription && String(product.description).length > 260 ? '…' : ''}</p>}
 
             {selectableAttributes.map(attribute => (
@@ -316,8 +328,21 @@ function ProductDetails({ addToCart }) {
               <div><strong>{availability.title}</strong><span>{availability.text}</span></div>
             </div>
 
+            {customizable && variantAvailable && <>
+              <CustomDesignPicker key={product.id} settings={product.customDesign} value={designChoice} onChange={setDesignChoice} />
+              <div className="fx-qty" data-testid="design-qty">
+                <span className="fx-option__label">Quantity (same design)</span>
+                <div className="fx-qty__control">
+                  <button type="button" aria-label="Decrease quantity" disabled={designQty <= 1} onClick={() => setDesignQty(q => Math.max(1, q - 1))}>−</button>
+                  <input type="number" inputMode="numeric" min={1} max={100} aria-label="Quantity" value={designQty} onChange={event => { const n = Math.floor(Number(event.target.value)); setDesignQty(Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 1); }} />
+                  <button type="button" aria-label="Increase quantity" disabled={designQty >= 100} onClick={() => setDesignQty(q => Math.min(100, q + 1))}>+</button>
+                </div>
+                <span className="fx-small">Total {formatPrice((Number(displayedPrice) || 0) * designQty)}</span>
+              </div>
+            </>}
+
             <div className="fx-pdp__actions" ref={actionsRef}>
-              <button type="button" className="fx-btn" onClick={handleAddToCart} disabled={!purchasable}>{variantAvailable || !canAddToCart ? 'Add to bag' : 'Sold out'}</button>
+              <button type="button" className="fx-btn" onClick={handleAddToCart} disabled={!purchasable}>{!variantAvailable && canAddToCart ? 'Sold out' : !designReady ? 'Add your design first' : 'Add to bag'}</button>
               <IconButton className={`fx-pdp__wish${isWishlisted ? ' fx-pdp__wish--on' : ''}`} aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={isWishlisted} disabled={wishlistPending.has(String(product.id))} onClick={() => toggleWishlist(product)}>{isWishlisted ? <FavoriteRoundedIcon /> : <FavoriteBorderRoundedIcon />}</IconButton>
             </div>
             {purchasable && <button type="button" className="fx-btn fx-btn--ghost fx-btn--block" onClick={handleBuyNow}>Buy now</button>}
@@ -400,7 +425,7 @@ function ProductDetails({ addToCart }) {
 
       <div className={`fx-sticky-buy${showStickyBuy ? ' fx-sticky-buy--show' : ''}`} aria-hidden={!showStickyBuy}>
         <div className="fx-sticky-buy__info"><span>{product.name}</span><strong>{formatPrice(displayedPrice)}</strong></div>
-        <button type="button" className="fx-btn" tabIndex={showStickyBuy ? 0 : -1} disabled={canAddToCart && !variantAvailable} onClick={() => (canAddToCart ? handleAddToCart() : actionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))}>{!canAddToCart ? 'Select options' : variantAvailable ? 'Add to bag' : 'Sold out'}</button>
+        <button type="button" className="fx-btn" tabIndex={showStickyBuy ? 0 : -1} disabled={canAddToCart && !variantAvailable} onClick={() => (canAddToCart && designReady ? handleAddToCart() : actionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))}>{!canAddToCart ? 'Select options' : !variantAvailable ? 'Sold out' : !designReady ? 'Add your design' : 'Add to bag'}</button>
       </div>
 
       <Dialog open={zoomOpen} onClose={() => setZoomOpen(false)} maxWidth="lg" fullWidth aria-label={`${product.name} enlarged image`}>

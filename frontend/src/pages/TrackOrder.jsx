@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import { apiClient } from '../services/apiClient';
+import MarketplaceOrderPanel from '../components/marketplace/MarketplaceOrderPanel';
+import { ShipmentSummary, ShipmentHistory } from '../components/tracking/ShipmentTimeline';
 
 const money = (value, currency = 'PKR') => `${currency} ${Number(value || 0).toLocaleString('en-PK')}`;
 const when = (value) => (value ? new Date(value).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -53,6 +55,15 @@ export default function TrackOrder() {
         )}
       </dl>
 
+      {order.shipment && (
+        <section className="fx-track" style={{ margin: '24px 0' }} aria-label="Courier tracking">
+          <h2 className="fx-h3">Courier tracking</h2>
+          <ShipmentSummary shipment={order.shipment} />
+          <ShipmentHistory shipment={order.shipment} />
+          <p><RouterLink to={`/track-order?cn=${encodeURIComponent(order.shipment.consignmentNumber)}`}>Open live tracking</RouterLink></p>
+        </section>
+      )}
+
       <h2 className="fx-h3">Items</h2>
       <ul style={{ listStyle: 'none', padding: 0 }}>
         {order.items.map((item, index) => (
@@ -72,6 +83,7 @@ export default function TrackOrder() {
           </ol>
         </>
       )}
+      <MarketplaceOrderPanel orderNumber={order.orderNumber} />
       <p style={{ fontSize: 14, opacity: 0.8 }}>Questions? Reply to any order email or write to info@fastxhorizon.com.</p>
     </div>
   );

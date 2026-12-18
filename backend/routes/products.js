@@ -6,9 +6,14 @@ const Category = require('../models/category');
 const customerAuth = require('../middleware/auth');
 const categoryTree = require('../services/categoryTree');
 const { publicCompareAtPrice } = require('../utils/referencePrice');
+const { PUBLIC_MERCHANT_CONDITION } = require('../services/marketplace/visibility');
+const publicSellers = require('../services/marketplace/publicSellers');
 
 const { queryById: queryPineconeById, queryByVector: queryPineconeByVector, fetchVectors: fetchPineconeVectors } = require('../pineconeClient');
 const { ensureProductSyncedWithPinecone } = require('../services/pineconeSync');
+
+// Seller labels ("Sold by") and the optional ?store=<slug> filter.
+router.use(publicSellers.storeFilterMiddleware);
 
 const toIdString = value => {
   if (value && typeof value.toString === 'function') return value.toString();
@@ -47,7 +52,9 @@ const hashSeed = value => {
   return hash >>> 0;
 };
 const publicRandomFilter = query => {
-  const conditions = [{ status: 'active' }, { price: { $gt: 0 } }, publicImageFilter];
+  const conditions = [{ status: 'active' }, { price: { $gt: 0 } }, publicImageFilter, PUBLIC_MERCHANT_CONDITION];
+  // Optional seller/store filter, resolved from ?store=<slug> by middleware.
+  if (query[publicSellers.STORE_FILTER]) conditions.push(query[publicSellers.STORE_FILTER]);
   const category = String(query.category || '').trim().slice(0, 80);
   if (category) conditions.push(category.includes('/') ? { categoryKeys: category.toLowerCase() } : { $or: [{ category }, { subcategory: category }, { categoryPath: category }, { categoryKeys: category.toLowerCase() }] });
   const categoryPathKey = String(query.categoryPath || '').trim().toLowerCase().slice(0, 300);
@@ -107,10 +114,13 @@ const normalizeProduct = product => ({
   inventoryMode: product.inventoryMode === 'SUPPLIER_BASED' ? 'SUPPLIER_BASED' : (['AVAILABILITY_BASED', 'AVAILABILITY'].includes(product.inventoryMode) ? 'AVAILABILITY_BASED' : 'NUMERIC'),
   availabilityStatus: product.availabilityStatus || (product.stock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK'),
   allowArrangeOnRequest: product.allowArrangeOnRequest === true,
+  // Present only on made-to-order products printed with the customer's artwork.
+  ...(product.customDesign?.enabled ? { customDesign: { enabled: true, allowWhatsApp: product.customDesign.allowWhatsApp !== false, instructions: product.customDesign.instructions || '' } } : {}),
   rating: product.rating,
   numReviews: product.numReviews,
   createdAt: product.createdAt,
-  storeName: product.storeName || product.seller?.storeName || product.sellerStoreName || 'FASTXHORIZON',
+  storeName: publicSellers.sellerFor(product).name,
+  seller: publicSellers.sellerFor(product),
   // Public meta title/description for the product page (read-only, display only).
   seo: { title: product.seo?.title || '', description: product.seo?.description || '' },
   ...publicFlexibleFields(product),
@@ -122,7 +132,7 @@ const normalizeProduct = product => ({
 const BRAND_CASE_EXCEPTIONS = new Set(['KAMS']);
 const displayBrand = value => String(value).split(' ').map(word => word.split('.').map(part => (part.length > 2 && !BRAND_CASE_EXCEPTIONS.has(part) && part === part.toUpperCase() && /[A-Z]/.test(part) ? part.charAt(0) + part.slice(1).toLowerCase() : part)).join('.')).join(' ');
 
-const PUBLIC_PRODUCT_MATCH = () => ({ $and: [{ status: 'active' }, { price: { $gt: 0 } }, publicImageFilter] });
+const PUBLIC_PRODUCT_MATCH = () => ({ $and: [{ status: 'active' }, { price: { $gt: 0 } }, publicImageFilter, PUBLIC_MERCHANT_CONDITION] });
 
 async function legacyCategoryProducts(match) {
   try {
@@ -274,6 +284,7 @@ const buildCandidatePool = async (excludeIds, filter = {}) => {
   const primary = await Product.find({
     _id: { $nin: excludedArray },
     ...filter,
+    ...PUBLIC_MERCHANT_CONDITION,
   })
     .limit(FALLBACK_POOL_LIMIT)
     .lean();
@@ -283,7 +294,7 @@ const buildCandidatePool = async (excludeIds, filter = {}) => {
   }
 
   const primaryIds = new Set([...excludedArray, ...primary.map(doc => String(doc._id))]);
-  const supplemental = await Product.find({ _id: { $nin: Array.from(primaryIds) } })
+  const supplemental = await Product.find({ _id: { $nin: Array.from(primaryIds) }, ...PUBLIC_MERCHANT_CONDITION })
     .limit(FALLBACK_POOL_LIMIT)
     .lean();
 
@@ -296,7 +307,7 @@ const buildCandidatePool = async (excludeIds, filter = {}) => {
 
 const fetchBackupProducts = async (excludeIds, limit) => {
   const excludedArray = Array.from(excludeIds);
-  const candidates = await Product.find({ _id: { $nin: excludedArray } })
+  const candidates = await Product.find({ _id: { $nin: excludedArray }, ...PUBLIC_MERCHANT_CONDITION })
     .sort(RANK_SORT)
     .limit(limit)
     .lean();
@@ -305,7 +316,7 @@ const fetchBackupProducts = async (excludeIds, limit) => {
     return candidates;
   }
 
-  return Product.find().sort(RANK_SORT).limit(limit).lean();
+  return Product.find(PUBLIC_MERCHANT_CONDITION).sort(RANK_SORT).limit(limit).lean();
 };
 
 const fallbackSimilarProducts = async (product, limit = 5) => {
@@ -389,7 +400,7 @@ const loadNormalizedProductsByIds = async ids => {
   const uniqueIds = Array.from(new Set(ids.map(toIdString))).filter(Boolean);
   if (!uniqueIds.length) return [];
 
-  const docs = await Product.find({ _id: { $in: uniqueIds } }).lean();
+  const docs = await Product.find({ _id: { $in: uniqueIds }, ...PUBLIC_MERCHANT_CONDITION }).lean();
   const docMap = new Map(docs.map(doc => [doc._id.toString(), doc]));
 
   return uniqueIds
@@ -777,7 +788,7 @@ router.post('/recommendations', async (req, res) => {
       return res.status(400).json({ message: 'Request body must have a non-empty array of ids' });
     }
 
-    const docs = await Product.find({ _id: { $in: ids } }).lean();
+    const docs = await Product.find({ _id: { $in: ids }, ...PUBLIC_MERCHANT_CONDITION }).lean();
     if (docs.length === 0) {
       return res.status(400).json({ message: 'No products found for provided ids' });
     }
@@ -820,7 +831,7 @@ router.post('/recommendations', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
-    if (!product || product.status !== 'active' || !(Number(product.price) > 0) || !((typeof product.image === 'string' && product.image) || (Array.isArray(product.images) && product.images.length))) {
+    if (!product || product.status !== 'active' || product.merchantHidden === true || (product.approvalStatus && product.approvalStatus !== 'published') || !(Number(product.price) > 0) || !((typeof product.image === 'string' && product.image) || (Array.isArray(product.images) && product.images.length))) {
       return res.status(404).send('Product not found');
     }
     res.json(normalizeProduct(product));

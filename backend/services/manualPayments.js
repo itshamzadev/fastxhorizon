@@ -85,6 +85,7 @@ function publicMethod(method) {
     mobileNumber: method.mobileNumber || '',
     iban: method.iban || '',
     logoUrl: method.logoUrl || '',
+    qrImageUrl: method.qrImageUrl || '',
     enabled: method.enabled,
     instructions: method.instructions,
     recipientDetails: method.recipientDetails,

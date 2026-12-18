@@ -40,7 +40,7 @@ router.post('/', auth, rateLimitReview, async (req, res) => {
   const { productId, rating, title, comment } = req.body || {};
   if (!mongoose.isValidObjectId(productId) || !Number.isInteger(Number(rating)) || Number(rating) < 1 || Number(rating) > 5 || !clean(comment, 2000)) return res.status(400).json({ message: 'Product, rating from 1 to 5 and review comment are required.' });
   const customerId = req.user?.id || req.user?._id;
-  const product = await Product.findOne({ _id: productId, status: 'active' }).lean();
+  const product = await Product.findOne({ _id: productId, status: 'active', merchantHidden: { $ne: true } }).lean();
   if (!product) return res.status(404).json({ message: 'Product not found.' });
   const user = await User.findById(customerId).select('email').lean();
   const eligible = user && await Order.findOne({ email: user.email, paymentStatus: 'verified', 'items.productId': productId, statusHistory: { $elemMatch: { code: { $in: ['DELIVERED', 'DELIVERY_CONFIRMED'] } } } }).select('_id').lean();

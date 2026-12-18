@@ -84,6 +84,13 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
         <ul>
           <li>
             <a
+              href="/track-order"
+            >
+              Track order
+            </a>
+          </li>
+          <li>
+            <a
               href="/support"
             >
               Customer support

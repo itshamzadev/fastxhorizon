@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, CircularProgress, Grid, TextField } from '@mui/material';
+import { Alert, Autocomplete, CircularProgress, Grid, TextField } from '@mui/material';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
@@ -11,7 +11,7 @@ import { apiClient } from '../services/apiClient';
 import { useNotifier } from '../context/NotificationProvider';
 import { trackCartEvent } from '../analytics/tiktokEvents';
 import { trackMetaCart } from '../analytics/metaEvents';
-import { AccountDetails, MethodPicker, ProofFields, cleanProofValues, proofProblem } from './payments/ManualPayment';
+import { AccountDetails, MethodLogo, ProofFields, cleanProofValues, proofProblem } from './payments/ManualPayment';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const quoteItems = items => (items || []).map(item => ({
@@ -24,9 +24,9 @@ function SectionTitle({ icon, title, caption }) {
   return <div className="fx-form-section"><h2>{icon}{title}</h2>{caption && <p>{caption}</p>}</div>;
 }
 
-function Choice({ selected, disabled, onSelect, icon, title, caption }) {
+function Choice({ selected, disabled, onSelect, icon, title, caption, testId }) {
   return (
-    <button type="button" role="radio" aria-checked={selected} className="fx-choice" disabled={disabled} onClick={onSelect}>
+    <button type="button" role="radio" aria-checked={selected} className="fx-choice" disabled={disabled} onClick={onSelect} data-testid={testId}>
       {icon}
       <span><strong>{title}</strong><span>{caption}</span></span>
       {selected && <CheckCircleRoundedIcon className="fx-choice__tick" aria-hidden="true" />}
@@ -35,7 +35,7 @@ function Choice({ selected, disabled, onSelect, icon, title, caption }) {
 }
 
 function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChange }) {
-  const [form, setForm] = useState({ name: '', email: '', phone: '', shippingAddress: '', paymentMethod: 'manual', methodKey: '', paymentValues: {}, paymentEvidence: [] });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', shippingAddress: '', shippingCity: '', paymentMethod: '', methodKey: '', paymentValues: {}, paymentEvidence: [] });
   const [config, setConfig] = useState(null);
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
@@ -45,19 +45,33 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChan
     apiClient.get('payments/config').then(({ data: response }) => {
       const data = response?.data || response;
       setConfig(data);
-      const first = data?.manual?.methods?.[0];
+      const first = data?.manual?.enabled ? data?.manual?.methods?.[0] : null;
       setForm(current => {
-        const next = { ...current, methodKey: first ? first.key : current.methodKey };
-        // Start on a payment type that is actually enabled.
-        const enabled = { manual: data?.manual?.enabled && (data?.manual?.methods || []).length > 0, cod: data?.cod?.enabled, automatic: data?.automatic?.enabled };
-        if (!enabled[next.paymentMethod]) next.paymentMethod = ['manual', 'cod', 'automatic'].find(key => enabled[key]) || next.paymentMethod;
-        return next;
+        // Start on the first option that is actually available, in the order shown.
+        if (data?.cod?.enabled) return { ...current, paymentMethod: 'cod', methodKey: '' };
+        if (first) return { ...current, paymentMethod: 'manual', methodKey: first.key };
+        if (data?.automatic?.enabled) return { ...current, paymentMethod: 'automatic', methodKey: '' };
+        return current;
       });
     }).catch(() => setError('Payment options are currently unavailable. Please try again shortly.'));
   }, []);
   const methods = config?.manual?.methods || [];
   const selected = methods.find(method => method.key === form.methodKey);
   const setField = (name, value) => setForm(current => ({ ...current, [name]: value }));
+  // Optional city suggestions from the courier city list. Any failure simply
+  // means no suggestions — the field stays free text and checkout continues.
+  const [cityOptions, setCityOptions] = useState([]);
+  useEffect(() => {
+    const q = form.shippingCity.trim();
+    if (q.length < 2) { setCityOptions([]); return undefined; }
+    let active = true;
+    const timer = setTimeout(() => {
+      apiClient.get('track/cities', { params: { q }, timeout: 4000 })
+        .then(({ data }) => { if (active) setCityOptions(Array.isArray(data?.data) ? data.data : []); })
+        .catch(() => { if (active) setCityOptions([]); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [form.shippingCity]);
   const setPaymentValue = (id, value) => setForm(current => ({ ...current, paymentValues: { ...current.paymentValues, [id]: value } }));
   // Payable amount comes from the server (database prices), not the browser.
   const [quote, setQuote] = useState({ loading: false, total: null });
@@ -79,7 +93,7 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChan
     setValidationError('');
     const contactInvalid = !form.name.trim() || !emailPattern.test(form.email) || !form.phone.trim() || !form.shippingAddress.trim();
     if (step === 1) { if (contactInvalid) { fail('Please enter your name, email, phone number and complete delivery address.'); return; } setStep(2); return; }
-    if (step === 2) { if (!form.paymentMethod) { fail('Please choose a payment type.'); return; } setStep(3); return; }
+    if (step === 2) { if (!form.paymentMethod || (form.paymentMethod === 'manual' && !selected)) { fail('Please choose how you would like to pay.'); return; } setStep(3); return; }
     if (step === 3) {
       if (form.paymentMethod === 'manual') { const problem = proofProblem(selected, form.paymentValues, form.paymentEvidence); if (problem) { fail(problem); return; } }
       setStep(4); return;
@@ -98,11 +112,22 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChan
   if (error) return <Alert severity="error">{error}</Alert>;
   if (!config) return <div className="fx-route-loading" style={{ minHeight: 200 }}><CircularProgress size={24} sx={{ color: 'var(--fx-ink)' }} /><span>Loading secure checkout…</span></div>;
 
-  const paymentTypes = [
-    ['manual', 'Bank transfer / mobile wallet', methods.length ? methods.map(method => method.name).join(', ') : 'Bank or wallet transfer', config?.manual?.enabled && methods.length > 0, <AccountBalanceWalletOutlinedIcon key="i" />],
-    ['cod', 'Cash on Delivery', 'Pay when your order arrives', config?.cod?.enabled, <LocalShippingOutlinedIcon key="i" />],
-    ['automatic', 'Card', 'Secure online card payment', config?.automatic?.enabled, <CreditCardOutlinedIcon key="i" />],
+  // Every available way to pay is its own option: Cash on Delivery, then each
+  // approved bank / wallet account (for example Easypaisa, JazzCash, UBL Bank
+  // Transfer), then card when it is switched on.
+  const manualLive = Boolean(config?.manual?.enabled) && methods.length > 0;
+  const paymentChoices = [
+    { id: 'cod', paymentMethod: 'cod', methodKey: '', title: 'Cash on Delivery', caption: 'Pay in cash when your order arrives', enabled: Boolean(config?.cod?.enabled), icon: <span key="i" className="fx-paylogo fx-paylogo--sm"><img src={`${process.env.PUBLIC_URL || ''}/images/payments/cod.webp`} alt="Cash on Delivery logo" loading="lazy" /></span> },
+    ...(manualLive
+      ? methods.map(method => ({ id: `manual:${method.key}`, paymentMethod: 'manual', methodKey: method.key, title: method.name, caption: method.qrImageUrl ? 'Scan QR to pay · send proof after paying' : method.accountType === 'CORPORATE_BANK' || method.accountType === 'PERSONAL_BANK' ? 'Bank transfer · send proof after paying' : 'Mobile wallet transfer · send proof after paying', enabled: true, icon: <MethodLogo key="i" method={method} size="sm" /> }))
+      : [{ id: 'manual', paymentMethod: 'manual', methodKey: '', title: 'Bank transfer / mobile wallet', caption: 'Bank or wallet transfer', enabled: false, icon: <AccountBalanceWalletOutlinedIcon key="i" /> }]),
+    // Card is always listed last; until online card payments are switched on it
+    // is shown as a disabled "Coming soon" option.
+    { id: 'automatic', paymentMethod: 'automatic', methodKey: '', title: 'Card payment', caption: 'Secure online card payment', disabledCaption: 'Coming soon', enabled: Boolean(config?.automatic?.enabled), icon: <CreditCardOutlinedIcon key="i" /> },
   ];
+  const selectedChoice = form.paymentMethod === 'manual' ? `manual:${form.methodKey}` : form.paymentMethod;
+  const choose = choice => setForm(current => ({ ...current, paymentMethod: choice.paymentMethod, methodKey: choice.methodKey, ...(choice.methodKey !== current.methodKey ? { paymentValues: {}, paymentEvidence: [] } : {}) }));
+  const payable = quote.loading ? 'Calculating…' : typeof quote.total === 'number' ? `PKR ${quote.total.toLocaleString('en-PK')}` : '';
   const paymentLabel = form.paymentMethod === 'manual' ? selected?.name : form.paymentMethod === 'automatic' ? 'Card / online payment' : 'Cash on Delivery (COD)';
 
   return (
@@ -118,21 +143,29 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChan
         <div style={{ height: 24 }} />
         <SectionTitle icon={<LocalShippingOutlinedIcon />} title="Delivery address" caption="House / street, area, city and any landmark that helps our rider." />
         <TextField required fullWidth multiline minRows={3} label="Complete delivery address" autoComplete="street-address" value={form.shippingAddress} onChange={e => setField('shippingAddress', e.target.value)} />
+        <Autocomplete
+          freeSolo
+          options={cityOptions}
+          filterOptions={options => options}
+          inputValue={form.shippingCity}
+          onInputChange={(_, value) => setField('shippingCity', String(value || '').slice(0, 60))}
+          renderInput={params => <TextField {...params} fullWidth label="City" helperText="Helps us book your courier faster." autoComplete="address-level2" sx={{ mt: 2 }} />}
+        />
       </>}
       {step === 2 && <>
         <SectionTitle icon={<PaymentsOutlinedIcon />} title="How would you like to pay?" caption="Only the options currently available are selectable." />
-        <div className="fx-choice-grid" role="radiogroup" aria-label="Payment type">
-          {paymentTypes.map(([value, label, caption, enabled, icon]) => (
-            <Choice key={value} selected={form.paymentMethod === value} disabled={!enabled} onSelect={() => setField('paymentMethod', value)} icon={icon} title={label} caption={enabled ? caption : 'Currently unavailable'} />
+        <div className="fx-choice-grid" role="radiogroup" aria-label="Payment method">
+          {paymentChoices.map(choice => (
+            <Choice key={choice.id} testId={`pay-choice-${choice.id.replace(':', '-')}`} selected={choice.enabled && selectedChoice === choice.id} disabled={!choice.enabled} onSelect={() => choose(choice)} icon={choice.icon} title={choice.title} caption={choice.enabled ? choice.caption : choice.disabledCaption || 'Currently unavailable'} />
           ))}
         </div>
+        {payable && <p className="fx-small" style={{ marginTop: 12 }}>Amount payable: <strong>{payable}</strong></p>}
       </>}
       {step === 3 && <>
         {form.paymentMethod === 'automatic' && <><SectionTitle icon={<CreditCardOutlinedIcon />} title="Card payment" /><div className="fx-note">Your card payment will be processed securely online.</div></>}
-        {form.paymentMethod === 'cod' && <><SectionTitle icon={<LocalShippingOutlinedIcon />} title="Cash on Delivery" /><div className="fx-note">Pay in cash when your order is delivered to your address.</div></>}
+        {form.paymentMethod === 'cod' && <><SectionTitle icon={<LocalShippingOutlinedIcon />} title="Cash on Delivery" /><div className="fx-note" data-testid="cod-note">Pay in cash when your order is delivered to your address.{payable && <> Amount to pay the rider: <strong data-testid="cod-amount">{payable}</strong>.</>} Our team confirms the order before it is dispatched.</div></>}
         {form.paymentMethod === 'manual' && <>
-          <SectionTitle icon={<AccountBalanceWalletOutlinedIcon />} title="Choose how to pay" caption="Transfer the exact amount, then add the transaction ID and upload your receipt." />
-          <MethodPicker methods={methods} value={form.methodKey} onChange={key => setForm(current => ({ ...current, methodKey: key, paymentValues: {}, paymentEvidence: [] }))} />
+          <SectionTitle icon={<AccountBalanceWalletOutlinedIcon />} title={selected ? `Pay with ${selected.name}` : 'Bank transfer / mobile wallet'} caption="Transfer the exact amount, then add the transaction ID and upload your receipt. Your payment stays pending until our team confirms it." />
           {selected && <>
             <AccountDetails method={selected} amount={quote.total} amountLoading={quote.loading} />
             <ProofFields method={selected} values={form.paymentValues} evidence={form.paymentEvidence} onValue={setPaymentValue} onEvidence={files => setField('paymentEvidence', files)} onError={fail} />
@@ -143,7 +176,7 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChan
         <SectionTitle icon={<FactCheckOutlinedIcon />} title="Review your order" caption="Check your details, then place your order." />
         <dl className="fx-review-box">
           <dt>Contact</dt><dd>{form.name} · {form.email} · {form.phone}</dd>
-          <dt>Deliver to</dt><dd>{form.shippingAddress}</dd>
+          <dt>Deliver to</dt><dd>{form.shippingAddress}{form.shippingCity.trim() ? `, ${form.shippingCity.trim()}` : ''}</dd>
           <dt>Payment</dt><dd>{paymentLabel}</dd>
           {form.paymentMethod === 'manual' && selected && <><dt>Payment proof</dt><dd>Transaction ID {String(form.paymentValues[selected.referenceFieldId || 'transactionId'] || '').replace(/\s+/g, '').toUpperCase()} · receipt attached · status after placing: pending verification</dd></>}
           {typeof quote.total === 'number' && <><dt>Amount payable</dt><dd>PKR {quote.total.toLocaleString('en-PK')}</dd></>}

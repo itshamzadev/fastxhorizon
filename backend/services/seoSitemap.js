@@ -28,6 +28,8 @@ async function buildSitemapXml() {
     Product.find({
       status: 'active',
       price: { $gt: 0 },
+      merchantHidden: { $ne: true },
+      approvalStatus: { $in: [null, 'published'] },
       $or: [{ image: { $type: 'string', $ne: '' } }, { images: { $elemMatch: { $type: 'string', $ne: '' } } }],
     }).select('_id updatedAt').lean(),
     Category.find({ active: true }).select('name slug parentSlug updatedAt').sort({ parentSlug: 1, name: 1 }).lean(),

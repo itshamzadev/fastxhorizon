@@ -13,16 +13,10 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const RESET_MINUTES = 30;
 const VERIFY_MINUTES = 30;
 const MAX_CODE_ATTEMPTS = 5;
-const limits = new Map();
+const sharedRateLimit = require('../services/sharedRateLimit');
 
-/** Small in-memory limiter for account-recovery endpoints. */
-function limited(key, max, windowMs = 15 * 60 * 1000) {
-  const now = Date.now();
-  const entry = limits.get(key);
-  if (!entry || entry.resetAt <= now) { limits.set(key, { count: 1, resetAt: now + windowMs }); return false; }
-  entry.count += 1;
-  return entry.count > max;
-}
+/** Limiter for account-recovery endpoints, shared by all server instances. */
+const limited = (key, max, windowMs = 15 * 60 * 1000) => sharedRateLimit.limited(`auth:${key}`, max, windowMs);
 
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
@@ -41,7 +35,7 @@ async function startPasswordReset(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
   const email = normalizeEmail(req.body.email);
-  if (limited(`reset:${req.ip}`, 10) || limited(`reset:${email}`, 3)) return res.status(429).json({ msg: 'Too many reset requests. Please try again later.' });
+  if ((await limited(`reset:${req.ip}`, 10)) || (await limited(`reset:${email}`, 3))) return res.status(429).json({ msg: 'Too many reset requests. Please try again later.' });
   try {
     const user = await User.findOne({ email: { $in: [email, String(req.body.email).trim()] } });
     if (user && user.status !== 'suspended') {
@@ -335,7 +329,7 @@ router.post(
       if (!req.body?.token) return res.status(400).json({ msg: 'Password reset now requires the link we email you. Request a new link from “Forgot password”.' });
       return res.status(400).json({ errors: errors.array() });
     }
-    if (limited(`reset-submit:${req.ip}`, 20)) return res.status(429).json({ msg: 'Too many attempts. Please try again later.' });
+    if (await limited(`reset-submit:${req.ip}`, 20)) return res.status(429).json({ msg: 'Too many attempts. Please try again later.' });
     try {
       const tokenHash = sha256(req.body.token);
       const user = await User.findOne({ 'passwordReset.tokenHash': tokenHash, 'passwordReset.expiresAt': { $gt: new Date() } }).select('+passwordReset.tokenHash +passwordReset.expiresAt');
@@ -362,7 +356,7 @@ router.post(
 router.post('/verify-email/confirm', async (req, res) => {
   const token = String(req.body?.token || '');
   if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ msg: 'This verification link is invalid or has expired.' });
-  if (limited(`verify-link:${req.ip}`, 30)) return res.status(429).json({ msg: 'Too many attempts. Please try again later.' });
+  if (await limited(`verify-link:${req.ip}`, 30)) return res.status(429).json({ msg: 'Too many attempts. Please try again later.' });
   try {
     const user = await User.findOneAndUpdate(
       { 'emailVerification.tokenHash': sha256(token), 'emailVerification.expiresAt': { $gt: new Date() } },
@@ -404,7 +398,7 @@ router.post('/verify-email/code', auth, async (req, res) => {
 
 /** Sends a new verification email (signed in). */
 router.post('/verify-email/resend', auth, async (req, res) => {
-  if (limited(`verify-resend:${req.user?.id}`, 3, 60 * 60 * 1000)) return res.status(429).json({ msg: 'Too many requests. Please try again later.' });
+  if (await limited(`verify-resend:${req.user?.id}`, 3, 60 * 60 * 1000)) return res.status(429).json({ msg: 'Too many requests. Please try again later.' });
   try {
     const user = await User.findById(req.user.id).select('name email emailVerifiedAt status');
     if (!user || user.status !== 'active') return res.status(401).json({ msg: 'Please sign in again.' });

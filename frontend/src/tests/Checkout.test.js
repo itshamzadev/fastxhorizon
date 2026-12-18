@@ -5,6 +5,7 @@ import Checkout from '../pages/Checkout';
 const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
+  Link: ({ children, to }) => <a href={to}>{children}</a>,
 }));
 
 jest.mock('../context/NotificationProvider', () => ({

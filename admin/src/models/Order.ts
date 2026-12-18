@@ -24,6 +24,19 @@ export interface OrderItem {
   variant?: string
   quantity: number
   unitPrice: number
+  /** Customer artwork for a customizable product (printed mug, etc.). */
+  customDesign?: OrderItemDesign
+}
+
+export interface OrderItemDesign {
+  method: 'upload' | 'whatsapp'
+  /** CustomDesign id; present for uploads. */
+  id?: string
+  originalName?: string
+  width?: number
+  height?: number
+  bytes?: number
+  lowResolution?: boolean
 }
 
 export interface Order {

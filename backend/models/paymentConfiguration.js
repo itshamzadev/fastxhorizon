@@ -29,6 +29,9 @@ const MethodSchema = new mongoose.Schema({
   mobileNumber: { type: String, trim: true, maxlength: 20, default: '' },
   iban: { type: String, trim: true, uppercase: true, maxlength: 40, default: '' },
   logoUrl: { type: String, trim: true, maxlength: 300, default: '' },
+  // Wallet "receive money" QR shown at checkout. It identifies the receiving
+  // account, so replacing it requires the details to be verified again.
+  qrImageUrl: { type: String, trim: true, maxlength: 300, default: '' },
   referenceFieldId: { type: String, maxlength: 40, default: 'transactionId' },
   // A method stays disabled until an admin confirms the account details and
   // that the account may be used to receive business payments.

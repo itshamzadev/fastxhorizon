@@ -537,3 +537,13 @@
   padding: 3px;
 }
 .sidebar__text-logo-brand { letter-spacing: 0.02em; margin-right: 4px; }
+
+/* The brand text must stay inside the sidebar: when it was wider than the
+   header, its last letter showed at the left edge of the screen on mobile
+   while the drawer was closed (translated off-canvas). */
+.sidebar__header { overflow: hidden; min-width: 0; }
+.sidebar__text-logo { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1.02rem; }
+@media (max-width: 1024px) {
+  .sidebar { visibility: hidden; transition: width var(--transition-base), transform var(--transition-base), visibility 0s linear var(--transition-base); }
+  .app-shell--nav-open .sidebar { visibility: visible; transition: width var(--transition-base), transform var(--transition-base), visibility 0s; }
+}

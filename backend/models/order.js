@@ -71,6 +71,29 @@ const OrderItemSchema = new mongoose.Schema(
     price: { type: Number, required: true },
     quantity: { type: Number, required: true, min: 1 },
     image: { type: String },
+    // Customer artwork for a customizable product, frozen at checkout:
+    // an uploaded original (CustomDesign) or "will send on WhatsApp".
+    customDesign: {
+      type: new mongoose.Schema({
+        method: { type: String, enum: ['upload', 'whatsapp'], required: true },
+        uploadId: { type: mongoose.Schema.Types.ObjectId, ref: 'CustomDesign', default: undefined },
+        token: { type: String, default: undefined },
+        originalName: { type: String, default: undefined },
+        mimeType: { type: String, default: undefined },
+        bytes: { type: Number, default: undefined },
+        width: { type: Number, default: undefined },
+        height: { type: Number, default: undefined },
+        lowResolution: { type: Boolean, default: undefined },
+      }, { _id: false }),
+      default: undefined,
+    },
+    // Marketplace snapshot, frozen at checkout (absent on historical orders,
+    // which all belong to the Official Store at 0 % commission).
+    merchantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Merchant', default: undefined },
+    merchantKind: { type: String, enum: ['official', 'third_party'], default: undefined },
+    grossMinor: { type: Number, default: undefined },
+    commissionBps: { type: Number, default: undefined },
+    commissionMinor: { type: Number, default: undefined },
   },
   { _id: false }
 );
@@ -94,6 +117,9 @@ const OrderSchema = new mongoose.Schema(
     name: { type: String, required: true },
     phone: { type: String, required: true },
     shippingAddress: { type: String, required: true },
+    // Optional delivery city chosen at checkout (M&P city list when synced).
+    // Absent on historical orders; the address text stays the source of truth.
+    shippingCity: { type: String, trim: true, maxlength: 60, default: undefined },
     items: { type: [OrderItemSchema], default: [] },
     total: { type: Number, required: true, min: 0 },
     currency: { type: String, enum: ['PKR'], default: 'PKR' },
@@ -108,6 +134,11 @@ const OrderSchema = new mongoose.Schema(
     stockSyncState: { type: String, enum: ['PENDING', 'APPLIED', 'ERROR'], default: 'PENDING', index: true },
     stockSyncLastError: { type: String, default: '' },
     marketingConsent: { type: Boolean, default: false },
+    // Placed without signing in (no userId). Absent on older orders.
+    guestCheckout: { type: Boolean, default: undefined },
+    // true when the order contains third-party products and was split into
+    // SellerOrder sub-orders. Absent on every historical order.
+    marketplace: { type: Boolean, default: undefined },
     // Shipment details entered by staff. Never invented: emails only mention
     // a courier or tracking number after an admin recorded it here.
     courierName: { type: String, trim: true, maxlength: 60, default: '' },

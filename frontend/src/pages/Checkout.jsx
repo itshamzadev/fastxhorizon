@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Alert, Checkbox, CircularProgress } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
@@ -16,6 +16,8 @@ import { identifyTikTokCustomer } from '../analytics/tiktokPixel';
 import { hasMetaConsent } from '../analytics/metaPixel';
 import { trackMetaCart } from '../analytics/metaEvents';
 import { isAvailabilityBased, isSupplierBased } from '../utils/catalog';
+import { getCustomerToken } from '../services/wishlist';
+import { designLabel } from '../components/CustomDesignPicker';
 
 const STEPS = ['Delivery details', 'Payment type', 'Payment method', 'Review & place order'];
 const keyOf = item => item?.cartKey || item?._id || item?.id;
@@ -29,6 +31,17 @@ function Checkout({ cartItems = [], onOrderComplete }) {
   const { notify } = useNotifier();
   const idempotencyKeyRef = useRef(null);
   const [selectedItems, setSelectedItems] = useState(() => new Set(cartItems.map(keyOf).filter(Boolean)));
+  // The saved cart is restored after the first render (for example when the
+  // checkout page is opened directly or refreshed). Select items as they
+  // arrive, but never re-select an item the customer has unticked.
+  const seenKeysRef = useRef(new Set(cartItems.map(keyOf).filter(Boolean)));
+  useEffect(() => {
+    const fresh = cartItems.map(keyOf).filter(key => key && !seenKeysRef.current.has(key));
+    if (!fresh.length) return;
+    fresh.forEach(key => seenKeysRef.current.add(key));
+    setSelectedItems(prev => new Set([...prev, ...fresh]));
+  }, [cartItems]);
+  const guest = !getCustomerToken();
 
   const handleSubmit = async formData => {
     if (!selectedItems.size) {
@@ -57,6 +70,8 @@ function Checkout({ cartItems = [], onOrderComplete }) {
             productId: item._id || item.id,
             variantId: item.selectedVariantId || item.selectedVariant?._id || item.selectedVariant?.id || undefined,
             quantity: item.quantity || 1,
+            // Customer artwork: the upload token or "send on WhatsApp".
+            ...(item.customDesign?.enabled && item.designChoice ? { customDesign: item.designChoice.method === 'upload' ? { method: 'upload', token: item.designChoice.token } : { method: 'whatsapp' } } : {}),
           }))
           .filter(item => item.productId),
       };
@@ -98,11 +113,11 @@ function Checkout({ cartItems = [], onOrderComplete }) {
         notify({ severity: 'info', message: 'Your order was adjusted to the available stock quantity.' });
       }
 
-      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null } });
+      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null, guest } });
     } catch (error) {
       console.error('Error creating order:', error);
       setLoading(false);
-      const message = error?.response?.data?.error || error?.response?.data?.message || (error?.response?.status === 413 ? 'Payment evidence is too large. Please use a smaller screenshot or enter the TID instead.' : error?.response?.status === 409 ? 'This order could not be confirmed because the selected item is no longer available. Please refresh your cart and try again.' : 'Something went wrong while placing your order.');
+      const message = error?.response?.status === 401 ? 'Your sign-in has expired. Please sign in again, or sign out to check out as a guest.' : error?.response?.data?.error || error?.response?.data?.message || (error?.response?.status === 413 ? 'Payment evidence is too large. Please use a smaller screenshot or enter the TID instead.' : error?.response?.status === 409 ? 'This order could not be confirmed because the selected item is no longer available. Please refresh your cart and try again.' : 'Something went wrong while placing your order.');
       setErrorMessage(message);
       notify({ severity: 'error', message });
     }
@@ -110,7 +125,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
 
   const itemsToShow = cartItems.filter(item => { const id = keyOf(item); return id && selectedItems.has(id); });
   const total = itemsToShow.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
-  const confirmFirst = itemsToShow.some(item => isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item));
+  const confirmFirst = itemsToShow.some(item => !item.customDesign?.enabled && (isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item)));
   React.useEffect(() => {
     if (itemsToShow.length) {
       const eventId = `checkout:${itemsToShow.map(item => item._id || item.id).sort().join(',')}`;
@@ -185,6 +200,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
             <div className="fx-panel">
               {loading && <CircularProgress size={22} sx={{ mb: 2, color: 'var(--fx-ink)' }} />}
               {errorMessage && <Alert severity="error" sx={{ mb: 3 }}>{errorMessage}</Alert>}
+              {guest && <div className="fx-note" style={{ marginBottom: 20 }} data-testid="guest-checkout-note">You are checking out as a guest. <RouterLink to="/login?returnTo=%2Fcheckout">Sign in</RouterLink> to keep this order in your account. Guests can track the order with the order number and phone number.</div>}
               <CheckoutForm onSubmit={handleSubmit} submitting={loading} cartItems={itemsToShow} onStepChange={setCheckoutStep} />
               <p className="fx-small" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '20px 0 0' }}><LockOutlinedIcon sx={{ fontSize: 16 }} />Your details are transmitted securely. Payment evidence is reviewed by our team.</p>
             </div>
@@ -199,7 +215,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
                 return (
                   <li key={keyOf(item)} className="fx-summary__item">
                     {image ? <img src={optimizedMediaUrl(image, 120)} alt="" /> : <span className="fx-summary__ph" />}
-                    <div style={{ minWidth: 0 }}><span>{item.name}</span><small>{(item.sku || item.selectedVariant?.sku) ? `SKU ${item.sku || item.selectedVariant?.sku} · ` : ''}Qty {item.quantity || 1}</small></div>
+                    <div style={{ minWidth: 0 }}><span>{item.name}</span><small>{(item.sku || item.selectedVariant?.sku) ? `SKU ${item.sku || item.selectedVariant?.sku} · ` : ''}Qty {item.quantity || 1}</small>{item.customDesign?.enabled && item.designChoice && <small className="fx-line__design" data-testid="checkout-design">{designLabel(item.designChoice)}</small>}</div>
                     <b>{formatPrice((Number(item.price) || 0) * (Number(item.quantity) || 1))}</b>
                   </li>
                 );

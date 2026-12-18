@@ -10,6 +10,7 @@ const Order = require('../models/order');
 const User = require('../models/user');
 const AdminAuditLog = require('../models/adminAuditLog');
 const auth = require('../middleware/auth');
+const { customerOrderFilter } = require('../services/customerOrders');
 const { sendTikTokEvent } = require('../services/tiktokEventsApi');
 const { sendMetaEvent } = require('../services/metaConversionsApi');
 const emailEvents = require('../services/email/events');
@@ -18,6 +19,7 @@ const {
   ACCOUNT_TYPES, PROVIDERS, CHANNELS, PaymentValidationError, isValidIban, normalizeIban, normalizeMobile,
   isValidPkMobile, methodReadinessProblems, publicMethod, sniffMime, validateProof, unverifiedMethodsAllowed, isMethodLive, isTestingOnly,
 } = require('../services/manualPayments');
+const { storeQrImage } = require('../services/paymentQr');
 
 const router = express.Router();
 const STATES = new Set(['PENDING_SUBMISSION', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'CANCELLED']);
@@ -53,11 +55,10 @@ function sendError(res, error, next) {
 router.get('/config', async (req, res, next) => { try { return res.json({ data: publicConfig(await getConfig()) }); } catch (error) { return next(error); } });
 
 async function customerFilter(req) {
-  const user = await User.findById(req.user?.id).select('email').lean();
+  if (!mongoose.Types.ObjectId.isValid(req.user?.id)) return null;
+  const user = await User.findById(req.user.id).select('email emailVerifiedAt').lean();
   if (!user) return null;
-  const ors = [{ email: String(user.email || '').toLowerCase(), userId: null }];
-  if (mongoose.Types.ObjectId.isValid(req.user.id)) ors.unshift({ userId: req.user.id });
-  return { $or: ors };
+  return customerOrderFilter(user, req.user.id);
 }
 
 function customerSubmissionView(submission) {
@@ -271,6 +272,58 @@ admin.delete('/methods/:key/logo', requireAdminPermission('payments.manage'), as
   } catch (error) { return next(error); }
 });
 
+// A QR identifies the receiving account, so changing or removing it is an
+// account change: the method is disabled until an admin verifies it again.
+function invalidateVerification(method) {
+  method.version = (method.version || 1) + 1;
+  method.detailsVerified = false;
+  method.detailsVerifiedAt = null;
+  method.detailsVerifiedBy = '';
+  method.enabled = false;
+}
+
+/** Upload or replace a method's receive-money QR (PNG, JPG or WebP; stored as lossless PNG). */
+admin.post('/methods/:key/qr', requireAdminPermission('payments.manage'), async (req, res, next) => {
+  try {
+    const dataUrl = String(req.body?.dataUrl || '');
+    const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!match || !LOGO_MIMES.has(match[1])) return res.status(400).json({ code: 'validation_error', message: 'Upload the QR code as a PNG, JPG or WebP image.' });
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > 3 * 1024 * 1024) return res.status(400).json({ code: 'validation_error', message: 'QR image must be under 3 MB.' });
+    if (sniffMime(buffer) !== match[1]) return res.status(400).json({ code: 'validation_error', message: 'QR image file type does not match its contents.' });
+    const config = await PaymentConfiguration.findOne({ key: 'v1' });
+    const method = config?.manualMethods?.find(item => item.key === req.params.key);
+    if (!method) return res.status(404).json({ code: 'not_found', message: 'Payment method not found.' });
+    const stored = await storeQrImage(buffer, mediaRoot());
+    const previous = method.qrImageUrl;
+    if (previous === stored.url) return res.json({ data: { ...method.toObject(), readinessProblems: methodReadinessProblems(method), testingOnly: isTestingOnly(method) }, message: 'No changes.' });
+    method.qrImageUrl = stored.url;
+    invalidateVerification(method);
+    await config.save();
+    await audit(req, 'payment_method_qr_updated', { methodKey: method.key, from: previous || '', to: method.qrImageUrl });
+    return res.json({ data: { ...method.toObject(), readinessProblems: methodReadinessProblems(method), testingOnly: isTestingOnly(method) } });
+  } catch (error) {
+    if (/unsupported image|Input buffer/i.test(error?.message || '')) return res.status(400).json({ code: 'validation_error', message: 'The QR image could not be read.' });
+    return next(error);
+  }
+});
+
+admin.delete('/methods/:key/qr', requireAdminPermission('payments.manage'), async (req, res, next) => {
+  try {
+    const config = await PaymentConfiguration.findOne({ key: 'v1' });
+    const method = config?.manualMethods?.find(item => item.key === req.params.key);
+    if (!method) return res.status(404).json({ code: 'not_found', message: 'Payment method not found.' });
+    const previous = method.qrImageUrl;
+    if (previous) {
+      method.qrImageUrl = '';
+      invalidateVerification(method);
+      await config.save();
+      await audit(req, 'payment_method_qr_removed', { methodKey: method.key, from: previous });
+    }
+    return res.json({ data: { ...method.toObject(), readinessProblems: methodReadinessProblems(method), testingOnly: isTestingOnly(method) } });
+  } catch (error) { return next(error); }
+});
+
 function reviewFilter(query) {
   const filter = {};
   if (STATES.has(query.state)) filter.state = query.state;
@@ -356,6 +409,9 @@ admin.post('/reviews/:id/decision', requireAdminPermission('payments.manage'), a
       await PaymentSubmission.updateOne({ _id: submission._id, state }, { $set: { state: 'PENDING_VERIFICATION', decidedBy: null, decidedAt: null, receivedAmount: null }, $pop: { history: 1 } });
       if (state === 'REJECTED' && submission.referenceFingerprint) await PaymentSubmission.updateOne({ _id: submission._id }, { $set: { activeReference: submission.referenceFingerprint } }).catch(() => {});
       return res.status(409).json({ code: 'conflict', message: 'Order payment state has already changed.' });
+    }
+    if (state === 'VERIFIED' && order.marketplace) {
+      await require('../services/marketplace/orders').markPaymentVerified(order._id).catch((error) => console.error('Marketplace payment sync failed:', error.message));
     }
     if (state === 'VERIFIED') {
       void sendTikTokEvent({ eventName: 'Purchase', eventId: `order:${order.orderNumber}:purchase`, properties: { contents: (order.items || []).map(item => ({ content_id: String(item.productId), content_type: 'product', content_name: item.name, quantity: item.quantity })), value: order.total, currency: order.currency || 'PKR', payment_status: 'verified', payment_lifecycle: 'VERIFIED' } }).catch(() => {});

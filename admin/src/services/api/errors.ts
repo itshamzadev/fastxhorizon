@@ -96,6 +96,11 @@ export function apiErrorFromResponse(status: number, body: unknown): ApiError {
   if (status === 403) return new ForbiddenError(message)
   if (status === 404) return new NotFoundError(message)
 
+  // Keep per-field messages on plain 400 validation responses too.
+  if (status === 400 && fields && Object.keys(fields).length > 0) {
+    return new ApiError(message, { status, code: 'validation_error', fields })
+  }
+
   const factory = STATUS_TO_ERROR[status]
   if (factory) return factory(message)
 

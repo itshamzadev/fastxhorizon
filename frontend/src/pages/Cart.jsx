@@ -4,13 +4,17 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import { SellerBadge } from '../components/marketplace/SellerBits';
+import '../styles/marketplace.css';
 import { useNotifier } from '../context/NotificationProvider';
 import { formatPrice } from '../utils/currency';
 import { getCustomerToken } from '../services/wishlist';
 import { optimizedMediaUrl } from '../utils/media';
 import { isAvailabilityBased, isSupplierBased } from '../utils/catalog';
 import { EmptyState } from '../components/ui';
+import { designLabel, designPreviewUrl } from '../components/CustomDesignPicker';
 
 const optionText = item => Object.entries(item.selectedVariant?.options || {}).map(([key, value]) => `${key.charAt(0).toUpperCase()}${key.slice(1)}: ${value}`).join(' · ');
 
@@ -23,6 +27,45 @@ function Cart({ cart, setCart }) {
   const itemCount = cart.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
   const hasConfirmItems = cart.some(item => isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item));
   const goToCheckout = () => navigate(signedIn ? '/checkout' : '/login?returnTo=%2Fcheckout');
+  const sellerGroups = React.useMemo(() => {
+    const map = new Map();
+    cart.forEach(item => {
+      const seller = item.seller || {};
+      const official = seller.official !== false;
+      const key = official ? 'official' : String(seller.id || seller.slug || 'seller');
+      if (!map.has(key)) map.set(key, { key, label: official ? 'FASTXHORIZON — Official Store' : (seller.displayName || 'Marketplace seller'), slug: seller.slug || (official ? 'fastxhorizon' : null), badge: official ? 'official' : seller.badge, items: [] });
+      map.get(key).items.push(item);
+    });
+    return [...map.values()];
+  }, [cart]);
+  const renderLine = item => {
+    const id = item.id || item._id;
+    const cartKey = item.cartKey || id;
+    const quantity = Number(item.quantity) || 1;
+    const image = item.image || item.images?.[0];
+    const design = item.customDesign?.enabled ? item.designChoice : null;
+    const confirmFirst = !item.customDesign?.enabled && (isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item));
+    return (
+      <li key={cartKey} className="fx-line">
+        <button type="button" className="fx-line__img" style={{ border: 0, padding: 0, cursor: 'pointer' }} onClick={() => navigate(`/product/${id}`)} aria-label={`View ${item.name}`}>
+          {image && <img src={optimizedMediaUrl(image, 240)} alt="" loading="lazy" />}
+        </button>
+        <div className="fx-line__info">
+          {item.brand && <span className="fx-line__brand">{item.brand}</span>}
+          <p className="fx-line__name">{item.name}</p>
+          {(item.sku || item.selectedVariant?.sku) && <span className="fx-line__sku">SKU {item.sku || item.selectedVariant?.sku}</span>}
+          {optionText(item) && <span className="fx-line__opts">{optionText(item)}</span>}
+          <span className="fx-line__opts">Qty {quantity} × {formatPrice(item.price || 0)}</span>
+          {design && <span className="fx-line__design" data-testid="cart-design">{design.method === 'upload' && design.previewUrl && <img src={designPreviewUrl(design.previewUrl)} alt="" />}{designLabel(design)}</span>}
+          {confirmFirst && <span className="fx-line__note">Availability confirmed after you order · full refund if unavailable</span>}
+        </div>
+        <div className="fx-line__side">
+          <span className="fx-line__price">{formatPrice((Number(item.price) || 0) * quantity)}</span>
+          <button type="button" className="fx-line__remove" aria-label={`Remove ${item.name}`} onClick={() => removeFromCart(cartKey)}><DeleteOutlineRoundedIcon sx={{ fontSize: 16 }} />Remove</button>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="fx-container fx-page">
@@ -38,34 +81,13 @@ function Cart({ cart, setCart }) {
       ) : (
         <div className="fx-cart">
           <section aria-label="Items in your bag">
-            <ul className="fx-lines">
-              {cart.map(item => {
-                const id = item.id || item._id;
-                const cartKey = item.cartKey || id;
-                const quantity = Number(item.quantity) || 1;
-                const image = item.image || item.images?.[0];
-                const confirmFirst = isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item);
-                return (
-                  <li key={cartKey} className="fx-line">
-                    <button type="button" className="fx-line__img" style={{ border: 0, padding: 0, cursor: 'pointer' }} onClick={() => navigate(`/product/${id}`)} aria-label={`View ${item.name}`}>
-                      {image && <img src={optimizedMediaUrl(image, 240)} alt="" loading="lazy" />}
-                    </button>
-                    <div className="fx-line__info">
-                      {item.brand && <span className="fx-line__brand">{item.brand}</span>}
-                      <p className="fx-line__name">{item.name}</p>
-                      {(item.sku || item.selectedVariant?.sku) && <span className="fx-line__sku">SKU {item.sku || item.selectedVariant?.sku}</span>}
-                      {optionText(item) && <span className="fx-line__opts">{optionText(item)}</span>}
-                      <span className="fx-line__opts">Qty {quantity} × {formatPrice(item.price || 0)}</span>
-                      {confirmFirst && <span className="fx-line__note">Availability confirmed after you order · full refund if unavailable</span>}
-                    </div>
-                    <div className="fx-line__side">
-                      <span className="fx-line__price">{formatPrice((Number(item.price) || 0) * quantity)}</span>
-                      <button type="button" className="fx-line__remove" aria-label={`Remove ${item.name}`} onClick={() => removeFromCart(cartKey)}><DeleteOutlineRoundedIcon sx={{ fontSize: 16 }} />Remove</button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            {sellerGroups.length > 1 ? sellerGroups.map(group => (
+              <div key={group.key} className="fx-cart-group">
+                <div className="fx-cart-group__head"><StorefrontOutlinedIcon fontSize="small" aria-hidden="true" />{group.slug ? <Link to={`/store/${group.slug}`}>{group.label}</Link> : group.label}<SellerBadge badge={group.badge} compact /></div>
+                <ul className="fx-lines">{group.items.map(renderLine)}</ul>
+              </div>
+            )) : <ul className="fx-lines">{cart.map(renderLine)}</ul>}
+            {sellerGroups.length > 1 && <p className="fx-small">Items from different sellers are packed and delivered separately. You pay once at checkout.</p>}
             <button type="button" className="fx-link" style={{ marginTop: 20, background: 'none', borderTop: 0, borderLeft: 0, borderRight: 0, cursor: 'pointer' }} onClick={() => navigate('/shop')}>Continue shopping</button>
           </section>
 

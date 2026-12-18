@@ -1812,6 +1812,11 @@ button.stat-card:hover { border-color: var(--border-strong); }
 .mono { font-family: var(--font-mono); font-size: 0.82em; }
 .sku-chip { display: inline-block; font-family: var(--font-mono); font-size: 0.74rem; padding: 1px 6px; border-radius: var(--radius-xs); background: var(--muted); color: var(--muted-foreground); white-space: nowrap; }
 
+/* Customer artwork on an order line (customizable products) */
+.order-design { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; flex-wrap: wrap; }
+.order-design img, .order-design__ph { width: 72px; height: 72px; object-fit: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); flex: none; }
+.order-design > div { display: grid; gap: 3px; min-width: 0; }
+
 /* Customer messages */
 .msg-row { cursor: pointer; }
 .msg-row:hover td { background: var(--subtle); }
