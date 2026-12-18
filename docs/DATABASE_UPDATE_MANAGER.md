@@ -45,9 +45,11 @@ API: `/api/admin/system/database/*` (`routes/databaseAdmin.js`).
 | Type | Purpose | Inventory |
 |---|---|---|
 | `INITIAL_CATALOG_SYNC` | One-time alignment of production with the approved local catalog. Only one may ever be applied. | Proposed changes apply **only** where production still holds the snapshot value **and** no order has been placed for that item since the snapshot. Anything else is a conflict the admin must approve explicitly (proposed value = current + local delta, never below 0). Always a conflict, even when production is unchanged: items in an **open order** of any age (placed, not delivered/cancelled: their stock is a live reservation), and every **inventoryMode** change (it changes what customers are told). An availability change that depends on a mode change follows that mode change and cannot be approved on its own. |
-| `INCREMENTAL_UPDATE` | Every later update: new products, content and price changes, new categories/brands/media. | **Never** writes `stock`, `availabilityStatus`, `inventoryMode` or `allowArrangeOnRequest` on existing products or variants. Enforced in the backend; not configurable. |
+| `INCREMENTAL_UPDATE` | Every later update: new products, content and price changes, new categories/brands/media. | **Never** raises or copies `stock`, `availabilityStatus`, `inventoryMode` or `allowArrangeOnRequest` on existing products or variants. Enforced in the backend; not configurable. The one exception is the explicit **sold-out list** (below). |
 
 New products and new variants receive their opening stock from the release (recorded as an inventory transaction).
+
+**Sold-out list** (`operations.soldOut`, incremental only). Items marked sold out locally can be carried to production: for each listed product and variant with numeric inventory, production stock is set to **0** and availability to `OUT_OF_STOCK` (compare-and-set, recorded as an inventory transaction "Marked sold out"). Stock is never raised, so units sold in production are never restored; items already at 0 are in sync; supplier-based items and SKUs missing in production are skipped. Generate one with `--sold-out=SKU1,SKU2` (only items whose local numeric stock is 0 are listed) and, for a release with nothing else in it, `--sold-out-only`.
 
 ## 3. Safety guarantees
 
@@ -74,6 +76,8 @@ npm run db:release:initial -- --baseline-db=fxh_prod_baseline_YYYYMMDD --product
 # 2b. Every later update
 npm run db:release -- --baseline-db=fxh_prod_baseline_YYYYMMDD --production-media=E:/path/to/backup/media/products --version=1.1.0 "--description=Winter additions"
 #    add --dry-run to print the summary without writing; --exclude-skus=SKU1,SKU2 to leave items out
+# 2c. Carry local sold-outs to production (stock -> 0 only)
+npm run db:release -- --baseline-db=fxh_prod_baseline_YYYYMMDD --version=1.3.0 "--description=Sold out" --sold-out=SKU1,SKU2 --sold-out-only
 
 # 3. Validate and preview against the baseline (read-only)
 npm run db:validate -- --release=fxh-db-1.1.0-<slug> --verbose

@@ -257,3 +257,59 @@ describe('Release validation', () => {
     expect(errors.join(' ')).toMatch(/Duplicate product SKU/);
   });
 });
+
+describe('Sold-out list in an incremental release', () => {
+  const soldOutRelease = (soldOut) => makeRelease('INCREMENTAL_UPDATE', { soldOut });
+
+  test('sets numeric product and listed variant stock to 0 and availability to OUT_OF_STOCK', () => {
+    const existing = productionProduct();
+    const plan = buildPlan(soldOutRelease([{ sku: 'FXH-1', product: true, variants: ['FXH-1-RED'] }]), stateFor([existing]));
+    const ops = plan.ops.filter((op) => op.soldOut);
+    expect(ops.map((op) => [op.variantSku || op.sku, op.field, op.before, op.after])).toEqual([
+      ['FXH-1', 'stock', 5, 0],
+      ['FXH-1', 'availabilityStatus', 'IN_STOCK', 'OUT_OF_STOCK'],
+      ['FXH-1-RED', 'stock', 3, 0],
+      ['FXH-1-RED', 'availabilityStatus', 'IN_STOCK', 'OUT_OF_STOCK'],
+    ]);
+    expect(ops.every((op) => op.kind === 'inventory_adjust')).toBe(true);
+    expect(ops.find((op) => op.variantSku).variantId).toBe(String(existing.variants[0]._id));
+    expect(plan.summary.soldOutChanges).toBe(4);
+    expect(plan.summary.inventoryAdjustments).toBe(0);
+    expect(plan.conflicts).toHaveLength(0);
+  });
+
+  test('never raises stock: an item already at 0 and out of stock is in sync', () => {
+    const existing = productionProduct({ stock: 0, availabilityStatus: 'OUT_OF_STOCK' });
+    const plan = buildPlan(soldOutRelease([{ sku: 'FXH-1', product: true, variants: [] }]), stateFor([existing]));
+    expect(plan.ops.filter((op) => op.soldOut)).toHaveLength(0);
+    expect(plan.inSync).toBeGreaterThan(0);
+  });
+
+  test('only the listed variants change; the product and other variants keep their stock', () => {
+    const existing = productionProduct({ variants: [
+      { _id: new ObjectId(), sku: 'FXH-1-RED', stock: 1, availabilityStatus: 'IN_STOCK', inventoryMode: 'NUMERIC' },
+      { _id: new ObjectId(), sku: 'FXH-1-BLUE', stock: 2, availabilityStatus: 'IN_STOCK', inventoryMode: 'NUMERIC' },
+    ] });
+    const plan = buildPlan(soldOutRelease([{ sku: 'FXH-1', product: false, variants: ['FXH-1-RED'] }]), stateFor([existing]));
+    const ops = plan.ops.filter((op) => op.soldOut);
+    expect(ops.every((op) => op.variantSku === 'FXH-1-RED')).toBe(true);
+    expect(ops).toHaveLength(2);
+  });
+
+  test('missing products, missing variants and supplier-based items are skipped, not written', () => {
+    const supplier = productionProduct({ sku: 'FXH-2', slug: 'two', inventoryMode: 'SUPPLIER_BASED', availabilityStatus: 'AVAILABLE_TO_ORDER', variants: [] });
+    const plan = buildPlan(soldOutRelease([
+      { sku: 'FXH-404', product: true, variants: [] },
+      { sku: 'FXH-2', product: true, variants: ['FXH-2-NOPE'] },
+    ]), stateFor([supplier]));
+    expect(plan.ops.filter((op) => op.soldOut)).toHaveLength(0);
+    expect(plan.skipped.filter((item) => item.kind === 'sold_out')).toHaveLength(3);
+  });
+
+  test('validation accepts a well-formed list and rejects bad ones', () => {
+    expect(validateRelease(soldOutRelease([{ sku: 'FXH-1', product: true, variants: [] }])).valid).toBe(true);
+    expect(validateRelease(soldOutRelease([{ sku: 'FXH-1', product: false, variants: [] }])).errors.join(' ')).toMatch(/marks nothing/);
+    expect(validateRelease(soldOutRelease([{ sku: 'FXH-1', product: true, variants: [] }, { sku: 'FXH-1', product: true, variants: [] }])).errors.join(' ')).toMatch(/Duplicate sold-out/);
+    expect(validateRelease(makeRelease('INITIAL_CATALOG_SYNC', { soldOut: [{ sku: 'FXH-1', product: true, variants: [] }] })).errors.join(' ')).toMatch(/only allowed in an incremental/);
+  });
+});

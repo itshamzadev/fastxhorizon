@@ -398,6 +398,45 @@ run('Database Update Manager (isolated MongoDB)', () => {
     expect(fs.readFileSync(path.join(dirs.media, 'products', 'clash.webp'), 'utf8')).toBe('production-original');
   });
 
+  test('sold-out list: sets live stock to 0, records the adjustment, and never touches other items', async () => {
+    const variantId = new ObjectId();
+    const otherVariantId = new ObjectId();
+    await db().collection('products').updateOne({ sku: 'FXH-A' }, { $set: { variants: [
+      { _id: variantId, sku: 'FXH-A-RED', stock: 2, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK' },
+      { _id: otherVariantId, sku: 'FXH-A-BLUE', stock: 4, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK' },
+    ] } });
+    const release = writeRelease('1.1.0-sold-out-update', baseRelease({
+      releaseId: 'fxh-db-1.1.0-sold-out-update', version: '1.1.0', sequence: 2, type: 'INCREMENTAL_UPDATE', description: 'Sold out (test)',
+      operations: { categories: [], products: [], settings: [], counters: [], indexes: [], soldOut: [
+        { sku: 'FXH-B', product: true, variants: [] },
+        { sku: 'FXH-A', product: false, variants: ['FXH-A-RED'] },
+        { sku: 'FXH-J', product: true, variants: [] },
+      ] },
+    }));
+    const item = getRelease(release.releaseId);
+    expect(item.validation.valid).toBe(true);
+    const plan = buildPlan(item.release, await loadPlanningState(db(), item.release));
+    expect(plan.summary.soldOutChanges).toBe(4);
+    for (const op of plan.ops.filter((entry) => entry.soldOut)) {
+      expect(await executeOp(op, { release: item.release, item, job: { _id: new ObjectId() }, useTransactions: false })).toBe('applied');
+    }
+    const products = db().collection('products');
+    expect(await products.findOne({ sku: 'FXH-B' })).toEqual(expect.objectContaining({ stock: 0, availabilityStatus: 'OUT_OF_STOCK' }));
+    const a = await products.findOne({ sku: 'FXH-A' });
+    expect(a.stock).toBe(50);
+    expect(a.variants.find((v) => v.sku === 'FXH-A-RED')).toEqual(expect.objectContaining({ stock: 0, availabilityStatus: 'OUT_OF_STOCK' }));
+    expect(a.variants.find((v) => v.sku === 'FXH-A-BLUE')).toEqual(expect.objectContaining({ stock: 4, availabilityStatus: 'IN_STOCK' }));
+    expect(await products.findOne({ sku: 'FXH-J' })).toEqual(expect.objectContaining({ inventoryMode: 'SUPPLIER_BASED', availabilityStatus: 'AVAILABLE_TO_ORDER' }));
+    const txs = await db().collection('inventorytransactions').find({ referenceId: release.releaseId }).toArray();
+    expect(txs.map((tx) => [String(tx.variantId || ''), tx.stockBefore, tx.stockAfter, tx.reason]).sort()).toEqual([
+      ['', 8, 0, 'Marked sold out: database release 1.1.0'],
+      [String(variantId), 2, 0, 'Marked sold out: database release 1.1.0'],
+    ].sort());
+    // Re-planning after apply finds nothing left to do: stock is never raised back.
+    const again = buildPlan(item.release, await loadPlanningState(db(), item.release));
+    expect(again.ops.filter((entry) => entry.soldOut)).toHaveLength(0);
+  });
+
   test('a tampered release file is refused', async () => {
     const release = initialRelease();
     const file = path.join(dirs.releases, '1.0.0-initial-catalog-sync', 'release.json');

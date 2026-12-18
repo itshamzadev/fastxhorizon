@@ -1,0 +1,131 @@
+{
+ "baseline": {
+  "categories": 18,
+  "label": "local restore fxh_prod_baseline_20261204",
+  "products": 377,
+  "snapshotAt": "2026-12-04T15:52:42.703Z"
+ },
+ "checksum": {
+  "algorithm": "sha256",
+  "payload": "dd696d32e75646e783160693a2c992f345112ee11a6b4edfc95f0264ff000257"
+ },
+ "createdAt": "2026-12-18T13:52:48.402Z",
+ "dependencies": [
+  "fxh-db-1.2.0-catalog-update"
+ ],
+ "description": "Mark sold-out suits as sold out in production",
+ "formatVersion": 1,
+ "media": [],
+ "operations": {
+  "categories": [],
+  "counters": [],
+  "indexes": [],
+  "products": [],
+  "settings": [],
+  "soldOut": [
+   {
+    "product": true,
+    "sku": "FXH-FXH-EL-0364",
+    "variants": []
+   },
+   {
+    "product": true,
+    "sku": "FXH-FXH-BN-0365",
+    "variants": [
+     "FXH-FXH-BN-0365"
+    ]
+   },
+   {
+    "product": true,
+    "sku": "FXH-FXH-BN-0317",
+    "variants": [
+     "FXH-FXH-BN-0317"
+    ]
+   },
+   {
+    "product": true,
+    "sku": "FXH-FXH-BN-0227",
+    "variants": [
+     "FXH-FXH-BN-0227"
+    ]
+   },
+   {
+    "product": true,
+    "sku": "FXH-FXH-BN-0281",
+    "variants": [
+     "FXH-FXH-BN-0281"
+    ]
+   },
+   {
+    "product": true,
+    "sku": "FXH-FXH-BN-0222",
+    "variants": [
+     "FXH-FXH-BN-0222"
+    ]
+   },
+   {
+    "product": false,
+    "sku": "FXH-FXH-BN-0282",
+    "variants": [
+     "FXH-FXH-BN-0282-01",
+     "FXH-FXH-BN-0282-03"
+    ]
+   }
+  ]
+ },
+ "releaseId": "fxh-db-1.3.0-sold-out-update",
+ "sequence": 4,
+ "summary": {
+  "baselineConflicts": 0,
+  "categoryUpdates": 0,
+  "counterUpdates": 0,
+  "existingProductsToUpdate": 0,
+  "newBrands": [],
+  "newCategories": 0,
+  "newProducts": 0,
+  "newVariants": 0,
+  "packagedMedia": 0,
+  "packagedMediaBytes": 0,
+  "priceChanges": 0,
+  "proposedInventoryAdjustments": 0,
+  "protectedCollections": [
+   "users",
+   "orders",
+   "paymentsubmissions",
+   "paymentconfigurations",
+   "refunds",
+   "admins",
+   "adminsessions",
+   "admindevices",
+   "admindevicesessions",
+   "adminauditlogs",
+   "adminnotifications",
+   "adminnotificationoutboxes",
+   "customermessages",
+   "newslettersubscribers",
+   "newslettercampaigns",
+   "arrangementrequests",
+   "offlinesales",
+   "reviews",
+   "stocksyncevents",
+   "stockmanagerdevices",
+   "stockmanageridentities",
+   "metaevents",
+   "tiktokevents",
+   "catalogimports"
+  ],
+  "protectedInventoryDifferences": 298,
+  "requiredMedia": 0,
+  "settingChanges": 0,
+  "soldOutItems": 13,
+  "totalBaselineProducts": 377,
+  "totalLocalProducts": 407
+ },
+ "type": "INCREMENTAL_UPDATE",
+ "validationRules": {
+  "requireMediaForActivation": true,
+  "requireVerifiedBackup": true,
+  "stockPolicy": "protect-existing"
+ },
+ "version": "1.3.0"
+}

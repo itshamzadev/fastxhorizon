@@ -133,6 +133,22 @@ function validateRelease(release, { mediaDir = null } = {}) {
     } else err(`${sku}: unknown mode ${entry.mode}.`);
   }
 
+  const soldOut = ops.soldOut || [];
+  if (!Array.isArray(soldOut)) err('operations.soldOut must be an array.');
+  else {
+    if (soldOut.length && release.type !== RELEASE_TYPES.INCREMENTAL_UPDATE) err('A sold-out list is only allowed in an incremental release.');
+    const soldOutSkus = new Set();
+    for (const entry of soldOut) {
+      const sku = String(entry?.sku || '');
+      if (!sku) { err('A sold-out entry has no SKU.'); continue; }
+      if (soldOutSkus.has(sku)) err(`Duplicate sold-out SKU ${sku}.`);
+      soldOutSkus.add(sku);
+      if (typeof entry.product !== 'boolean') err(`${sku}: sold-out entry needs product true or false.`);
+      if (!Array.isArray(entry.variants) || entry.variants.some((item) => typeof item !== 'string' || !item)) err(`${sku}: sold-out variants must be a list of variant SKUs.`);
+      else if (!entry.product && !entry.variants.length) err(`${sku}: sold-out entry marks nothing.`);
+    }
+  }
+
   const paths = new Set();
   for (const entry of ops.categories || []) {
     const categoryPath = String(entry.path || '');

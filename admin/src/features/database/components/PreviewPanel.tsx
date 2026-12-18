@@ -24,6 +24,7 @@ const SUMMARY_LABELS: Array<[string, string]> = [
   ['imageReferenceUpdates', 'Image reference updates'],
   ['indexChanges', 'Schema / index changes'],
   ['inventoryAdjustments', 'Initial inventory adjustments'],
+  ['soldOutChanges', 'Marked sold out (stock → 0)'],
   ['protectedStockFields', 'Existing stock protected'],
   ['duplicates', 'Duplicates detected'],
   ['unresolvedConflicts', 'Conflicts needing review'],
@@ -140,7 +141,7 @@ export function PreviewPanel({ preview, approvals, onToggleApproval }: PreviewPa
           <>
             <p className="db-note">{plan.type === 'INITIAL_CATALOG_SYNC'
               ? 'One-time initial synchronization: a local value is applied only where production still has the snapshot value and nothing was sold since. Anything else is a conflict and needs your approval.'
-              : 'Incremental releases never change existing stock. Inventory values in this release are ignored (see Protected stock).'}</p>
+              : 'Incremental releases never raise or copy existing stock. The only stock change allowed is the release\'s sold-out list, which sets numeric stock to 0 and availability to Out of stock. Other inventory values are ignored (see Protected stock).'}</p>
             <TableRoot caption="Inventory adjustments">
               <THead><Tr><Th>Product</Th><Th>Field</Th><Th>Snapshot</Th><Th>Local</Th><Th>Production now</Th><Th>Result</Th></Tr></THead>
               <TBody>

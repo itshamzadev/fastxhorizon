@@ -75,11 +75,17 @@ function diffFields(local, base, fields) {
  * @param {string|null} input.productionMediaDir  folder with the production media snapshot (images already on the server)
  * @param {string} input.baselineLabel
  * @param {string[]} [input.excludeSkus]
+ * @param {string[]} [input.soldOutSkus]  products to mark sold out in production (incremental only);
+ *   the product and each variant whose local numeric stock is 0 are listed
+ * @param {boolean} [input.soldOutOnly]  package only the sold-out list, no catalog changes
  */
 async function generateRelease(input) {
   const type = input.type === 'initial' ? RELEASE_TYPES.INITIAL_CATALOG_SYNC : RELEASE_TYPES.INCREMENTAL_UPDATE;
   const initial = type === RELEASE_TYPES.INITIAL_CATALOG_SYNC;
-  const slug = initial ? 'initial-catalog-sync' : 'catalog-update';
+  const soldOutSkus = [...new Set(input.soldOutSkus || [])];
+  if (initial && soldOutSkus.length) throw new Error('A sold-out list is only allowed in an incremental release.');
+  if (input.soldOutOnly && !soldOutSkus.length) throw new Error('--sold-out-only needs --sold-out=SKU1,SKU2.');
+  const slug = initial ? 'initial-catalog-sync' : (input.soldOutOnly ? 'sold-out-update' : 'catalog-update');
   const releaseId = `fxh-db-${input.version}-${slug}`;
   const report = { excludedTestProducts: [], productsWithoutSku: [], productsOnlyInProduction: [], ignoredDifferences: {}, protectedInventoryDifferences: [], categoryStructureDifferences: [], missingLocalMedia: [], baselineConflicts: [] };
   const exclude = new Set(input.excludeSkus || []);
@@ -136,6 +142,19 @@ async function generateRelease(input) {
     if (Object.keys(entry.changes).length || entry.inventory || entry.variants) products.push(entry);
   }
 
+  // Sold-out list: only what is really sold out locally (numeric stock 0).
+  const soldOut = [];
+  const isNumeric = (item) => (item.inventoryMode || 'NUMERIC') === 'NUMERIC';
+  for (const sku of soldOutSkus) {
+    const product = localProducts.find((item) => item.sku === sku);
+    if (!product) throw new Error(`Sold-out SKU ${sku} does not exist in the local catalog.`);
+    const productSoldOut = isNumeric(product) && (Number(product.stock) || 0) === 0;
+    const variants = (product.variants || []).filter((variant) => variant.sku && isNumeric(variant) && (Number(variant.stock) || 0) === 0).map((variant) => variant.sku);
+    if (!productSoldOut && !variants.length) throw new Error(`Sold-out SKU ${sku} has no numeric stock at 0 locally. Mark it sold out locally first.`);
+    soldOut.push({ sku, product: productSoldOut, variants });
+  }
+  if (input.soldOutOnly) products.length = 0;
+
   // Categories.
   const localCategories = await input.local.collection('categories').find({}).toArray();
   const baseCategories = await input.baseline.collection('categories').find({}).toArray();
@@ -172,6 +191,8 @@ async function generateRelease(input) {
     const base = await input.baseline.collection('sku_counters').findOne({ _id: doc._id });
     if (Number(doc.value) > Number(base?.value || 0)) counters.push({ id: doc._id, minValue: Number(doc.value) });
   }
+
+  if (input.soldOutOnly) { categories.length = 0; settings.length = 0; counters.length = 0; }
 
   // Media.
   const needed = new Set();
@@ -217,6 +238,7 @@ async function generateRelease(input) {
     protectedInventoryDifferences: report.protectedInventoryDifferences.length,
     settingChanges: settings.length,
     counterUpdates: counters.length,
+    soldOutItems: soldOut.reduce((sum, entry) => sum + (entry.product ? 1 : 0) + entry.variants.length, 0),
     baselineConflicts: report.baselineConflicts.length,
     protectedCollections: PROTECTED_COLLECTIONS,
   };
@@ -233,7 +255,7 @@ async function generateRelease(input) {
     baseline: { label: input.baselineLabel, snapshotAt: snapshotAt ? snapshotAt.toISOString() : null, products: baseProducts.length, categories: baseCategories.length },
     validationRules: { requireVerifiedBackup: true, requireMediaForActivation: true, stockPolicy: initial ? 'initial-three-way' : 'protect-existing' },
     media,
-    operations: { categories, products, settings, counters, indexes: Object.keys(INDEX_MODELS).map((model) => ({ model })) },
+    operations: { categories, products, settings, counters, indexes: input.soldOutOnly ? [] : Object.keys(INDEX_MODELS).map((model) => ({ model })), ...(soldOut.length ? { soldOut } : {}) },
     summary,
   };
   release.checksum = { algorithm: 'sha256', payload: releaseChecksum(release) };
@@ -264,7 +286,8 @@ function summaryMarkdown({ release, report, inventoryProposals }) {
     `| Proposed initial inventory adjustments | ${s.proposedInventoryAdjustments} |`,
     `| Inventory differences protected (not applied) | ${s.protectedInventoryDifferences} |`,
     `| Storefront setting changes | ${s.settingChanges} |`,
-    `| SKU counter raises | ${s.counterUpdates} |`, '',
+    `| SKU counter raises | ${s.counterUpdates} |`,
+    `| Marked sold out (products + variants) | ${s.soldOutItems || 0} |`, '',
     '## Protected collections (never read or written)', '', s.protectedCollections.map((c) => `\`${c}\``).join(', '), '',
     '## Not included', '',
     `- Products only in production (never deleted): ${report.productsOnlyInProduction.length}`,
@@ -275,6 +298,12 @@ function summaryMarkdown({ release, report, inventoryProposals }) {
     `- Missing local media: ${report.missingLocalMedia.length}`, '',
     'Payment configuration, payment methods and account details are never part of a release.', '',
   ];
+  const soldOut = release.operations.soldOut || [];
+  if (soldOut.length) {
+    lines.push('## Marked sold out', '', 'Numeric stock is set to 0 and availability to OUT_OF_STOCK in production. Stock is never raised.', '', '| SKU | Product | Variants |', '|---|---|---|');
+    for (const entry of soldOut) lines.push(`| ${entry.sku} | ${entry.product ? 'yes' : 'no'} | ${entry.variants.join(', ') || '-'} |`);
+    lines.push('');
+  }
   if (inventoryProposals.length) {
     lines.push('## Proposed initial inventory adjustments', '', 'Applied only where production still has the snapshot value and no orders were placed since; otherwise shown as a conflict for explicit approval in the dashboard.', '', '| SKU | Variant | Changes |', '|---|---|---|');
     for (const row of inventoryProposals) {
@@ -287,7 +316,7 @@ function summaryMarkdown({ release, report, inventoryProposals }) {
 }
 
 function writeRelease({ release, packaged, report, inventoryProposals }, releasesRoot, manifestsRoot) {
-  const folder = path.join(releasesRoot, `${release.version}-${release.type === RELEASE_TYPES.INITIAL_CATALOG_SYNC ? 'initial-catalog-sync' : 'catalog-update'}`);
+  const folder = path.join(releasesRoot, release.releaseId.replace(/^fxh-db-/, ''));
   if (fs.existsSync(folder)) throw new Error(`${folder} already exists. Releases are immutable; use a new version.`);
   fs.mkdirSync(path.join(folder, 'media'), { recursive: true });
   for (const file of packaged) fs.copyFileSync(file, path.join(folder, 'media', path.basename(file)));

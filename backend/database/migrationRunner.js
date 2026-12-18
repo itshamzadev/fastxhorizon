@@ -487,7 +487,7 @@ async function recordStockAdjustment(op, release, before, after, variantId, sess
   const stockAfter = Math.max(0, Number(after) || 0);
   await db().collection('inventorytransactions').updateOne(
     { eventId },
-    { $setOnInsert: { eventId, productId: id, variantId, type: 'ADJUSTMENT', quantity: stockAfter - stockBefore, stockBefore, stockAfter, referenceId: release.releaseId, reason: `Initial catalog synchronization ${release.version}`, metadata: { releaseId: release.releaseId, opId: op.opId }, actorId: null, createdAt: now, updatedAt: now } },
+    { $setOnInsert: { eventId, productId: id, variantId, type: 'ADJUSTMENT', quantity: stockAfter - stockBefore, stockBefore, stockAfter, referenceId: release.releaseId, reason: op.soldOut ? `Marked sold out: database release ${release.version}` : `Initial catalog synchronization ${release.version}`, metadata: { releaseId: release.releaseId, opId: op.opId }, actorId: null, createdAt: now, updatedAt: now } },
     { upsert: true, ...(session ? { session } : {}) },
   );
 }

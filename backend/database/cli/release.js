@@ -13,6 +13,8 @@
  *   --production-media=<dir>  production media snapshot; images found there are not packaged
  *   --description="..."       change summary
  *   --exclude-skus=A,B        SKUs to leave out
+ *   --sold-out=A,B            mark these SKUs sold out in production (only items at numeric stock 0 locally)
+ *   --sold-out-only           package only the sold-out list, no catalog changes
  *   --dry-run                 print the summary without writing files
  */
 const path = require('path');
@@ -58,6 +60,8 @@ async function main() {
       productionMediaDir: arg('production-media') ? path.resolve(arg('production-media')) : null,
       baselineLabel: arg('baseline-label', `local restore ${baselineDb}`),
       excludeSkus: String(arg('exclude-skus', '')).split(',').map((s) => s.trim()).filter(Boolean),
+      soldOutSkus: String(arg('sold-out', '')).split(',').map((s) => s.trim()).filter(Boolean),
+      soldOutOnly: Boolean(arg('sold-out-only')),
     });
     console.log(summaryMarkdown(result));
     if (result.report.missingLocalMedia.length) throw new Error(`Missing local images: ${result.report.missingLocalMedia.join(', ')}`);

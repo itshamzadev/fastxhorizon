@@ -255,6 +255,41 @@ function buildPlan(release, state, options = {}) {
   }
   plan.details.newBrands = [...newBrands];
 
+  // -------------------------------------------------------------- sold out
+  // Explicit, opt-in list of items marked sold out locally. The only stock
+  // write an incremental release may make: numeric stock is lowered to 0 and
+  // availability set to OUT_OF_STOCK. Stock is never raised, so nothing sold
+  // in production since can be restored. Supplier-based items are skipped.
+  for (const entry of ops.soldOut || []) {
+    const sku = String(entry.sku);
+    const existing = state.productsBySku?.get(sku) || null;
+    if (!existing) { plan.skipped.push({ kind: 'sold_out', sku, reason: 'Product not found in production.' }); continue; }
+    const ref = { sku, productId: String(existing._id) };
+    const targets = [];
+    if (entry.product) targets.push({ item: existing, ref, opBase: `soldout:${sku}`, label: sku });
+    for (const variantSku of entry.variants || []) {
+      const variant = (existing.variants || []).find((item) => item.sku === variantSku);
+      if (!variant) { plan.skipped.push({ kind: 'sold_out', sku, variantSku, reason: 'Variant not found in production.' }); continue; }
+      targets.push({ item: variant, ref: { ...ref, variantId: String(variant._id), variantSku }, opBase: `soldout:${sku}:${variantSku}`, label: variantSku });
+    }
+    for (const target of targets) {
+      if ((target.item.inventoryMode || 'NUMERIC') !== 'NUMERIC') { // schema default is NUMERIC
+        plan.skipped.push({ kind: 'sold_out', sku, variantSku: target.ref.variantSku, reason: 'Only numeric stock can be marked sold out.' });
+        continue;
+      }
+      const changes = [];
+      if ((Number(target.item.stock) || 0) > 0) changes.push(['stock', 0]);
+      if (target.item.availabilityStatus !== 'OUT_OF_STOCK') changes.push(['availabilityStatus', 'OUT_OF_STOCK']);
+      if (!changes.length) { plan.inSync += 1; continue; }
+      for (const [field, after] of changes) {
+        const opId = `${target.opBase}:${field}`;
+        const current = target.item[field] ?? null;
+        addOp({ opId, kind: 'inventory_adjust', step: 'inventory', ...target.ref, field, before: current, after, label: `${target.label} ${field}`, soldOut: true });
+        plan.details.inventory.push({ opId, ...target.ref, field, from: current, to: after, current, decision: 'apply', target: after, reason: 'Marked sold out' });
+      }
+    }
+  }
+
   // -------------------------------------------------------------- settings
   for (const entry of ops.settings || []) {
     const allowed = SETTING_FIELDS[entry.collection];
@@ -337,7 +372,8 @@ function summarize(plan) {
     imageReferenceUpdates: plan.details.imageChanges.length,
     indexChanges: plan.details.indexes.reduce((sum, item) => sum + item.missing.length, 0),
     settingChanges: count('setting_update'),
-    inventoryAdjustments: count('inventory_adjust'),
+    inventoryAdjustments: plan.ops.filter((op) => op.kind === 'inventory_adjust' && !op.soldOut).length,
+    soldOutChanges: plan.ops.filter((op) => op.soldOut).length,
     protectedStockFields: plan.protected.length,
     duplicates: plan.duplicates.length,
     conflicts: plan.conflicts.length,
