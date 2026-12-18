@@ -64,6 +64,13 @@ e2e/.private-evidence/
 backend/data/media/products/
 backend/data/media/originals/
 backend/data/media/variants/
+# Payment logos and QR codes are uploaded through Admin → Payments; the input
+# folders are local-only source files for the import scripts.
+backend/data/media/payment-logos/
+backend/data/media/payment-qr/
+backend/data/payment-logo-input/
+backend/data/payment-logo-sources/
+backend/data/payment-qr-input/
 /21 to 145/
 /BinNoor Fab 1-20/
 /New Winter Collection/

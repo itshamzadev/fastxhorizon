@@ -14,6 +14,7 @@ import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import { useNotifier } from '../context/NotificationProvider';
 import { apiClient } from '../services/apiClient';
 import { OPEN_PRIVACY_CHOICES_EVENT } from './MarketingConsentBanner';
+import { useMarketplaceInfo } from '../services/marketplace';
 import { CONTACT } from '../utils/contact';
 
 // Lightweight 200px WebP of the round FXH badge (/fastxhorizon.png is the 512px original for SEO).
@@ -28,6 +29,7 @@ const shopLinks = [
   { label: 'Shop all', to: '/shop' },
 ];
 const careLinks = [
+  { label: 'Track order', to: '/track-order' },
   { label: 'Customer support', to: '/support' },
   { label: 'FAQ', to: '/support#faq' },
   { label: 'Shipping & returns', to: '/shipping-returns' },
@@ -72,6 +74,8 @@ function usePaymentLabels() {
 }
 
 function Footer() {
+  const marketplaceInfo = useMarketplaceInfo();
+  const sellerSignupOpen = Boolean(marketplaceInfo?.marketplaceEnabled && marketplaceInfo?.sellerRegistrationEnabled);
   const [email, setEmail] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const { notify } = useNotifier();
@@ -91,6 +95,22 @@ function Footer() {
       .catch(error => { notify({ severity: 'error', message: error?.response?.data?.message || 'Unable to subscribe right now. Please try again.' }); })
       .finally(() => setSubmitting(false));
   };
+
+  if (pathname === '/seller' || pathname.startsWith('/seller/')) {
+    return (
+      <footer className="fx-footer fx-footer--slim">
+        <div className="fx-container fx-footer__slim">
+          <span>© {new Date().getFullYear()} FASTXHORIZON (PRIVATE) LIMITED · Seller Centre</span>
+          <nav aria-label="Seller footer">
+            <RouterLink to="/seller/support">Seller support</RouterLink>
+            <RouterLink to="/terms">Terms</RouterLink>
+            <RouterLink to="/privacy">Privacy</RouterLink>
+            <RouterLink to="/">Back to store</RouterLink>
+          </nav>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="fx-footer">
@@ -127,7 +147,7 @@ function Footer() {
         <div>
           <nav aria-label="Company">
             <h2>Company</h2>
-            <ul>{companyLinks.map(link => <li key={link.to}><RouterLink to={link.to}>{link.label}</RouterLink></li>)}</ul>
+            <ul>{companyLinks.map(link => <li key={link.to}><RouterLink to={link.to}>{link.label}</RouterLink></li>)}{sellerSignupOpen && <li><RouterLink to="/sell">Become a Seller</RouterLink></li>}</ul>
           </nav>
           <div className="fx-footer__news" style={{ marginTop: 32 }}>
             <h2>Stay in touch</h2>

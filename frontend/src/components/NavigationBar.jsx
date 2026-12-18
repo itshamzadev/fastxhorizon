@@ -18,6 +18,8 @@ import { useNotifier } from '../context/NotificationProvider';
 import AnnouncementBar from './AnnouncementBar';
 import { useWishlist } from '../context/WishlistContext';
 import { optimizedMediaUrl } from '../utils/media';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import { useMarketplaceInfo } from '../services/marketplace';
 import { pickProducts, productImage } from '../utils/catalog';
 
 // Lightweight 200px WebP of the round FXH badge (/fastxhorizon.png is the 512px original for SEO).
@@ -118,6 +120,8 @@ function buildMenus(tree, clothingFacets, products, beautyCollections = []) {
 }
 
 function NavigationBar({ cartItemCount, products = [] }) {
+  const marketplaceInfo = useMarketplaceInfo();
+  const sellerSignupOpen = Boolean(marketplaceInfo?.marketplaceEnabled && marketplaceInfo?.sellerRegistrationEnabled);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchFocused, setSearchFocused] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -135,6 +139,8 @@ function NavigationBar({ cartItemCount, products = [] }) {
   const searchRequestRef = React.useRef(0);
   const menuTimer = React.useRef(null);
   const location = useLocation();
+  // The seller workspace keeps the header but drops shopping-only chrome.
+  const sellerMode = location.pathname === '/seller' || location.pathname.startsWith('/seller/');
   const navigate = useNavigate();
   const { notify } = useNotifier();
   const { wishlist } = useWishlist();
@@ -282,8 +288,8 @@ function NavigationBar({ cartItemCount, products = [] }) {
 
   return (
     <>
-      <AnnouncementBar />
-      <header className={`fx-header${scrolled ? ' fx-header--scrolled' : ''}`} onMouseLeave={hideMenu}>
+      {!sellerMode && <AnnouncementBar />}
+      <header className={`fx-header${scrolled ? ' fx-header--scrolled' : ''}${sellerMode ? ' fx-header--seller' : ''}`} onMouseLeave={hideMenu}>
         <div className="fx-container fx-header__bar">
           <div style={{ display: 'flex', alignItems: 'center' }}>
             <IconButton className="fx-icon-btn fx-header__menu" aria-label="Open navigation menu" onClick={() => setMobileMenuOpen(true)}><MenuRoundedIcon /></IconButton>
@@ -293,7 +299,11 @@ function NavigationBar({ cartItemCount, products = [] }) {
           <Link to="/" className="fx-header__logo fx-header__mobile-logo" aria-label="FastXHorizon home" style={{ justifySelf: 'center' }}><img src={LOGO_SRC} alt="" width="56" height="56" /><span className="fx-brand" aria-hidden="true"><span className="fx-brand__name">FAST<em>X</em>HORIZON</span><span className="fx-brand__tagline">{BRAND_TAGLINE}</span></span></Link>
 
           <div className="fx-header__actions">
+            {sellerMode
+              ? <Link to="/seller" className="fx-header__sell fx-header__seller-tag">Seller Centre</Link>
+              : sellerSignupOpen && <Link to="/sell" className="fx-header__sell fx-header__desktop-only">Become a Seller</Link>}
             <IconButton className="fx-icon-btn fx-header__search-toggle" aria-label={searchOpen ? 'Close search' : 'Search products'} aria-expanded={searchOpen} onClick={toggleMobileSearch}>{searchOpen ? <CloseRoundedIcon /> : <SearchRoundedIcon />}</IconButton>
+            <Tooltip title="Track order" arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to="/track-order" aria-label="Track order"><LocalShippingOutlinedIcon /></IconButton></Tooltip>
             <Tooltip title={isLoggedIn ? 'My account' : 'Sign in'} arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to={isLoggedIn ? '/account' : '/login'} aria-label={isLoggedIn ? 'My account' : 'Sign in'}><PersonOutlineRoundedIcon /></IconButton></Tooltip>
             <Tooltip title="Wishlist" arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to="/wishlist" aria-label="Wishlist"><Badge badgeContent={wishlist.length} overlap="circular" showZero={false}><FavoriteBorderRoundedIcon /></Badge></IconButton></Tooltip>
             <Tooltip title="Shopping bag" arrow><IconButton className="fx-icon-btn" component={Link} to="/cart" aria-label={`Shopping bag, ${cartItemCount} item${cartItemCount === 1 ? '' : 's'}`}><Badge badgeContent={cartItemCount} overlap="circular" showZero={false}><ShoppingBagOutlinedIcon /></Badge></IconButton></Tooltip>
@@ -314,6 +324,7 @@ function NavigationBar({ cartItemCount, products = [] }) {
           </div>
         </div>
 
+        {!sellerMode && (
         <nav className="fx-nav" aria-label="Primary navigation">
           <ul className="fx-container fx-nav__list">
             {NAV.map(item => (
@@ -351,6 +362,7 @@ function NavigationBar({ cartItemCount, products = [] }) {
             </div>
           )}
         </nav>
+        )}
       </header>
 
       <Drawer anchor="left" open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} className="fx-drawer">
@@ -383,8 +395,10 @@ function NavigationBar({ cartItemCount, products = [] }) {
             <Link to={isLoggedIn ? '/account' : '/login'} onClick={() => setMobileMenuOpen(false)}><PersonOutlineRoundedIcon />{isLoggedIn ? 'My account' : 'Sign in / Register'}</Link>
             <Link to="/wishlist" onClick={() => setMobileMenuOpen(false)}><FavoriteBorderRoundedIcon />Wishlist{wishlist.length ? ` (${wishlist.length})` : ''}</Link>
             <Link to="/cart" onClick={() => setMobileMenuOpen(false)}><ShoppingBagOutlinedIcon />Shopping bag{cartItemCount ? ` (${cartItemCount})` : ''}</Link>
+            <Link to="/track-order" onClick={() => setMobileMenuOpen(false)}><LocalShippingOutlinedIcon />Track order</Link>
             <Link to="/support" onClick={() => setMobileMenuOpen(false)}><SupportAgentOutlinedIcon />Customer support</Link>
             <Link to="/shipping-returns" onClick={() => setMobileMenuOpen(false)}><LocalShippingOutlinedIcon />Shipping &amp; returns</Link>
+            {sellerSignupOpen && <Link to="/sell" onClick={() => setMobileMenuOpen(false)}><StorefrontOutlinedIcon />Become a Seller</Link>}
             {isLoggedIn && <button type="button" onClick={handleLogout}><LogoutRoundedIcon />Sign out</button>}
           </div>
         </nav>

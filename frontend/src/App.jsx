@@ -20,6 +20,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import TrackOrder from './pages/TrackOrder';
+import TrackShipment from './pages/TrackShipment';
 import NotFoundPage from './pages/NotFoundPage';
 import Footer from './components/Footer';
 import About from './pages/About';
@@ -41,8 +42,13 @@ import SeoMeta from './components/SeoMeta';
 import { CampaignProvider } from './context/CampaignContext';
 import CampaignPreviewBanner from './components/sale/CampaignPreviewBanner';
 import Account from './pages/Account';
+import BecomeSeller from './pages/BecomeSeller';
+import StorePage from './pages/StorePage';
+import SellerPortal from './pages/seller/SellerPortal';
 import './App.css';
 import './styles/design-system.css';
+import './styles/marketplace.css';
+import './styles/tracking.css';
 import MetaPixelPageViews from './analytics/MetaPixelPageViews';
 import { trackMetaProduct } from './analytics/metaEvents';
 import MarketingConsentBanner from './components/MarketingConsentBanner';
@@ -176,7 +182,7 @@ function App() {
         console.error('Error fetching products:', err);
         setProducts(DEMO_PRODUCTS);
         setError(null);
-        notify({ severity: 'info', message: 'Demo products are being shown while the catalog API is unavailable.' });
+        if (DEMO_PRODUCTS.length) notify({ severity: 'info', message: 'Demo products are being shown while the catalog API is unavailable.' });
       } finally {
         if (active) {
           setLoading(false);
@@ -284,9 +290,15 @@ function App() {
       if (!product) return;
       const canonicalId = product._id || product.id;
       const variantId = product.selectedVariantId || product.selectedVariant?._id || product.selectedVariant?.id || '';
-      const cartKey = `${canonicalId}::${variantId || 'default'}`;
+      // Customizable products carry the customer's design; each design is its own cart line.
+      const design = product.customDesign?.enabled ? product.designChoice : null;
+      const cartKey = `${canonicalId}::${variantId || 'default'}${design ? `::${design.token || design.method}` : ''}`;
       if (!canonicalId) {
         notify({ severity: 'error', message: 'Unable to add this product right now.' });
+        return;
+      }
+      if (product.customDesign?.enabled && !design) {
+        notify({ severity: 'info', message: 'Open the product page to add your design first.' });
         return;
       }
       if (cart.some(item => (item.cartKey || `${item.id || item._id}::${item.selectedVariantId || item.selectedVariant?._id || 'default'}`) === cartKey)) {
@@ -353,7 +365,7 @@ function App() {
 
               <Route path="/wishlist" element={<WishlistPage addToCart={addToCart} />} />
 
-              <Route path="/checkout" element={<RequireCustomerAuth><Checkout cartItems={cart} onOrderComplete={handleOrderComplete} /></RequireCustomerAuth>} />
+              <Route path="/checkout" element={<Checkout cartItems={cart} onOrderComplete={handleOrderComplete} />} />
 
               <Route path="/order-success" element={<OrderSuccess />} />
 
@@ -373,8 +385,12 @@ function App() {
               <Route path="/verify-email" element={<VerifyEmail />} />
 
               <Route path="/orders/track" element={<TrackOrder />} />
+              <Route path="/track-order" element={<TrackShipment />} />
 
               <Route path="/account" element={<Account />} />
+              <Route path="/sell" element={<BecomeSeller />} />
+              <Route path="/store/:slug" element={<StorePage addToCart={addToCart} />} />
+              <Route path="/seller/*" element={<RequireCustomerAuth><SellerPortal /></RequireCustomerAuth>} />
 
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

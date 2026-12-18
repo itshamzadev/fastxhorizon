@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { Spinner } from '@/components/ui/Spinner'
@@ -68,6 +69,28 @@ const ReviewsPage = lazy(() => import('@/features/reviews/pages/ReviewsPage').th
 const SeasonalCampaignsPage = lazy(() => import('@/features/campaigns/pages/SeasonalCampaignsPage').then((m) => ({ default: m.SeasonalCampaignsPage })))
 const EmailManagementPage = lazy(() => import('@/features/email/pages/EmailManagementPage').then((m) => ({ default: m.EmailManagementPage })))
 const DatabaseUpdatesPage = lazy(() => import('@/features/database/pages/DatabaseUpdatesPage').then((m) => ({ default: m.DatabaseUpdatesPage })))
+
+const mpPage = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => loader().then((m) => ({ default: m[name] })))
+const CourierOverviewPage = mpPage(() => import('@/features/courier/pages/CourierOverviewPage'), 'CourierOverviewPage')
+const CourierShipmentsPage = mpPage(() => import('@/features/courier/pages/ShipmentsPage'), 'ShipmentsPage')
+const CourierShipmentDetailPage = mpPage(() => import('@/features/courier/pages/ShipmentsPage'), 'ShipmentDetailPage')
+const CourierPendingPage = mpPage(() => import('@/features/courier/pages/PendingBookingsPage'), 'PendingBookingsPage')
+const CourierCodPage = mpPage(() => import('@/features/courier/pages/CodPaymentsPage'), 'CodPaymentsPage')
+const CourierExceptionsPage = mpPage(() => import('@/features/courier/pages/ExceptionsPage'), 'ExceptionsPage')
+const CourierSettingsPage = mpPage(() => import('@/features/courier/pages/CourierSettingsPage'), 'CourierSettingsPage')
+const MarketplaceOverviewPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOverviewPage'), 'MarketplaceOverviewPage')
+const ApplicationsPage = mpPage(() => import('@/features/marketplace/pages/ApplicationsPage'), 'ApplicationsPage')
+const ApplicationDetailPage = mpPage(() => import('@/features/marketplace/pages/ApplicationsPage'), 'ApplicationDetailPage')
+const SellersPage = mpPage(() => import('@/features/marketplace/pages/SellersPage'), 'SellersPage')
+const SellerDetailPage = mpPage(() => import('@/features/marketplace/pages/SellersPage'), 'SellerDetailPage')
+const OfficialStorePage = mpPage(() => import('@/features/marketplace/pages/SellersPage'), 'OfficialStorePage')
+const ProductApprovalPage = mpPage(() => import('@/features/marketplace/pages/ProductApprovalPage'), 'ProductApprovalPage')
+const MarketplaceOrdersPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOrdersPage'), 'MarketplaceOrdersPage')
+const MarketplaceOrderDetailPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOrdersPage'), 'MarketplaceOrderDetailPage')
+const FinancePage = mpPage(() => import('@/features/marketplace/pages/FinancePage'), 'FinancePage')
+const MarketplaceSettingsPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceSettingsPage'), 'MarketplaceSettingsPage')
+const SellerTicketsPage = mpPage(() => import('@/features/marketplace/pages/SupportAuditPages'), 'SellerTicketsPage')
+const MarketplaceAuditPage = mpPage(() => import('@/features/marketplace/pages/SupportAuditPages'), 'MarketplaceAuditPage')
 
 function PageFallback() {
   return (
@@ -252,6 +275,44 @@ export const router = createBrowserRouter([
             path: 'categories',
             element: <Suspense fallback={<PageFallback />}><CategoriesPage /></Suspense>,
             handle: { crumb: 'Categories' },
+          },
+          {
+            path: 'courier',
+            handle: { crumb: 'Courier' },
+            children: [
+              { index: true, element: <Suspense fallback={<PageFallback />}><CourierOverviewPage /></Suspense> },
+              { path: 'shipments/:view', handle: { crumb: 'Shipments' }, element: <Suspense fallback={<PageFallback />}><CourierShipmentsPage /></Suspense> },
+              { path: 'shipment/:id', handle: { crumb: 'Shipment' }, element: <Suspense fallback={<PageFallback />}><CourierShipmentDetailPage /></Suspense> },
+              { path: 'pending', handle: { crumb: 'Pending bookings' }, element: <Suspense fallback={<PageFallback />}><CourierPendingPage /></Suspense> },
+              { path: 'exceptions', handle: { crumb: 'Delivery exceptions' }, element: <Suspense fallback={<PageFallback />}><CourierExceptionsPage /></Suspense> },
+              { path: 'cod', handle: { crumb: 'COD payments' }, element: <Suspense fallback={<PageFallback />}><CourierCodPage /></Suspense> },
+              { path: 'settings', handle: { crumb: 'Settings' }, element: <Suspense fallback={<PageFallback />}><CourierSettingsPage /></Suspense> },
+            ],
+          },
+          {
+            path: 'marketplace',
+            handle: { crumb: 'Marketplace' },
+            children: [
+              { index: true, element: <Suspense fallback={<PageFallback />}><MarketplaceOverviewPage /></Suspense> },
+              { path: 'applications', handle: { crumb: 'Applications' }, children: [
+                { index: true, element: <Suspense fallback={<PageFallback />}><ApplicationsPage /></Suspense> },
+                { path: ':id', element: <Suspense fallback={<PageFallback />}><ApplicationDetailPage /></Suspense> },
+              ] },
+              { path: 'sellers', handle: { crumb: 'Sellers' }, children: [
+                { index: true, element: <Suspense fallback={<PageFallback />}><SellersPage /></Suspense> },
+                { path: ':id', element: <Suspense fallback={<PageFallback />}><SellerDetailPage /></Suspense> },
+              ] },
+              { path: 'official-store', handle: { crumb: 'Official store' }, element: <Suspense fallback={<PageFallback />}><OfficialStorePage /></Suspense> },
+              { path: 'products', handle: { crumb: 'Product approval' }, element: <Suspense fallback={<PageFallback />}><ProductApprovalPage /></Suspense> },
+              { path: 'orders', handle: { crumb: 'Seller orders' }, children: [
+                { index: true, element: <Suspense fallback={<PageFallback />}><MarketplaceOrdersPage /></Suspense> },
+                { path: ':id', element: <Suspense fallback={<PageFallback />}><MarketplaceOrderDetailPage /></Suspense> },
+              ] },
+              { path: 'finance', handle: { crumb: 'Finance' }, element: <Suspense fallback={<PageFallback />}><FinancePage /></Suspense> },
+              { path: 'tickets', handle: { crumb: 'Seller support' }, element: <Suspense fallback={<PageFallback />}><SellerTicketsPage /></Suspense> },
+              { path: 'audit', handle: { crumb: 'Audit log' }, element: <Suspense fallback={<PageFallback />}><MarketplaceAuditPage /></Suspense> },
+              { path: 'settings', handle: { crumb: 'Settings' }, element: <Suspense fallback={<PageFallback />}><MarketplaceSettingsPage /></Suspense> },
+            ],
           },
           {
             path: 'system/database',

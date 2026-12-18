@@ -1,0 +1,546 @@
+/**
+ * Marketplace end-to-end tests against an isolated local MongoDB.
+ *
+ *   MARKETPLACE_TEST_MONGO_URI=mongodb://127.0.0.1:27017/fastxhorizon_marketplace_test npx jest marketplace.integration
+ *
+ * The suite refuses to run against any other database name. It drops only
+ * that test database. No production data is touched.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+
+const URI = process.env.MARKETPLACE_TEST_MONGO_URI || '';
+const TEST_DB = 'fastxhorizon_marketplace_test';
+const run = URI ? describe : describe.skip;
+
+// Environment before any module reads it (dotenv never overrides set keys).
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fxh-marketplace-'));
+Object.assign(process.env, {
+  NODE_ENV: 'test', JWT_SECRET: 'marketplace-test-secret', ADMIN_TOTP_ENCRYPTION_KEY: 'marketplace-test-totp', MARKETPLACE_DATA_ENCRYPTION_KEY: 'marketplace-test-data-key',
+  SELLER_DOCUMENT_STORAGE_ROOT: path.join(root, 'private'), MEDIA_STORAGE_ROOT: path.join(root, 'media'),
+  PINECONE_API_KEY: '', PINECONE_HOST: '', TIKTOK_EVENTS_API_ACCESS_TOKEN: '', TIKTOK_PIXEL_ID: '', META_CAPI_ENABLED: 'false', META_CAPI_ACCESS_TOKEN: '', FIREBASE_NOTIFICATIONS_ENABLED: 'false', MARKETPLACE_FORCE_DISABLED: '',
+});
+
+const express = require('express');
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const sharp = require('sharp');
+const mongoose = require('mongoose');
+
+const Admin = require('../models/admin');
+const AdminSession = require('../models/adminSession');
+const User = require('../models/user');
+const Product = require('../models/product');
+const Order = require('../models/order');
+const Merchant = require('../models/merchant');
+const SellerOrder = require('../models/sellerOrder');
+const LedgerEntry = require('../models/ledgerEntry');
+const SellerDocument = require('../models/sellerDocument');
+const PaymentConfiguration = require('../models/paymentConfiguration');
+const MarketplaceSetting = require('../models/marketplaceSetting');
+const { hashToken } = require('../middleware/adminAuth');
+const settings = require('../services/marketplace/settings');
+const officialStore = require('../services/marketplace/officialStore');
+const publicSellers = require('../services/marketplace/publicSellers');
+const money = require('../services/marketplace/money');
+
+const db = () => mongoose.connection.db;
+const ok = (res, status = 200) => { if (res.status !== status) throw new Error(`Expected ${status}, got ${res.status}: ${JSON.stringify(res.body).slice(0, 600)}`); return res; };
+
+let app;
+let adminCookie;
+let limitedAdminCookie;
+let categoryId;
+let png;
+let productImage;
+
+function buildApp() {
+  const a = express();
+  a.use(express.json({ limit: '20mb' }));
+  a.use('/api/products', require('../routes/products'));
+  a.use('/api/checkout', require('../routes/checkout'));
+  a.use('/api/marketplace', require('../routes/marketplace'));
+  a.use('/api/seller', require('../routes/seller'));
+  a.use('/api/admin/marketplace', require('../routes/marketplaceAdmin'));
+  a.use('/api/admin', require('../routes/admin'));
+  a.use((error, req, res, next) => { console.error(error); res.status(500).json({ error: error.message }); }); // eslint-disable-line no-unused-vars
+  return a;
+}
+
+async function adminSession(role, permissions = []) {
+  const admin = await Admin.create({ name: `${role} admin`, email: `${role}-${crypto.randomUUID()}@fxh.test`, passwordHash: 'x', role, permissions });
+  const token = crypto.randomBytes(24).toString('hex');
+  await AdminSession.create({ tokenHash: hashToken(token), adminId: admin._id, state: 'authenticated', expiresAt: new Date(Date.now() + 3600_000) });
+  return `fxh_admin_session=${token}`;
+}
+
+async function customer(email, { verified = true } = {}) {
+  const user = await User.create({ name: email.split('@')[0], email, password: 'hashed', status: 'active', emailVerifiedAt: verified ? new Date() : null });
+  return { user, token: jwt.sign({ user: { id: String(user._id) } }, process.env.JWT_SECRET) };
+}
+
+async function setFlags(flags) {
+  await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: Object.fromEntries(Object.entries(flags).map(([k, v]) => [`flags.${k}`, v])) });
+  settings.invalidate();
+}
+
+const ALL_ON = { marketplaceEnabled: true, sellerRegistrationEnabled: true, sellerProductPublishingEnabled: true, marketplaceCheckoutEnabled: true, sellerWithdrawalsEnabled: true, settlementProcessingEnabled: true, thirdPartyPaymentCollectionEnabled: true };
+const address = { line1: '12 Mall Road', city: 'Lahore', district: 'Lahore', province: 'Punjab', postalCode: '54000' };
+
+/** Runs the whole seller onboarding through the public API, then approves it as admin. */
+async function onboardSeller({ email, sellerType = 'individual', storeName, salesTaxNumber = '', approve = true }) {
+  const { user, token } = await customer(email);
+  const api = (method, url) => request(app)[method](url).set('x-auth-token', token);
+  ok(await api('post', '/api/seller/application'), 201);
+  ok(await api('put', '/api/seller/application/sections/seller-type').send({ sellerType }));
+  const cnic = `35202${String(crypto.randomInt(1000000, 9999999))}1`;
+  ok(await api('put', '/api/seller/application/sections/personal').send({ legalName: `${storeName} Owner`, cnic, mobile: '0300 1234567', dateOfBirth: '1990-01-01', address, eligibilityConfirmed: true }));
+  const business = { category: 'Clothing', description: 'We sell quality unstitched fabric and garments.', ntn: '1234567-8', salesTaxNumber, address };
+  if (['private_limited', 'single_member_company'].includes(sellerType)) Object.assign(business, { legalBusinessName: `${storeName} (Private) Limited`, registrationNumber: '0123456', incorporationDate: '2020-05-01' });
+  else if (sellerType !== 'individual') business.legalBusinessName = `${storeName} Traders`;
+  ok(await api('put', '/api/seller/application/sections/business').send(business));
+  ok(await api('put', '/api/seller/application/sections/store').send({ name: storeName, description: 'A trusted local store on the marketplace.', contactEmail: email, contactPhone: '03001234567', operatingAddress: address }));
+  const meta = ok(await api('get', '/api/seller/application')).body.data;
+  for (const item of meta.documents.filter((d) => d.required)) {
+    ok(await api('post', '/api/seller/application/documents').field('docType', item.key).attach('file', png, `${item.key}.png`), 201);
+  }
+  ok(await api('post', '/api/seller/application/bank').send({ bankName: 'Test Bank', accountHolderName: `${storeName} Owner`, accountNumber: '0123456789012', iban: 'PK36SCBL0000001123456702' }), 201);
+  const policies = ok(await request(app).get('/api/marketplace/onboarding-meta')).body.data.policies.map((p) => p.key);
+  ok(await api('post', '/api/seller/application/agreements').send({ accepted: policies }));
+  const submitted = ok(await api('post', '/api/seller/application/submit')).body.data;
+  if (!approve) return { user, token, api, applicationId: submitted.id };
+  const adminApi = (method, url) => request(app)[method](url).set('Cookie', adminCookie);
+  const full = ok(await adminApi('get', `/api/admin/marketplace/applications/${submitted.id}`)).body.data;
+  for (const doc of full.documents) ok(await adminApi('post', `/api/admin/marketplace/documents/${doc.id}/review`).send({ decision: 'approve' }));
+  ok(await adminApi('post', `/api/admin/marketplace/bank-accounts/${full.bankAccount.id}/decision`).send({ decision: 'verify' }));
+  ok(await adminApi('post', `/api/admin/marketplace/applications/${submitted.id}/decision`).send({ action: 'approve' }));
+  const merchant = await Merchant.findOne({ ownerUserId: user._id });
+  return { user, token, api, merchant, applicationId: submitted.id };
+}
+
+async function sellerPublishedProduct(seller, { name, price, stock = 5 }) {
+  const created = ok(await seller.api('post', '/api/seller/products').send({ name, description: 'A well made product with full details for buyers.', price, stock, images: [productImage], categoryId: String(categoryId) }), 201).body.data;
+  ok(await seller.api('post', `/api/seller/products/${created.id}/submit`));
+  ok(await request(app).post(`/api/admin/marketplace/products/${created.id}/decision`).set('Cookie', adminCookie).send({ action: 'approve' }));
+  return Product.findById(created.id).lean();
+}
+
+async function checkout(token, items, extra = {}) {
+  return request(app).post('/api/checkout/create-order').set('x-auth-token', token).send({ items, name: 'Buyer', email: 'buyer@fxh.test', phone: '03001112233', shippingAddress: '1 Test Street, Lahore', paymentMethod: 'cod', ...extra });
+}
+
+run('Marketplace (isolated database)', () => {
+  beforeAll(async () => {
+    if (new URL(URI).pathname.replace(/^\//, '') !== TEST_DB) throw new Error(`Refusing to run outside ${TEST_DB}.`);
+    await mongoose.connect(URI);
+    await db().dropDatabase();
+    officialStore.resetCache();
+    settings.invalidate();
+    png = await sharp({ create: { width: 600, height: 600, channels: 3, background: '#cc3333' } }).png().toBuffer();
+    categoryId = new mongoose.Types.ObjectId();
+    await db().collection('categories').insertOne({ _id: categoryId, name: 'Clothing', slug: 'clothing', parentSlug: null, parentId: null, path: 'clothing', ancestors: [], level: 0, active: true });
+    await PaymentConfiguration.create({ key: 'v1', ordersEnabled: true, codEnabled: true, manualEnabled: false, automaticEnabled: false, manualMethods: [] });
+    app = buildApp();
+    adminCookie = await adminSession('super_admin');
+    limitedAdminCookie = await adminSession('admin', ['marketplace.read']);
+  }, 60_000);
+
+  afterAll(async () => {
+    if (mongoose.connection.readyState === 1) { await db().dropDatabase(); await mongoose.disconnect(); }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  // ------------------------------------------------------------ migration
+  test('1-3 migration links existing products to the official store without changing them', async () => {
+    const other = await db().collection('merchants').insertOne({ kind: 'third_party', slug: 'legacy-partner', name: 'Legacy', displayName: 'Legacy', status: 'active' });
+    const docs = [
+      { name: 'Lawn Suit', description: 'd', price: 4500, stock: 3, sku: 'FXH-T-1', slug: 'lawn-suit', image: '/media/products/a.webp', images: ['/media/products/a.webp'], status: 'active', category: 'Clothing', variants: [{ _id: new mongoose.Types.ObjectId(), key: 'red', sku: 'FXH-T-1-R', price: 4500, stock: 2, images: [] }] },
+      { name: 'Ring', description: 'd', price: 1200, stock: 0, sku: 'FXH-T-2', slug: 'ring', image: '/media/products/b.webp', status: 'archived', category: 'Clothing' },
+      { name: 'Partner item', description: 'd', price: 900, stock: 1, sku: 'FXH-T-3', slug: 'partner-item', image: '/media/products/c.webp', status: 'active', category: 'Clothing', merchantId: other.insertedId },
+    ];
+    await db().collection('products').insertMany(docs);
+    const before = await db().collection('products').find({}).sort({ sku: 1 }).toArray();
+    const script = path.join(__dirname, '..', 'scripts', 'marketplace', 'migrate-official-store.js');
+    execFileSync(process.execPath, [script, `--uri=${URI}`, '--apply'], { env: { ...process.env }, stdio: 'pipe' });
+    execFileSync(process.execPath, [script, `--uri=${URI}`, '--apply'], { env: { ...process.env }, stdio: 'pipe' }); // idempotent
+    const official = await Merchant.findOne({ kind: 'official' }).lean();
+    expect(official).toMatchObject({ slug: 'fastxhorizon', displayName: 'FASTXHORIZON Official Store', badge: 'official', status: 'active', protected: true, commissionBpsOverride: 0, ownerUserId: null });
+    expect(await Merchant.countDocuments({ kind: 'official' })).toBe(1);
+    const after = await db().collection('products').find({}).sort({ sku: 1 }).toArray();
+    expect(after).toHaveLength(before.length);
+    after.forEach((product, index) => {
+      const { merchantId, ...rest } = product;
+      const { merchantId: oldMerchant, ...restBefore } = before[index];
+      expect(rest).toEqual(restBefore); // ids, SKU, slug, price, stock, images, variants untouched
+      expect(String(merchantId)).toBe(String(oldMerchant || official._id)); // third-party link preserved
+    });
+    officialStore.resetCache();
+    publicSellers.invalidate();
+    await db().collection('products').deleteMany({});
+    await db().collection('merchants').deleteOne({ _id: other.insertedId });
+    settings.invalidate();
+  }, 60_000);
+
+  test('35 feature flags default to off: registration closed and the official store keeps selling', async () => {
+    const flags = await settings.getFlags();
+    expect(Object.values(flags).every((v) => v === false)).toBe(true);
+    const { token } = await customer('closed@fxh.test');
+    expect((await request(app).post('/api/seller/application').set('x-auth-token', token)).status).toBe(403);
+    const product = await Product.create({ name: 'Official shawl', description: 'Official store product', price: 2500, stock: 4, image: '/media/products/x.webp', category: 'Clothing', status: 'active' });
+    const official = await Merchant.findOne({ kind: 'official' }).lean();
+    expect(String(product.merchantId)).toBe(String(official._id)); // 15: automatic official ownership
+    const res = ok(await checkout(token, [{ productId: String(product._id), quantity: 1 }]), 201);
+    const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
+    expect(order.marketplace).toBeUndefined();
+    expect(order.items[0]).toMatchObject({ merchantKind: 'official', commissionBps: 0, commissionMinor: 0, grossMinor: 250000 });
+    expect(await SellerOrder.countDocuments({})).toBe(0);
+  }, 30_000);
+
+  test('15 admin-created products belong to the official store by default', async () => {
+    const res = ok(await request(app).post('/api/admin/products').set('Cookie', adminCookie).send({ name: 'Admin dupatta', description: 'Admin created', category: 'Clothing', categoryId: String(categoryId), price: 1500, inventory: 2, status: 'active', image: '/media/products/y.webp' }), 201);
+    const official = await Merchant.findOne({ kind: 'official' }).lean();
+    expect((await Product.findById(res.body.data.id).lean()).merchantId.toString()).toBe(String(official._id));
+  });
+
+  // ------------------------------------------------------------ onboarding & verification
+  describe('with marketplace features switched on', () => {
+    let sellerA; let sellerB; let productA; let productB; let officialProduct;
+
+    beforeAll(async () => {
+      await setFlags(ALL_ON);
+      await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { settlementHoldDays: 0 } });
+      settings.invalidate();
+      const { token } = await customer('imgowner@fxh.test');
+      void token;
+    });
+
+    test('8, 10 individual seller: no corporate documents, conditional sales-tax document', async () => {
+      const meta = ok(await request(app).get('/api/marketplace/onboarding-meta')).body.data;
+      const individual = meta.sellerTypes.find((t) => t.key === 'individual').documents.map((d) => d.key);
+      expect(individual).not.toContain('incorporation_certificate');
+      expect(individual).not.toContain('company_ntn_certificate');
+      const pending = await onboardSeller({ email: 'gst@fxh.test', storeName: 'Sales Tax Shop', salesTaxNumber: '3277876111111', approve: false });
+      const app1 = ok(await pending.api('get', '/api/seller/application')).body.data;
+      expect(app1.documents.find((d) => d.key === 'sales_tax_registration')).toMatchObject({ required: true, satisfied: true });
+      expect(app1.status).toBe('submitted');
+      expect(app1.personal.cnicEncrypted).toBeUndefined();
+    }, 60_000);
+
+    test('9 registered company requires incorporation documents', async () => {
+      const meta = ok(await request(app).get('/api/marketplace/onboarding-meta')).body.data;
+      const company = meta.sellerTypes.find((t) => t.key === 'private_limited').documents.filter((d) => d.required).map((d) => d.key);
+      expect(company).toEqual(expect.arrayContaining(['incorporation_certificate', 'company_ntn_certificate', 'representative_cnic_front', 'authorization_letter', 'bank_ownership']));
+      sellerB = await onboardSeller({ email: 'company@fxh.test', sellerType: 'private_limited', storeName: 'Corporate Textiles' });
+      expect(sellerB.merchant).toMatchObject({ status: 'active', badge: 'verified_business', kind: 'third_party' });
+    }, 60_000);
+
+    test('validation: invalid CNIC, under-age applicant and impersonating store names are refused', async () => {
+      const { token } = await customer('bad@fxh.test');
+      const api = (m, u) => request(app)[m](u).set('x-auth-token', token);
+      ok(await api('post', '/api/seller/application'), 201);
+      ok(await api('put', '/api/seller/application/sections/seller-type').send({ sellerType: 'home_business' }));
+      const personal = await api('put', '/api/seller/application/sections/personal').send({ legalName: 'Young Person', cnic: '123', mobile: '12345', dateOfBirth: '2015-01-01', address, eligibilityConfirmed: true });
+      expect(personal.status).toBe(400);
+      expect(Object.keys(personal.body.fields)).toEqual(expect.arrayContaining(['cnic', 'mobile', 'dateOfBirth']));
+      const store = await api('put', '/api/seller/application/sections/store').send({ name: 'FastX Horizon Official', slug: 'fastxhorizon', description: 'Trying to impersonate the platform.', contactEmail: 'bad@fxh.test', contactPhone: '03001234567', operatingAddress: address });
+      expect(store.status).toBe(400);
+      expect(store.body.fields).toHaveProperty('name');
+      expect(await api('post', '/api/seller/application/submit').then((r) => r.status)).toBe(400);
+    }, 30_000);
+
+    test('11 rejecting one document does not change other approved documents; 12 approval needs all documents', async () => {
+      const pending = await onboardSeller({ email: 'docs@fxh.test', storeName: 'Docs Store', approve: false });
+      const adminApi = (m, u) => request(app)[m](u).set('Cookie', adminCookie);
+      const full = ok(await adminApi('get', `/api/admin/marketplace/applications/${pending.applicationId}`)).body.data;
+      const [first, second] = full.documents;
+      ok(await adminApi('post', `/api/admin/marketplace/documents/${first.id}/review`).send({ decision: 'approve' }));
+      ok(await adminApi('post', `/api/admin/marketplace/documents/${second.id}/review`).send({ decision: 'reject', note: 'The photo is blurred.' }));
+      expect((await SellerDocument.findById(first.id).lean()).status).toBe('approved');
+      expect((await SellerDocument.findById(second.id).lean()).status).toBe('rejected');
+      const approve = await adminApi('post', `/api/admin/marketplace/applications/${pending.applicationId}/decision`).send({ action: 'approve' });
+      expect(approve.status).toBe(409);
+      ok(await adminApi('post', `/api/admin/marketplace/applications/${pending.applicationId}/decision`).send({ action: 'request_documents', publicNote: 'Please upload a clear CNIC back photo.' }));
+      // Re-upload: only the rejected document is replaced.
+      ok(await pending.api('post', '/api/seller/application/documents').field('docType', second.docType).attach('file', png, 'again.png'), 201);
+      expect((await SellerDocument.findById(first.id).lean()).status).toBe('approved');
+      expect((await SellerDocument.findById(second.id).lean()).status).toBe('superseded');
+      ok(await pending.api('post', '/api/seller/application/submit'));
+      expect(ok(await pending.api('get', '/api/seller/application')).body.data.status).toBe('resubmitted');
+    }, 60_000);
+
+    test('12 individual seller activation gives the Verified Seller badge', async () => {
+      sellerA = await onboardSeller({ email: 'seller-a@fxh.test', storeName: 'Lahore Fabrics' });
+      expect(sellerA.merchant).toMatchObject({ status: 'active', badge: 'verified_seller', slug: 'lahore-fabrics' });
+      const store = ok(await request(app).get('/api/marketplace/stores/lahore-fabrics')).body.data;
+      expect(store).not.toHaveProperty('contactEmail');
+      expect(JSON.stringify(store)).not.toMatch(/35202|PK36|0123456789012/);
+    }, 60_000);
+
+    test('13, 14 seller product goes through review before it is public', async () => {
+      const created = ok(await sellerA.api('post', '/api/seller/products').send({ name: 'Embroidered Lawn', description: 'Three piece embroidered lawn suit with chiffon dupatta.', price: 1000, stock: 5, images: [productImage = ok(await sellerA.api('post', '/api/seller/images').attach('file', png, 'p.png'), 201).body.data.url], categoryId: String(categoryId), status: 'active', merchantId: String(sellerB.merchant._id), featured: true }), 201).body.data;
+      const stored = await Product.findById(created.id).lean();
+      expect(String(stored.merchantId)).toBe(String(sellerA.merchant._id)); // mass assignment ignored
+      expect(stored).toMatchObject({ status: 'draft', approvalStatus: 'draft', featured: false });
+      expect(stored.sku).toMatch(/^FXH-MP-\d{6}$/);
+      expect((await request(app).get(`/api/products/${created.id}`)).status).toBe(404);
+      ok(await sellerA.api('post', `/api/seller/products/${created.id}/submit`));
+      expect((await request(app).get(`/api/products/${created.id}`)).status).toBe(404);
+      ok(await request(app).post(`/api/admin/marketplace/products/${created.id}/decision`).set('Cookie', adminCookie).send({ action: 'approve' }));
+      publicSellers.invalidate();
+      const pub = ok(await request(app).get(`/api/products/${created.id}`)).body;
+      expect(pub.seller).toMatchObject({ slug: 'lahore-fabrics', badge: 'verified_seller', official: false });
+      productA = await Product.findById(created.id).lean();
+    }, 30_000);
+
+    test('11 approved product edits wait for review and the live content stays', async () => {
+      ok(await sellerA.api('patch', `/api/seller/products/${productA._id}`).send({ name: 'Embroidered Lawn — New Name', stock: 6 }));
+      const live = await Product.findById(productA._id).select('+pendingRevision').lean();
+      expect(live.name).toBe('Embroidered Lawn');
+      expect(live.stock).toBe(6);
+      expect(live.pendingRevision.fields.name).toBe('Embroidered Lawn — New Name');
+      ok(await request(app).post(`/api/admin/marketplace/products/${productA._id}/decision`).set('Cookie', adminCookie).send({ action: 'approve_revision' }));
+      expect((await Product.findById(productA._id).lean()).name).toBe('Embroidered Lawn — New Name');
+      ok(await sellerA.api('patch', `/api/seller/products/${productA._id}/inventory`).send({ stock: 5 }));
+      // The seller UI edits `stock`; the API must return it so a later save does not reset it to 0.
+      const shown = ok(await sellerA.api('get', `/api/seller/products/${productA._id}`)).body.data;
+      expect(shown.stock).toBe(5);
+      const listed = ok(await sellerA.api('get', '/api/seller/products')).body.data.find((row) => String(row.id || row._id) === String(productA._id));
+      expect(listed.stock).toBe(5);
+    });
+
+    test('29 seller data isolation (products, orders, documents)', async () => {
+      expect((await sellerB.api('get', `/api/seller/products/${productA._id}`)).status).toBe(404);
+      expect((await sellerB.api('patch', `/api/seller/products/${productA._id}`).send({ price: 1 })).status).toBe(404);
+      const docA = await SellerDocument.findOne({ userId: sellerA.user._id }).lean();
+      expect((await sellerB.api('get', `/api/seller/documents/${docA._id}/file`)).status).toBe(404);
+      expect((await sellerA.api('get', `/api/seller/documents/${docA._id}/file`)).status).toBe(200);
+    });
+
+    test('30 documents need an authorised admin; access is audited', async () => {
+      const docA = await SellerDocument.findOne({ userId: sellerA.user._id }).lean();
+      expect((await request(app).get(`/api/admin/marketplace/documents/${docA._id}/file`).set('Cookie', limitedAdminCookie)).status).toBe(403);
+      expect((await request(app).get(`/api/admin/marketplace/documents/${docA._id}/file`)).status).toBe(401);
+      ok(await request(app).get(`/api/admin/marketplace/documents/${docA._id}/file`).set('Cookie', adminCookie));
+      expect(await db().collection('marketplaceaudits').countDocuments({ action: 'seller_document_viewed', targetId: String(docA._id) })).toBe(1);
+    });
+
+    test('16-19 multi-vendor cart: one order, split per seller, 0 % official and 7 % third-party commission', async () => {
+      productB = await sellerPublishedProduct(sellerB, { name: 'Corporate Cotton Shirt', price: 2500, stock: 4 });
+      officialProduct = await Product.create({ name: 'Official Chiffon', description: 'Official', price: 3000, stock: 10, image: '/media/products/z.webp', category: 'Clothing', status: 'active' });
+      const { token } = await customer('buyer1@fxh.test');
+      const quote = ok(await request(app).post('/api/checkout/quote').send({ items: [{ productId: String(productA._id), quantity: 2 }, { productId: String(productB._id), quantity: 1 }, { productId: String(officialProduct._id), quantity: 1 }] })).body.data;
+      expect(quote.total).toBe(2000 + 2500 + 3000);
+      expect(quote.sellers.map((s) => s.slug).sort()).toEqual(['corporate-textiles', 'lahore-fabrics']);
+      const res = ok(await checkout(token, [{ productId: String(productA._id), quantity: 2, price: 1 }, { productId: String(productB._id), quantity: 1 }, { productId: String(officialProduct._id), quantity: 1 }]), 201);
+      const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
+      expect(order.marketplace).toBe(true);
+      expect(order.total).toBe(7500); // server prices, client "price" ignored
+      const subs = await SellerOrder.find({ parentOrderId: order._id }).sort({ subOrderNumber: 1 }).lean();
+      expect(subs.map((s) => s.subOrderNumber)).toEqual([`${order.orderNumber}-1`, `${order.orderNumber}-2`, `${order.orderNumber}-3`]);
+      expect(subs[0]).toMatchObject({ merchantKind: 'official', commissionMinor: 0, itemsGrossMinor: 300000 });
+      const a = subs.find((s) => String(s.merchantId) === String(sellerA.merchant._id));
+      const b = subs.find((s) => String(s.merchantId) === String(sellerB.merchant._id));
+      expect(a).toMatchObject({ itemsGrossMinor: 200000, commissionMinor: 14000, sellerNetMinor: 186000, status: 'confirmed' });
+      expect(b).toMatchObject({ itemsGrossMinor: 250000, commissionMinor: 17500, sellerNetMinor: 232500 });
+      expect(a.lines[0]).toMatchObject({ commissionBps: 700, stockReserved: true });
+      expect(a.shipTo.address).toContain('Lahore');
+    }, 60_000);
+
+    test('guest COD checkout: no account, PKR 1,000 seller sale gives PKR 70 commission and PKR 930 to the seller', async () => {
+      const thousand = await sellerPublishedProduct(sellerA, { name: 'Guest Test Kurta', price: 1000, stock: 3 });
+      const key = `guest-${crypto.randomUUID()}`;
+      const body = { items: [{ productId: String(thousand._id), quantity: 1 }], name: 'Guest Buyer', email: 'guest@fxh.test', phone: '03004445566', shippingAddress: '9 Guest Road, Karachi', paymentMethod: 'cod', idempotencyKey: key };
+      const res = ok(await request(app).post('/api/checkout/create-order').send(body), 201);
+      expect(res.body.total).toBe(1000);
+      const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
+      expect(order).toMatchObject({ userId: null, guestCheckout: true, paymentMethod: 'cod', paymentStatus: 'pending' });
+      const sub = await SellerOrder.findOne({ parentOrderId: order._id }).lean();
+      expect(sub).toMatchObject({ merchantKind: 'third_party', itemsGrossMinor: 100000, commissionMinor: 7000, sellerNetMinor: 93000, paymentVerified: false });
+      expect((await Product.findById(thousand._id).lean()).stock).toBe(2);
+      // A retry with the same key returns the same order and reserves nothing more.
+      const again = ok(await request(app).post('/api/checkout/create-order').send(body), 200);
+      expect(again.body.orderNumber).toBe(res.body.orderNumber);
+      expect((await Product.findById(thousand._id).lean()).stock).toBe(2);
+      expect(await SellerOrder.countDocuments({ parentOrderId: order._id })).toBe(1);
+      // An invalid token is refused instead of becoming a guest order.
+      expect((await request(app).post('/api/checkout/create-order').set('x-auth-token', 'expired').send({ ...body, idempotencyKey: `x-${key}` })).status).toBe(401);
+    }, 60_000);
+
+    test('22 checkout idempotency: the same key never creates a second order or sub-orders', async () => {
+      const { token } = await customer('buyer-idem@fxh.test');
+      const key = `idem-${crypto.randomUUID()}`;
+      const first = ok(await checkout(token, [{ productId: String(productA._id), quantity: 1 }], { idempotencyKey: key }), 201);
+      const second = ok(await checkout(token, [{ productId: String(productA._id), quantity: 1 }], { idempotencyKey: key }), 200);
+      expect(second.body.orderNumber).toBe(first.body.orderNumber);
+      const order = await Order.findOne({ orderNumber: first.body.orderNumber }).lean();
+      expect(await SellerOrder.countDocuments({ parentOrderId: order._id })).toBe(1);
+      expect((await Product.findById(productA._id).lean()).stock).toBe(2); // 5 - 2 - 1, not reserved twice
+    }, 30_000);
+
+    test('20, 21, 23 independent shipments, COD reconciliation and the seller ledger', async () => {
+      const sub = await SellerOrder.findOne({ merchantId: sellerA.merchant._id, 'lines.quantity': 2 }).lean();
+      const subB = await SellerOrder.findOne({ parentOrderId: sub.parentOrderId, merchantId: sellerB.merchant._id }).lean();
+      // Seller B cannot touch seller A's sub-order.
+      expect((await sellerB.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'processing' })).status).toBe(409);
+      expect((await sellerB.api('get', `/api/seller/orders/${sub._id}`)).status).toBe(404);
+      expect((await sellerA.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'shipped', shipment: {} })).status).toBe(400);
+      ok(await sellerA.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'shipped', shipment: { courierName: 'TCS', trackingNumber: 'TCS123' } }));
+      ok(await sellerA.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'delivered' }));
+      expect((await SellerOrder.findById(subB._id).lean()).status).toBe('confirmed'); // independent
+      const entries = await LedgerEntry.find({ sellerOrderId: sub._id }).lean();
+      expect(entries.filter((e) => e.type === 'sale')[0].amountMinor).toBe(200000);
+      expect(entries.filter((e) => e.type === 'commission')[0].amountMinor).toBe(-14000);
+      // Not released before COD cash is reconciled.
+      ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie));
+      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ pending: 186000, available: 0 });
+      const parent = await Order.findById(sub.parentOrderId).lean();
+      expect((await request(app).post(`/api/admin/marketplace/parent-orders/${parent.orderNumber}/cod-received`).set('Cookie', adminCookie).send({ reference: 'MP-REM-1', receivedAmount: 1 })).status).toBe(400);
+      ok(await request(app).post(`/api/admin/marketplace/parent-orders/${parent.orderNumber}/cod-received`).set('Cookie', adminCookie).send({ reference: 'MP-REM-1', receivedAmount: parent.total }));
+      ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie));
+      ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie)); // second run: no double release
+      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ pending: 0, available: 186000 });
+      // Replaying the delivery event does not credit twice.
+      await require('../services/marketplace/ledger').recordDeliveredEarnings(sub._id);
+      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances.available).toBe(186000);
+    }, 60_000);
+
+    test('24-26 partial and full refunds reverse commission proportionally, restock once and are idempotent', async () => {
+      const sub = await SellerOrder.findOne({ merchantId: sellerA.merchant._id, status: 'delivered' }).lean();
+      const line = sub.lines[0];
+      const stockBefore = (await Product.findById(line.productId).lean()).stock;
+      const refund = (body) => request(app).post(`/api/admin/marketplace/orders/${sub._id}/refund`).set('Cookie', adminCookie).send({ lineId: String(line._id), ...body });
+      const partial = ok(await refund({ quantity: 1, amount: 500, restock: true, reference: 'RF-1' })).body.data;
+      expect(partial).toMatchObject({ commissionReversedMinor: 3500, restocked: 1 });
+      const replay = ok(await refund({ quantity: 1, amount: 500, restock: true, reference: 'RF-1' })).body.data;
+      expect(replay.replay).toBe(true);
+      expect((await Product.findById(line.productId).lean()).stock).toBe(stockBefore + 1);
+      expect((await refund({ quantity: 1, amount: 2000, reference: 'RF-2' })).status).toBe(409); // more than remains
+      ok(await refund({ quantity: 1, amount: 1500, restock: true, reference: 'RF-3' }));
+      const balances = ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances;
+      expect(balances.available).toBe(0); // 1860 - 2000 refunded + 140 commission returned
+      expect((await Product.findById(line.productId).lean()).stock).toBe(stockBefore + 2);
+      expect((await refund({ quantity: 0, amount: 1, reference: 'RF-4' })).status).toBe(409);
+    }, 30_000);
+
+    test('27, 28 withdrawals reserve the balance and cannot be duplicated', async () => {
+      // Give seller B a released balance: deliver + COD + release.
+      const subB = await SellerOrder.findOne({ merchantId: sellerB.merchant._id }).lean();
+      ok(await sellerB.api('post', `/api/seller/orders/${subB._id}/status`).send({ status: 'shipped', shipment: { courierName: 'Leopards', trackingNumber: 'LP1' } }));
+      ok(await sellerB.api('post', `/api/seller/orders/${subB._id}/status`).send({ status: 'delivered' }));
+      ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie));
+      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances.available).toBe(232500);
+      expect((await sellerB.api('post', '/api/seller/withdrawals').send({ amount: 3000, idempotencyKey: 'wd-too-much-1' })).status).toBe(409);
+      const [w1, w2] = await Promise.all([
+        sellerB.api('post', '/api/seller/withdrawals').send({ amount: 1000, idempotencyKey: 'wd-key-0001' }),
+        sellerB.api('post', '/api/seller/withdrawals').send({ amount: 1000, idempotencyKey: 'wd-key-0002' }),
+      ]);
+      expect([w1.status, w2.status].sort()).toEqual([201, 409]);
+      const created = w1.status === 201 ? w1 : w2;
+      const replay = ok(await sellerB.api('post', '/api/seller/withdrawals').send({ amount: 1000, idempotencyKey: created.status === w1.status ? 'wd-key-0001' : 'wd-key-0002' }));
+      expect(replay.body.replay).toBe(true);
+      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ available: 132500, reserved: 100000 });
+      const id = created.body.data.id;
+      expect((await request(app).post(`/api/admin/marketplace/withdrawals/${id}/paid`).set('Cookie', adminCookie).send({})).status).toBe(400);
+      ok(await request(app).post(`/api/admin/marketplace/withdrawals/${id}/approve`).set('Cookie', adminCookie));
+      ok(await request(app).post(`/api/admin/marketplace/withdrawals/${id}/paid`).set('Cookie', adminCookie).send({ transactionReference: 'IBFT-778899' }));
+      expect((await request(app).post(`/api/admin/marketplace/withdrawals/${id}/paid`).set('Cookie', adminCookie).send({ transactionReference: 'IBFT-778899' })).status).toBe(409);
+      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ available: 132500, reserved: 0, paid_out: 100000 });
+      expect((await LedgerEntry.updateOne({ merchantId: sellerB.merchant._id }, { $set: { amountMinor: 1 } }).catch((e) => e)).message).toBe('LEDGER_IMMUTABLE');
+    }, 60_000);
+
+    test('26 cancelling an unshipped sub-order restores stock exactly once', async () => {
+      const { token } = await customer('buyer-cancel@fxh.test');
+      const before = (await Product.findById(productB._id).lean()).stock;
+      const res = ok(await checkout(token, [{ productId: String(productB._id), quantity: 2 }]), 201);
+      const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
+      const sub = await SellerOrder.findOne({ parentOrderId: order._id }).lean();
+      expect((await Product.findById(productB._id).lean()).stock).toBe(before - 2);
+      ok(await sellerB.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'cancelled', note: 'Customer asked to cancel' }));
+      expect((await sellerB.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'cancelled', note: 'again' })).status).toBe(409);
+      expect((await Product.findById(productB._id).lean()).stock).toBe(before);
+    }, 30_000);
+
+    test('33 concurrent checkouts cannot oversell the last unit', async () => {
+      const last = await sellerPublishedProduct(sellerA, { name: 'Last Unit Shawl', price: 800, stock: 1 });
+      const buyers = await Promise.all([customer('race1@fxh.test'), customer('race2@fxh.test'), customer('race3@fxh.test')]);
+      const results = await Promise.all(buyers.map((b) => checkout(b.token, [{ productId: String(last._id), quantity: 1 }])));
+      expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      expect((await Product.findById(last._id).lean()).stock).toBe(0);
+    }, 60_000);
+
+    test('31 a suspended seller disappears from the store front, cannot sell or publish', async () => {
+      ok(await request(app).post(`/api/admin/marketplace/merchants/${sellerB.merchant._id}/status`).set('Cookie', adminCookie).send({ status: 'suspended', reason: 'Policy review in progress.' }));
+      expect((await request(app).get(`/api/products/${productB._id}`)).status).toBe(404);
+      expect((await request(app).get('/api/marketplace/stores/corporate-textiles')).status).toBe(404);
+      const list = ok(await request(app).get('/api/products?page=1&limit=24')).body.products.map((p) => String(p.id));
+      expect(list).not.toContain(String(productB._id));
+      const { token } = await customer('buyer-susp@fxh.test');
+      expect((await checkout(token, [{ productId: String(productB._id), quantity: 1 }])).status).toBe(400);
+      expect((await sellerB.api('post', '/api/seller/products').send({ name: 'x' })).status).toBe(403);
+      expect(ok(await sellerB.api('get', '/api/seller/dashboard')).body.data.alerts[0].message).toMatch(/suspended/);
+      ok(await request(app).post(`/api/admin/marketplace/merchants/${sellerB.merchant._id}/status`).set('Cookie', adminCookie).send({ status: 'active' }));
+      ok(await request(app).get(`/api/products/${productB._id}`));
+    }, 30_000);
+
+    test('32 the official store is protected', async () => {
+      const official = await Merchant.findOne({ kind: 'official' });
+      expect((await request(app).post(`/api/admin/marketplace/merchants/${official._id}/status`).set('Cookie', adminCookie).send({ status: 'suspended', reason: 'This must never work.' })).status).toBe(403);
+      await Merchant.updateOne({ _id: official._id }, { $set: { status: 'suspended', badge: null } });
+      await Merchant.deleteOne({ _id: official._id });
+      official.status = 'terminated';
+      await expect(official.save()).rejects.toThrow('OFFICIAL_STORE_PROTECTED');
+      expect(await Merchant.findOne({ kind: 'official' }).lean()).toMatchObject({ status: 'active', badge: 'official' });
+      expect((await request(app).patch(`/api/admin/marketplace/merchants/${sellerA.merchant._id}`).set('Cookie', adminCookie).send({ badge: 'official' })).status).toBe(400);
+      expect((await request(app).patch(`/api/admin/marketplace/merchants/${sellerA.merchant._id}`).set('Cookie', adminCookie).send({ badge: 'verified_business' })).status).toBe(400); // individual seller
+      expect((await request(app).patch('/api/admin/marketplace/settings').set('Cookie', limitedAdminCookie).send({ commissionBps: 0 })).status).toBe(403);
+    });
+
+    test('35 switching the marketplace off hides third-party products but keeps the official store selling', async () => {
+      ok(await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ flags: { marketplaceEnabled: false } }));
+      expect((await request(app).get(`/api/products/${productA._id}`)).status).toBe(404);
+      ok(await request(app).get(`/api/products/${officialProduct._id}`));
+      const { token } = await customer('buyer-off@fxh.test');
+      ok(await checkout(token, [{ productId: String(officialProduct._id), quantity: 1 }]), 201);
+      expect((await checkout(token, [{ productId: String(productA._id), quantity: 1 }])).status).toBe(400);
+      expect((await sellerA.api('get', '/api/seller/products')).status).toBe(403);
+      ok(await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ flags: { marketplaceEnabled: true } }));
+      ok(await request(app).get(`/api/products/${productA._id}`));
+    }, 30_000);
+
+    test('legacy admin order endpoint refuses marketplace orders; the 7 % commission is fixed', async () => {
+      const order = await Order.findOne({ marketplace: true }).lean();
+      expect((await request(app).patch(`/api/admin/orders/${order._id}`).set('Cookie', adminCookie).send({ status: 'cancelled' })).status).toBe(409);
+      const before = await SellerOrder.findOne({ parentOrderId: order._id, merchantKind: 'third_party' }).lean();
+      expect((await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ commissionBps: 1000, confirmCommissionChange: true })).status).toBe(400);
+      // A different value stored directly in the database is ignored as well.
+      await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { commissionBps: 1500 } });
+      require('../services/marketplace/settings').invalidate();
+      expect(await require('../services/marketplace/settings').commissionBps()).toBe(700);
+      expect((await SellerOrder.findById(before._id).lean()).commissionMinor).toBe(before.commissionMinor);
+      expect(before.lines.every((line) => line.commissionBps === 700 && line.commissionMinor === money.commissionOf(line.grossMinor, 700) && line.sellerNetMinor === line.grossMinor - line.commissionMinor)).toBe(true);
+      await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { commissionBps: 700 } });
+    });
+  });
+});
+
+describe('Marketplace money (integer paisa)', () => {
+  test('7 % of PKR 1,000 is PKR 70; 0 % official', () => {
+    expect(money.commissionOf(money.toMinor(1000), 700)).toBe(7000);
+    expect(money.toMinor(1000) - money.commissionOf(money.toMinor(1000), 700)).toBe(93000);
+    expect(money.commissionOf(money.toMinor(1000), 0)).toBe(0);
+  });
+  test('rounding is half-up on paisa and never uses floats for results', () => {
+    expect(money.commissionOf(5, 700)).toBe(0); // 0.35 paisa
+    expect(money.commissionOf(8, 700)).toBe(1); // 0.56 paisa
+    expect(money.toMinor(19.99)).toBe(1999);
+    expect(money.toMinor(0.1 + 0.2)).toBe(30);
+    expect(money.proportional(7000, 50000, 100000)).toBe(3500);
+    expect(money.proportional(7001, 1, 3)).toBe(2334);
+    expect(() => money.toMinor(-1)).toThrow();
+    expect(() => money.commissionOf(1.5, 700)).toThrow();
+    expect(money.formatPkr(123456)).toBe('PKR 1,234.56');
+  });
+});

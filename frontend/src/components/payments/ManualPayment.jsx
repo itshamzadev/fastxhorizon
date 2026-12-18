@@ -149,6 +149,25 @@ function DetailRow({ label, value, mono = true }) {
   );
 }
 
+/**
+ * The wallet's receive-money QR. Customers who check out on the same phone
+ * cannot scan their own screen, so the image can also be saved and picked
+ * from the gallery in the wallet app.
+ */
+function PaymentQr({ method }) {
+  const url = resolveMediaUrl(method.qrImageUrl);
+  const filename = `${String(method.key || 'payment').replace(/[^a-z0-9-]+/gi, '-')}-qr.png`;
+  return (
+    <figure className="fx-payqr" data-testid="pay-qr">
+      <img src={url} alt={`${method.name} QR code for ${method.accountTitle}`} />
+      <figcaption>
+        Scan with your {method.bankName ? method.bankName.replace(/\s*Mobile Account$/i, '') : method.name} app and check that the name shown is <strong>{method.accountTitle}</strong> before paying.
+      </figcaption>
+      <a className="fx-payqr__save" href={url} download={filename} target="_blank" rel="noopener noreferrer" data-testid="pay-qr-save">Save QR image</a>
+    </figure>
+  );
+}
+
 /** Receiving account, exact amount and instructions for the chosen method. */
 export function AccountDetails({ method, amount, amountLoading }) {
   const personal = isPersonalAccount(method);
@@ -181,6 +200,8 @@ export function AccountDetails({ method, amount, amountLoading }) {
           </dd>
         </div>
       </dl>
+      {method.qrImageUrl && <PaymentQr method={method} />}
+      {method.instructions && <p className="fx-paydetail__instructions" data-testid="pay-instructions">{method.instructions}</p>}
     </section>
   );
 }

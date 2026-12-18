@@ -10,6 +10,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { formatPrice } from '../utils/currency';
 import { responsiveMediaProps, resolveMediaUrl } from '../utils/media';
 import { getValidDiscount } from '../utils/pricing';
+import { CardSeller } from './marketplace/SellerBits';
 import { availabilityLabel, isOrderable, isPackshot, productImage } from '../utils/catalog';
 
 /**
@@ -38,6 +39,7 @@ export default function ProductCard({ product, addToCart, priority = false }) {
   const name = product?.name || 'Unnamed product';
   const brand = String(product?.brand || '').trim();
   const hasVariants = Array.isArray(product?.variants) && product.variants.some(variant => variant.enabled !== false);
+  const customizable = product?.customDesign?.enabled === true;
   // Jewellery and watches are photographed on light backgrounds: show the
   // whole piece instead of cropping it like a fashion image.
   const contain = isPackshot(product);
@@ -48,13 +50,14 @@ export default function ProductCard({ product, addToCart, priority = false }) {
   const handleQuick = event => {
     event.preventDefault();
     event.stopPropagation();
-    if (hasVariants) { openProduct(); return; }
+    if (hasVariants || customizable) { openProduct(); return; }
     if (inStock && typeof addToCart === 'function') addToCart(product);
   };
   const handleWishlistToggle = event => { event.stopPropagation(); event.preventDefault(); if (canonicalId && !wishlistIsPending) void toggleWishlist(product); };
 
-  const quickLabel = hasVariants ? 'Choose options' : inStock ? 'Add to cart' : 'Sold out';
-  const quickAria = hasVariants ? `Choose options for ${name}` : inStock ? `Add ${name} to cart` : `${name} is sold out`;
+  // Customizable products need the customer's design, chosen on the product page.
+  const quickLabel = customizable && inStock ? 'Add your design' : hasVariants ? 'Choose options' : inStock ? 'Add to cart' : 'Sold out';
+  const quickAria = customizable && inStock ? `Add your design for ${name}` : hasVariants ? `Choose options for ${name}` : inStock ? `Add ${name} to cart` : `${name} is sold out`;
 
   return (
     <article className={`fx-card${contain ? ' fx-card--contain' : ''}${inStock ? '' : ' fx-card--soldout'}`} onClick={handleCardClick} onKeyDown={handleCardKey} tabIndex={canonicalId ? 0 : -1} aria-label={name}>
@@ -74,12 +77,13 @@ export default function ProductCard({ product, addToCart, priority = false }) {
           </span>
         </Tooltip>
         <div className="fx-card__quick">
-          <button type="button" aria-label={quickAria} disabled={!inStock && !hasVariants} onClick={handleQuick}>{quickLabel}</button>
+          <button type="button" aria-label={quickAria} disabled={!inStock && !hasVariants && !customizable} onClick={handleQuick}>{quickLabel}</button>
         </div>
       </div>
       <div className="fx-card__body">
         {brand && <span className="fx-card__brand">{brand}</span>}
         <h3 className="fx-card__name">{name}</h3>
+        <CardSeller seller={product?.seller} />
         {product?.sku && <span className="fx-card__sku" title="Product code">SKU {product.sku}</span>}
         {reviewCount > 0 && <span className="fx-card__rating"><Rating name={`rating-${canonicalId}`} value={ratingValue} precision={0.1} readOnly size="small" sx={{ color: 'var(--fx-accent)', fontSize: '0.8rem' }} />{ratingValue.toFixed(1)} ({reviewCount})</span>}
         <div className="fx-card__price">

@@ -25,9 +25,12 @@ const CatalogImportSchema = new mongoose.Schema(
       duplicateSkus: { type: Number, default: 0 },
       selectedProducts: { type: Number, default: 0 },
     },
+    // Stored row errors. The name clashes with a Mongoose document property, but it
+    // is only ever written with findByIdAndUpdate and read with .lean(), and
+    // renaming it would hide the history of existing imports.
     errors: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
-  { timestamps: true },
+  { timestamps: true, suppressReservedKeysWarning: true },
 );
 
 CatalogImportSchema.index({ supplier: 1, createdAt: -1 });

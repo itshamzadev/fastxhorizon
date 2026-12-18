@@ -18,6 +18,8 @@ const { retryPendingNotifications } = require('./services/adminNotifications');
 const { retryPendingOrderStockEvents } = require('./services/stockManagerOutbox');
 const { swaggerUi, swaggerSpec, setupSwaggerUi, setupSwaggerJson } = require('./docs/swagger');
 
+const { localOnly, noIndex, sendNotFound, errorHandler } = require('./middleware/quietApi');
+
 // Create Express App
 const app = express();
 const PORT = process.env.PORT || 8000;
@@ -39,6 +41,7 @@ const allowedOrigins = new Set(
     'https://fastxhorizon.com',
     'https://www.fastxhorizon.com',
     'https://controlpanel.fastxhorizon.com',
+    'https://seller.fastxhorizon.com',
     ...(process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()),
   ].filter(Boolean),
 );
@@ -87,6 +90,11 @@ mongoose
     retryPendingNotifications().catch((error) => console.error('Notification outbox retry failed:', error.message));
     setInterval(() => retryPendingNotifications().catch((error) => console.error('Notification outbox retry failed:', error.message)), 60_000).unref();
     retryPendingOrderStockEvents().catch((error) => console.error('Stock Manager outbox retry failed:', error.message));
+    // Marketplace settlement: moves seller earnings past their hold period to
+    // "available". Does nothing while settlement processing is switched off.
+    setInterval(() => require('./services/marketplace/ledger').releaseDueEarnings()
+      .then((result) => { if (result.released) console.log('Marketplace earnings released:', result.released); })
+      .catch((error) => console.error('Marketplace settlement run failed:', error.message)), 60 * 60 * 1000).unref();
     setInterval(() => retryPendingOrderStockEvents().catch((error) => console.error('Stock Manager outbox retry failed:', error.message)), 30_000).unref();
 
     // Email system: queue worker, campaign dispatcher, report scheduler and
@@ -96,6 +104,14 @@ mongoose
       require('./services/email').startEmailSystem();
     } catch (error) {
       console.error('Email system failed to start:', error.message);
+    }
+
+    // M&P courier tracking sync. Runs only when MNP_ENABLED=true, the
+    // credentials are set and M&P is switched on in Courier Settings.
+    try {
+      require('./services/courier/tracking').startCourierScheduler();
+    } catch (error) {
+      console.error('Courier scheduler failed to start:', error.message);
     }
 
     // 3. Start Express server
@@ -122,7 +138,7 @@ app.use(cors({
   credentials: true,
   origin(origin, callback) {
     if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-    return callback(new Error('Origin is not allowed by the API CORS policy.'));
+    return callback(Object.assign(new Error('Origin is not allowed by the API CORS policy.'), { status: 403 }));
   },
 }));
 // Checkout payment evidence is sent as base64 JSON. Keep a bounded production
@@ -156,35 +172,49 @@ app.use('/media/payment-logos', express.static(path.join(mediaRoot, 'payment-log
   dotfiles: 'deny', extensions: [], index: false, redirect: false, fallthrough: true,
   setHeaders(res) { res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); res.setHeader('X-Content-Type-Options', 'nosniff'); },
 }));
+// Wallet receive-money QR codes uploaded from the admin panel (content-addressed PNG).
+app.use('/media/payment-qr', express.static(path.join(mediaRoot, 'payment-qr'), {
+  dotfiles: 'deny', extensions: [], index: false, redirect: false, fallthrough: true,
+  setHeaders(res) { res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); res.setHeader('X-Content-Type-Options', 'nosniff'); },
+}));
 
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', service: 'fastxhorizon-api' });
-});
+// Health probes answer only inside the container (Docker HEALTHCHECK).
+app.get('/health', localOnly((req, res) => {
+  res.status(200).json({ status: 'ok' });
+}));
 
-app.get('/ready', (req, res) => {
+app.get('/ready', localOnly((req, res) => {
   const ready = mongoose.connection.readyState === 1;
-  res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', database: ready ? 'connected' : 'disconnected' });
-});
+  res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready' });
+}));
 
 // Public SEO endpoints must be handled by the API so the sitemap reflects
 // the current database rather than a stale frontend build artifact.
+// The storefront's nginx proxies /sitemap.xml and /robots.txt here.
 app.use(require('./routes/seo'));
 
-// Redirect root to /api-docs
-app.get('/', (req, res) => {
-  res.redirect('/api-docs');
-});
+// Everything below is the API itself: keep it out of search engines.
+app.use(noIndex);
 
-// Setup Swagger UI with customized title
-setupSwaggerJson(app); // serves /api-docs/swagger.json
-setupSwaggerUi(app);
+// API docs are off in production unless API_DOCS_ENABLED=true; on by default
+// locally. "/" is not routed, so it falls through to the plain 404 below.
+const API_DOCS_ENABLED = process.env.API_DOCS_ENABLED
+  ? process.env.API_DOCS_ENABLED === 'true'
+  : !IS_PRODUCTION;
+if (API_DOCS_ENABLED) {
+  setupSwaggerJson(app); // serves /api-docs/swagger.json
+  setupSwaggerUi(app);
+}
 
 // Routes
 app.use('/api/products', productRoutes);
 const reviewRoutes = require('./routes/reviews');
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/checkout', checkoutRoutes);
+app.use('/api/custom-designs', require('./routes/customDesigns').publicRouter);
+app.use('/api/admin/custom-designs', require('./routes/customDesigns').adminRouter);
 app.use('/api/orders', orderRoutes);
+app.use('/api/track', require('./routes/courierPublic'));
 app.use('/api/search', require('./routes/search'));
 app.use('/api/storefront', require('./routes/storefront').router);
 app.use('/api/wishlist', require('./routes/wishlist'));
@@ -196,6 +226,12 @@ app.use('/api/payments', paymentRoutes.publicRouter);
 app.use('/api/arrangements', require('./routes/arrangements'));
 app.use('/api/auth', authRoutes);
 app.use('/api/admin/auth', adminAuthRoutes);
+// Marketplace: public store data, the seller portal API and Admin → Marketplace.
+// Every marketplace feature is behind flags that default to OFF.
+app.use('/api/marketplace', require('./routes/marketplace'));
+app.use('/api/seller', require('./routes/seller'));
+app.use('/api/admin/marketplace', require('./routes/marketplaceAdmin'));
+app.use('/api/admin/courier', require('./routes/courierAdmin'));
 // System Management → Email Management (Super Admin only).
 app.use('/api/admin/system/email', require('./routes/emailAdmin'));
 // System Management → Database & Updates (Super Admin only).
@@ -210,5 +246,10 @@ app.use('/api/stock-manager', require('./routes/stockManagerSync'));
 app.use('/api/stock-manager/catalog', require('./routes/stockManagerCatalog'));
 app.use('/api/admin/reviews', reviewRoutes.admin);
 app.use('/api/mobile', mobileRoutes);
+
+// Anything unmatched: a bare 404 with no framework fingerprint. Errors never
+// expose stack traces or library messages.
+app.use(sendNotFound);
+app.use(errorHandler);
 
 module.exports = app;

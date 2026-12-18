@@ -12,6 +12,9 @@ const { sendMetaEvent } = require('../services/metaConversionsApi');
 const { enqueueOrderStockEvents, markOrderStockSyncFailed } = require('../services/stockManagerOutbox');
 const { PaymentValidationError, publicMethod, validateProof, isMethodLive } = require('../services/manualPayments');
 const emailEvents = require('../services/email/events');
+const marketplaceOrders = require('../services/marketplace/orders');
+const sharedRateLimit = require('../services/sharedRateLimit');
+const customDesigns = require('../services/customDesigns');
 
 const router = express.Router();
 
@@ -36,7 +39,7 @@ async function generateOrderNumber() {
  * clamping numeric-stock items to what is available. Shared by the order
  * route and the payable-amount quote so both always agree.
  */
-async function priceOrderLines(items) {
+async function priceOrderLines(items, { withDesigns = false } = {}) {
   if (!Array.isArray(items) || !items.length || items.length > 50) return { status: 400, error: 'Missing required fields' };
   const normalizedItems = [];
   for (const item of items) {
@@ -47,24 +50,49 @@ async function priceOrderLines(items) {
       return { status: 400, error: 'Invalid product reference in order payload.' };
     }
 
+    let design = null;
+    if (withDesigns) {
+      try { design = customDesigns.normalizeLineDesign(item?.customDesign); } catch (designError) { return { status: designError.status || 400, error: designError.message }; }
+    }
+
     normalizedItems.push({
       productId: String(productId),
       variantId: item?.variantId && mongoose.Types.ObjectId.isValid(item.variantId) ? String(item.variantId) : null,
       quantity,
+      design,
     });
   }
 
+  // Lines with different customer artwork stay separate order lines.
   const mergedItems = new Map();
-  normalizedItems.forEach(item => { const key = `${item.productId}:${item.variantId || 'default'}`; const current = mergedItems.get(key); mergedItems.set(key, { productId: item.productId, variantId: item.variantId, quantity: (current?.quantity || 0) + item.quantity }); });
+  normalizedItems.forEach(item => { const key = `${item.productId}:${item.variantId || 'default'}:${item.design ? item.design.token || item.design.method : 'none'}`; const current = mergedItems.get(key); mergedItems.set(key, { productId: item.productId, variantId: item.variantId, design: item.design, quantity: (current?.quantity || 0) + item.quantity }); });
   const requestedItems = [...mergedItems.values()];
   const productIds = [...new Set(requestedItems.map(item => item.productId))];
-  const products = await Product.find({ _id: { $in: productIds }, status: { $ne: 'archived' } }).lean();
+  const products = await Product.find({ _id: { $in: productIds }, status: { $ne: 'archived' }, merchantHidden: { $ne: true } }).lean();
 
   if (products.length !== productIds.length) {
     return { status: 400, error: 'One or more products are no longer available.' };
   }
 
   const productMap = new Map(products.map(product => [String(product._id), product]));
+
+  // Customer artwork: required for customizable products, dropped elsewhere.
+  let uploads = new Map();
+  if (withDesigns) {
+    for (const item of requestedItems) {
+      const settings = productMap.get(item.productId)?.customDesign;
+      if (!settings?.enabled) { item.design = null; continue; }
+      if (!item.design) return { status: 400, error: `Please add your design for ${productMap.get(item.productId).name}.`, code: 'design_required' };
+      if (item.design.method === 'whatsapp' && settings.allowWhatsApp === false) return { status: 400, error: `Please upload your design for ${productMap.get(item.productId).name}.`, code: 'design_upload_required' };
+    }
+    try {
+      uploads = await customDesigns.loadUploads(requestedItems.filter(item => item.design?.method === 'upload').map(item => item.design.token));
+    } catch (designError) {
+      if (designError instanceof customDesigns.CustomDesignError) return { status: designError.status, error: designError.message, code: designError.code };
+      throw designError;
+    }
+  }
+
   const quantityAdjustments = [];
   const fulfillableItems = requestedItems.map(item => {
     const product = productMap.get(item.productId);
@@ -94,6 +122,7 @@ async function priceOrderLines(items) {
       price: variant?.price ?? product.price,
       quantity: item.quantity,
       image: variant?.images?.[0] || product.image,
+      ...(item.design ? { customDesign: customDesigns.lineSnapshot(item.design, uploads.get(item.design.token)) } : {}),
     };
   });
 
@@ -209,7 +238,25 @@ async function priceOrderLines(items) {
  *                   type: string
  *                   description: Description of the server error.
  */
-router.post('/create-order', auth, async (req, res) => {
+/**
+ * Signed-in customers send their token; guests send none. A token that is
+ * sent must be valid (an expired session is not silently turned into a guest
+ * order). Guest orders are limited per IP across all server instances.
+ */
+async function customerOrGuest(req, res, next) {
+  if (req.header('x-auth-token')) return auth(req, res, next);
+  req.user = null;
+  try {
+    const result = await sharedRateLimit.hit(`checkout-guest:${req.ip}`, 10, 60 * 60 * 1000);
+    if (result.limited) {
+      res.setHeader('Retry-After', String(result.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many orders from this connection. Please wait a little or sign in to continue.', code: 'rate_limited' });
+    }
+  } catch (error) { return next(error); }
+  return next();
+}
+
+router.post('/create-order', customerOrGuest, async (req, res) => {
   try {
     const { items, name, email, phone, shippingAddress } = req.body;
     const paymentMethod = req.body?.paymentMethod;
@@ -223,6 +270,9 @@ router.post('/create-order', auth, async (req, res) => {
     const trimmedPhone = String(phone).trim();
     const trimmedName = String(name).trim();
     const trimmedAddress = String(shippingAddress).trim();
+    // Optional delivery city (from the M&P city list when synced). Free text
+    // is accepted so checkout never depends on the courier API.
+    const shippingCity = String(req.body?.shippingCity || '').replace(/[^\p{L}\p{N} .,'()-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
     if (!trimmedName || !trimmedPhone || !trimmedAddress) {
       return res.status(400).json({ error: 'Name, phone number and shipping address are required.' });
@@ -258,9 +308,21 @@ router.post('/create-order', auth, async (req, res) => {
       if (proof.fingerprint && await PaymentSubmission.exists({ activeReference: proof.fingerprint })) return res.status(409).json({ error: 'This transaction reference has already been submitted.', code: 'duplicate_reference' });
     }
 
-    const priced = await priceOrderLines(items);
-    if (priced.error) return res.status(priced.status).json({ error: priced.error });
-    const { productMap, quantityAdjustments, fulfillableItems, orderItems, orderTotal } = priced;
+    const priced = await priceOrderLines(items, { withDesigns: true });
+    if (priced.error) return res.status(priced.status).json({ error: priced.error, ...(priced.code ? { code: priced.code } : {}) });
+    const { productMap, quantityAdjustments, fulfillableItems, orderTotal } = priced;
+
+    // Marketplace: every third-party line must be sellable now (feature flags,
+    // seller active, product published). Official-only carts pass unchanged.
+    let cart;
+    try {
+      cart = await marketplaceOrders.loadCartMerchants(productMap, { paymentMethod });
+    } catch (marketplaceError) {
+      if (marketplaceError instanceof marketplaceOrders.MarketplaceOrderError) return res.status(marketplaceError.status).json({ error: marketplaceError.message, code: marketplaceError.code });
+      throw marketplaceError;
+    }
+    // Merchant + commission snapshot per line (0 % for the Official Store).
+    const orderItems = await marketplaceOrders.snapshotLines(priced.orderItems, productMap, cart);
 
     // Reserve inventory using an atomic conditional update. Roll back any
     // earlier reservations if a later line cannot be fulfilled.
@@ -316,6 +378,7 @@ router.post('/create-order', auth, async (req, res) => {
       name: trimmedName,
       phone: trimmedPhone,
       shippingAddress: trimmedAddress,
+      ...(shippingCity ? { shippingCity } : {}),
       items: orderItems,
       total: orderTotal,
       currency: 'PKR',
@@ -324,13 +387,22 @@ router.post('/create-order', auth, async (req, res) => {
       paymentLifecycle: 'PENDING_PAYMENT_VERIFICATION',
       availabilityStatus: orderItems.some(item => productMap.get(String(item.productId))?.inventoryMode === 'AVAILABILITY_BASED') ? 'PENDING_CONFIRMATION' : 'CONFIRMED',
       marketingConsent: req.body?.marketingConsent === true,
+      guestCheckout: req.user ? undefined : true,
+      marketplace: cart.hasThirdParty ? true : undefined,
     });
 
     order.ensureInitialStatus();
 
     try {
       await order.save();
+      // Lock the customer's uploaded artwork to this order (cannot be reused).
+      try { await customDesigns.attachToOrder(order); } catch (attachError) { console.error('Custom design attach failed:', attachError.message); }
       try { await enqueueOrderStockEvents(order); } catch (eventError) { await markOrderStockSyncFailed(order, eventError); console.error('Stock Manager order outbox deferred:', eventError.message); }
+      if (order.marketplace) {
+        // Seller sub-orders (idempotent). A failure here does not lose the
+        // order: admins can re-run the split from Marketplace → Orders.
+        try { await marketplaceOrders.createSubOrders(order, { reservedProductIds: new Set(stockAfterSale.map(product => String(product._id))) }); } catch (splitError) { console.error('Marketplace sub-order split failed:', splitError.message); }
+      }
     } catch (saveError) {
       await Promise.all(reserved.filter(item => !item.availabilityMode).map(item => Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } })));
       if (paymentSubmission) await PaymentSubmission.deleteOne({ _id: paymentSubmission._id }).catch(() => {});
@@ -396,7 +468,16 @@ router.post('/quote', async (req, res) => {
   try {
     const priced = await priceOrderLines(req.body?.items);
     if (priced.error) return res.status(priced.status).json({ error: priced.error });
-    return res.json({ data: { total: priced.orderTotal, currency: 'PKR', items: priced.orderItems.map(item => ({ productId: String(item.productId), variantId: item.variantId ? String(item.variantId) : null, name: item.name, price: item.price, quantity: item.quantity })), quantityAdjustments: priced.quantityAdjustments } });
+    let marketplaceError = null;
+    let sellers = [];
+    try {
+      const cart = await marketplaceOrders.loadCartMerchants(priced.productMap, { paymentMethod: req.body?.paymentMethod });
+      sellers = cart.hasThirdParty ? [...cart.merchants.values()].map(merchant => ({ id: String(merchant._id), slug: merchant.slug, name: merchant.displayName, badge: merchant.badge })) : [];
+    } catch (error) {
+      if (!(error instanceof marketplaceOrders.MarketplaceOrderError)) throw error;
+      marketplaceError = { message: error.message, code: error.code };
+    }
+    return res.json({ data: { total: priced.orderTotal, currency: 'PKR', items: priced.orderItems.map(item => { const product = priced.productMap.get(String(item.productId)); return { productId: String(item.productId), variantId: item.variantId ? String(item.variantId) : null, name: item.name, price: item.price, quantity: item.quantity, merchantId: product?.merchantId ? String(product.merchantId) : null }; }), sellers, marketplaceError, quantityAdjustments: priced.quantityAdjustments } });
   } catch (error) {
     console.error('Error quoting order:', error);
     return res.status(500).json({ error: 'Unable to calculate the order amount.' });

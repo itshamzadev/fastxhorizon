@@ -1,12 +1,15 @@
 const express = require('express');
 const router = express.Router();
+const publicSellers = require('../services/marketplace/publicSellers');
+
+router.use(publicSellers.storeFilterMiddleware);
 const Product = require('../models/product');
 const { categoryPathCondition } = require('../services/categoryTree');
 const { publicCompareAtPrice } = require('../utils/referencePrice');
 
 const MAX_QUERY_LENGTH = 100;
 const MAX_PAGE_SIZE = 24;
-const PUBLIC_FIELDS = 'name description shortDescription category subcategory categoryPath categoryKeys productType tags slug image images price compareAtPrice currency brand storeName stock inventoryMode availabilityStatus allowArrangeOnRequest rating numReviews createdAt specifications attributes physicalConfiguration digitalConfiguration supplierName sourceFormat supplierKey compareAtPriceVerified';
+const PUBLIC_FIELDS = 'name description shortDescription category subcategory categoryPath categoryKeys productType tags slug image images price compareAtPrice currency brand storeName stock inventoryMode availabilityStatus allowArrangeOnRequest customDesign rating numReviews createdAt specifications attributes physicalConfiguration digitalConfiguration supplierName sourceFormat supplierKey compareAtPriceVerified merchantId';
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normalizeQuery = value => String(value || '').trim().slice(0, MAX_QUERY_LENGTH);
 const searchableFields = ['name', 'description', 'shortDescription', 'category', 'subcategory', 'categoryPath', 'productType', 'tags', 'brand'];
@@ -32,11 +35,13 @@ const publicProduct = product => ({
   compareAtPrice: publicCompareAtPrice(product, product.compareAtPrice),
   currency: product.currency || 'PKR',
   brand: product.brand || '',
-  storeName: product.storeName || 'FASTXHORIZON',
+  storeName: publicSellers.sellerFor(product).name,
+  seller: publicSellers.sellerFor(product),
   stock: product.stock,
   inventoryMode: product.inventoryMode,
   availabilityStatus: product.availabilityStatus,
   allowArrangeOnRequest: product.allowArrangeOnRequest === true,
+  ...(product.customDesign?.enabled ? { customDesign: { enabled: true, allowWhatsApp: product.customDesign.allowWhatsApp !== false } } : {}),
   rating: product.rating || 0,
   numReviews: product.numReviews || 0,
   createdAt: product.createdAt,
@@ -149,6 +154,8 @@ router.get('/', async (req, res) => {
     const filter = {
       status: 'active',
       price: { $gt: 0 },
+      merchantHidden: { $ne: true },
+      approvalStatus: { $in: [null, 'published'] },
       $or: [{ image: { $type: 'string', $ne: '' } }, { images: { $elemMatch: { $type: 'string', $ne: '' } } }],
       $and: [termsFilter(query, terms)],
     };
@@ -156,6 +163,7 @@ router.get('/', async (req, res) => {
     if (category) filter.$and.push(category.includes('/') ? { categoryKeys: category.toLowerCase() } : { $or: [{ category }, { subcategory: category }, { categoryPath: category }, { categoryKeys: category.toLowerCase() }] });
     const categoryPathKey = String(req.query.categoryPath || '').trim().toLowerCase().slice(0, 300);
     if (categoryPathKey && /^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(categoryPathKey)) filter.$and.push(categoryPathCondition(categoryPathKey));
+    if (req.query[publicSellers.STORE_FILTER]) filter.$and.push(req.query[publicSellers.STORE_FILTER]);
     if (req.query.featured === 'true') filter.$and.push({ $or: [{ featured: true }, { rating: { $gte: 4.5 } }] });
     if (req.query.availability === 'available') filter.$and.push({ $or: [{ inventoryMode: 'SUPPLIER_BASED', availabilityStatus: 'AVAILABLE_TO_ORDER' }, { inventoryMode: { $in: ['AVAILABILITY_BASED', 'AVAILABILITY'] }, availabilityStatus: 'IN_STOCK' }, { inventoryMode: { $nin: ['SUPPLIER_BASED', 'AVAILABILITY_BASED', 'AVAILABILITY'] }, stock: { $gt: 0 } }] });
     const queryBuilder = Product.find(filter);

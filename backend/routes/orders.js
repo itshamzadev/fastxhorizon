@@ -5,18 +5,13 @@ const { FULFILLMENT_EVENTS, orderStatusKey, emailImageUrl } = require('../servic
 const { PAYMENT_STATUS_LABELS } = require('../services/email/templates/catalog');
 
 const router = express.Router();
-const attempts = new Map();
+const sharedRateLimit = require('../services/sharedRateLimit');
 
 const STATUS_LABELS = { cancelled: 'Cancelled', pending: 'Order placed', processing: 'Processing', shipped: 'Dispatched', delivered: 'Delivered' };
 const AVAILABILITY_LABELS = { PENDING_CONFIRMATION: 'Waiting for supplier confirmation', CONFIRMED: 'Confirmed', UNAVAILABLE: 'Unavailable' };
 
-function limited(key, max = 30, windowMs = 15 * 60 * 1000) {
-  const now = Date.now();
-  const entry = attempts.get(key);
-  if (!entry || entry.resetAt <= now) { attempts.set(key, { count: 1, resetAt: now + windowMs }); return false; }
-  entry.count += 1;
-  return entry.count > max;
-}
+// Shared across server instances (MongoDB counters, per-process fallback).
+const limited = (key, max = 30, windowMs = 15 * 60 * 1000) => sharedRateLimit.limited(`orders:${key}`, max, windowMs);
 
 /**
  * @swagger
@@ -42,7 +37,7 @@ router.get('/track', async (req, res, next) => {
   try {
     const orderNumber = String(req.query.n || '').trim().slice(0, 40);
     const signature = String(req.query.t || '').trim();
-    if (limited(`track:${req.ip}`)) return res.status(429).json({ code: 'rate_limited', message: 'Too many requests. Please try again later.' });
+    if (await limited(`track:${req.ip}`)) return res.status(429).json({ code: 'rate_limited', message: 'Too many requests. Please try again later.' });
     const notFound = () => res.status(404).json({ code: 'not_found', message: 'This order link is invalid. Open the link from your order email, or sign in to see your orders.' });
     if (!/^[A-Za-z0-9-]{3,40}$/.test(orderNumber) || !/^[a-f0-9]{40}$/.test(signature)) return notFound();
     const order = await Order.findOne({ orderNumber })
@@ -52,6 +47,9 @@ router.get('/track', async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     res.set('X-Robots-Tag', 'noindex');
     const statusKey = orderStatusKey(order);
+    const Shipment = require('../models/shipment');
+    const { publicShipmentView } = require('../services/courier/tracking');
+    const shipment = await Shipment.findOne({ orderId: order._id, bookingState: 'booked', consignmentNumber: { $exists: true } }).sort({ bookedAt: -1 }).lean();
     return res.json({
       data: {
         orderNumber: order.orderNumber,
@@ -69,6 +67,8 @@ router.get('/track', async (req, res, next) => {
         trackingNumber: order.trackingNumber || '',
         trackingUrl: /^https:\/\//i.test(order.trackingUrl || '') ? order.trackingUrl : '',
         estimatedDelivery: order.estimatedDelivery || null,
+        // M&P shipment booked from Courier Management (sanitised, no customer data).
+        shipment: shipment ? publicShipmentView(shipment) : null,
         // Staff notes are internal: only the step and its time are shown.
         timeline: [
           ...(order.statusHistory || []).map((entry) => ({ label: entry.label, at: entry.enteredAt })),

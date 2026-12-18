@@ -37,7 +37,7 @@ exports[`OrderSuccess snapshot matches the rendered markup 1`] = `
         class="fx-lead"
         style="text-align: center;"
       >
-        Thank you for your purchase. Your order has been received and the next status updates will be shared through your account.
+        Thank you for your purchase. Your order has been received. The next status updates will be shared through your account.
       </p>
       <div
         class="fx-summary fx-success__next"

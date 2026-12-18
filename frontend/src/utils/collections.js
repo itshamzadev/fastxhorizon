@@ -16,3 +16,10 @@ export const collectionPath = slug => `/collections/${slug}`;
 
 // Params for a mixed winter feed (new and earlier clothing together).
 export const winterFeedParams = (limit, seed) => ({ page: 1, limit, categoryPath: 'clothing', seed });
+
+
+
+
+
+
+

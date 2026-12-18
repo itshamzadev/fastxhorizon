@@ -22,6 +22,7 @@ export interface ManualMethod {
   mobileNumber: string
   iban: string
   logoUrl: string
+  qrImageUrl?: string
   instructions: string
   order: number
   version: number

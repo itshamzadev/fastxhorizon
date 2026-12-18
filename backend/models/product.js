@@ -58,6 +58,8 @@ const PhysicalConfigurationSchema = new mongoose.Schema({
     lowStockThreshold: { type: Number, min: 0, default: 0 },
     supplierId: { type: mongoose.Schema.Types.ObjectId, ref: 'Supplier', default: null },
     ownershipMode: { type: String, enum: ['PURCHASED', 'CONSIGNMENT', 'RETURNABLE_PURCHASE', 'OTHER_AGREED_TERMS'], default: 'PURCHASED' },
+    // Marketplace sellers: whether the product can be returned (absent = store policy).
+    returnEligible: { type: Boolean, default: undefined },
 }, { _id: false });
 
 const DigitalConfigurationSchema = new mongoose.Schema({
@@ -136,6 +138,24 @@ const productSchema = new mongoose.Schema({
     tags: { type: [String], default: [] },
     slug: { type: String, trim: true, lowercase: true, unique: true, sparse: true, index: true },
     storeName: { type: String, trim: true, default: 'FASTXHORIZON' },
+    // Marketplace ownership. A product without merchantId belongs to the
+    // FASTXHORIZON Official Store (legacy records, release-manager inserts);
+    // new documents get the official merchant id automatically (pre-validate).
+    merchantId: { type: mongoose.Schema.Types.ObjectId, ref: 'Merchant', default: undefined, index: true },
+    // Denormalised visibility switch for third-party products: true while the
+    // seller is not active or marketplace features are switched off. Official
+    // products never carry it. Public queries exclude merchantHidden: true.
+    merchantHidden: { type: Boolean, default: undefined },
+    // Third-party review workflow (official products: undefined).
+    approvalStatus: { type: String, enum: ['draft', 'pending_review', 'approved', 'published', 'rejected', 'changes_requested', 'archived', 'suspended', 'out_of_stock'], default: undefined, index: true },
+    approvalNote: { type: String, trim: true, maxlength: 1000, default: undefined },
+    // Edits to an already-published third-party product wait here until an
+    // admin approves them; the live fields keep the approved content.
+    pendingRevision: { type: mongoose.Schema.Types.Mixed, default: undefined, select: false },
+    submittedForReviewAt: { type: Date, default: undefined },
+    reviewedAt: { type: Date, default: undefined },
+    // A marketplace seller's own reference code (the platform SKU is `sku`).
+    sellerSku: { type: String, trim: true, uppercase: true, maxlength: 60, default: undefined },
     image: {
         type: String,
         default: '',
@@ -149,6 +169,17 @@ const productSchema = new mongoose.Schema({
     specifications: { type: [ProductSpecificationSchema], default: [] },
     attributes: { type: [ProductAttributeSchema], default: [] },
     physicalConfiguration: { type: PhysicalConfigurationSchema, default: () => ({}) },
+    // Made-to-order products printed with the customer's own artwork. When
+    // enabled, every cart line must carry a design: an upload or "send on
+    // WhatsApp after ordering". Absent on ordinary products.
+    customDesign: {
+        type: new mongoose.Schema({
+            enabled: { type: Boolean, default: false },
+            allowWhatsApp: { type: Boolean, default: true },
+            instructions: { type: String, trim: true, maxlength: 600, default: '' },
+        }, { _id: false }),
+        default: undefined,
+    },
     digitalConfiguration: { type: DigitalConfigurationSchema, default: null },
     seo: { type: ProductSeoSchema, default: () => ({}) },
     sku: { type: String, trim: true, uppercase: true, sparse: true, unique: true },
@@ -214,6 +245,15 @@ const productSchema = new mongoose.Schema({
 });
 
 const PINECONE_SYNC_FIELDS = ['name', 'description', 'category', 'brand', 'price', 'image'];
+
+// Every new product belongs to the Official Store unless a merchant was set
+// explicitly (seller portal, or an admin choosing another merchant).
+productSchema.pre('validate', async function() {
+    if (!this.isNew || this.merchantId) return;
+    const { getOfficialMerchantId } = require('../services/marketplace/officialStore');
+    const officialId = await getOfficialMerchantId().catch(() => null);
+    if (officialId) this.merchantId = officialId;
+});
 
 productSchema.pre('save', function(next) {
     this.updatedAt = new Date();

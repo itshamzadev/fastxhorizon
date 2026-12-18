@@ -26,20 +26,14 @@ const {
 } = require('../services/adminSecurity');
 
 const router = express.Router();
-const loginAttempts = new Map();
+const sharedRateLimit = require('../services/sharedRateLimit');
 const PRE_MFA_TTL_MS = 5 * 60 * 1000;
 const AUTH_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
-function rateLimit(key, limit = 8, windowMs = 15 * 60 * 1000) {
-  const now = Date.now();
-  const current = loginAttempts.get(key);
-  if (!current || current.resetAt <= now) {
-    loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
-    return null;
-  }
-  current.count += 1;
-  if (current.count > limit) return Math.ceil((current.resetAt - now) / 1000);
-  return null;
+/** Returns the seconds to wait when over the limit, otherwise null. Shared by all server instances. */
+async function rateLimit(key, limit = 8, windowMs = 15 * 60 * 1000) {
+  const result = await sharedRateLimit.hit(`admin-auth:${key}`, limit, windowMs);
+  return result.limited ? result.retryAfterSeconds : null;
 }
 
 function clientKey(req, email = '') {
@@ -97,7 +91,7 @@ router.post(
   [check('email').isEmail(), check('password').isString().isLength({ min: 8, max: 200 })],
   async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
-    const retryAfter = rateLimit(clientKey(req, email));
+    const retryAfter = await rateLimit(clientKey(req, email));
     if (retryAfter) {
       res.set('Retry-After', String(retryAfter));
       return res.status(429).json({ code: 'rate_limited', message: 'Too many login attempts. Try again later.' });
@@ -166,7 +160,7 @@ router.post('/mfa/verify', [check('code').optional().isString(), check('recovery
   req.adminSessionToken = current.token;
   return next();
 }, async (req, res) => {
-  const retryAfter = rateLimit(`${clientKey(req, req.admin.email)}:mfa`, 6, 15 * 60 * 1000);
+  const retryAfter = await rateLimit(`${clientKey(req, req.admin.email)}:mfa`, 6, 15 * 60 * 1000);
   if (retryAfter) {
     res.set('Retry-After', String(retryAfter));
     return res.status(429).json({ code: 'rate_limited', message: 'Too many MFA attempts. Try again later.' });

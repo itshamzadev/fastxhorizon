@@ -100,6 +100,40 @@ export function MethodEditor({ method, index, count, onSaved, onMove }: Props) {
     }
   }
 
+  const applyQrResult = (data: ManualMethod, text: string) => {
+    onSaved(data)
+    setDraft(data)
+    setVerifyNow(false)
+    setMessage({ tone: 'success', text })
+  }
+
+  const uploadQr = async (file: File) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const dataUrl = await readFile(file)
+      const { data } = await apiClient.post<{ data: ManualMethod }>(`/admin/payments/methods/${method.key}/qr`, { dataUrl })
+      applyQrResult(data, 'QR code updated. The method was disabled until you verify the account again.')
+    } catch (error) {
+      setMessage({ tone: 'destructive', text: errorMessage(error) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeQr = async () => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      const { data } = await apiClient.delete<{ data: ManualMethod }>(`/admin/payments/methods/${method.key}/qr`)
+      applyQrResult(data, 'QR code removed. The method was disabled until you verify the account again.')
+    } catch (error) {
+      setMessage({ tone: 'destructive', text: errorMessage(error) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const id = (name: string) => `pm-${method.key}-${name}`
   const problems = method.readinessProblems || []
 
@@ -148,6 +182,15 @@ export function MethodEditor({ method, index, count, onSaved, onMove }: Props) {
         <Textarea id={id('instructions')} rows={4} value={draft.instructions} onChange={(event) => set('instructions', event.target.value)} />
       </Field>
 
+      {method.qrImageUrl && (
+        <div className="card" style={{ padding: 14, marginTop: 14, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+          <img src={mediaUrl(method.qrImageUrl)} alt={`${method.name} QR code`} style={{ width: 140, height: 'auto', background: '#fff', border: '1px solid var(--color-border)', borderRadius: 6 }} />
+          <p className="text-sm text-muted" style={{ margin: 0, flex: 1, minWidth: 180 }}>
+            Receive-money QR shown at checkout. Scan it with a phone to confirm it opens {method.accountTitle || 'the right account'} before verifying. Replacing or removing it disables the method until it is verified again.
+          </p>
+        </div>
+      )}
+
       <div className="card" style={{ padding: 14, marginTop: 14, background: 'var(--color-surface-muted, transparent)' }}>
         <p style={{ margin: '0 0 8px', fontWeight: 600 }}>Account verification</p>
         <p className="text-sm text-muted" style={{ marginTop: 0 }}>
@@ -174,6 +217,11 @@ export function MethodEditor({ method, index, count, onSaved, onMove }: Props) {
           <input type="file" hidden accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadLogo(file) }} />
         </label>
         {method.logoUrl && <Button variant="ghost" disabled={busy} onClick={() => void removeLogo()}>Remove logo</Button>}
+        <label className="btn btn--secondary btn--md" style={{ cursor: busy ? 'not-allowed' : 'pointer' }}>
+          {method.qrImageUrl ? 'Replace QR code' : 'Upload QR code'}
+          <input type="file" hidden accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadQr(file) }} />
+        </label>
+        {method.qrImageUrl && <Button variant="ghost" disabled={busy} onClick={() => void removeQr()}>Remove QR code</Button>}
       </div>
     </div>
   )

@@ -25,6 +25,8 @@ import {
 import { useToast } from '@/components/feedback/ToastProvider'
 import { useOrder, useOrderPaymentDetails, useUpdateOrder } from '../hooks/use-orders'
 import { OrderShipmentCard, type ShipmentFields } from '../components/OrderShipmentCard'
+import { BookWithMnpCard } from '@/features/courier/components/BookWithMnpCard'
+import { OrderItemDesign } from '../components/OrderItemDesign'
 
 /**
  * Order detail with inline status management — the canonical example of a
@@ -119,7 +121,7 @@ export function OrderDetailPage() {
                 <tbody>
                   {data.items.map((item) => (
                     <Tr key={`${item.productId}-${item.name}`}>
-                      <Td>{item.name}{item.variant && <div className="text-muted text-sm">{item.variant}</div>}</Td>
+                      <Td>{item.name}{item.variant && <div className="text-muted text-sm">{item.variant}</div>}{item.customDesign && <OrderItemDesign design={item.customDesign} orderNumber={data.number} />}</Td>
                       <Td>{item.sku ? <span className="sku-chip" title={item.skuIsCurrent ? "Current product SKU (this older order did not save one)" : "SKU at checkout"}>{item.sku}{item.skuIsCurrent ? " *" : ""}</span> : <span className="text-muted">—</span>}</Td>
                       <Td className="table__cell-num">{item.quantity}</Td>
                       <Td className="table__cell-num">
@@ -266,6 +268,7 @@ export function OrderDetailPage() {
               </CardContent>
             </Card>
 
+            <BookWithMnpCard orderId={data.id} />
             <OrderShipmentCard order={data as unknown as ShipmentFields} />
           </div>
         </div>
