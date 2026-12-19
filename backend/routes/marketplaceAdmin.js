@@ -420,6 +420,62 @@ router.get('/merchants', can(P.read), async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+/**
+ * Opens a store directly for an existing customer account, without the
+ * onboarding application (Super Admin only). The approved application record
+ * notes that documents, bank account and agreements were not collected, so
+ * payouts still need a verified bank account like for any other seller.
+ */
+router.post('/merchants', superAdmin, async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+    const name = String(req.body?.storeName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    const sellerType = String(req.body?.sellerType || '');
+    const badge = req.body?.verified === true ? 'verified_seller' : null;
+    const slug = requirements.normalizeSlug(name);
+    const fields = {};
+    if (!email.includes('@')) fields.email = 'Enter the email of an existing customer account.';
+    if (name.length < 3 || !slug) fields.storeName = 'Store name must have at least 3 letters or numbers.';
+    else if (requirements.impersonatesPlatform(name) || requirements.RESERVED_SLUGS.has(slug)) fields.storeName = 'This name is reserved or could be confused with FASTXHORIZON.';
+    // Registered businesses need their registration papers, so they always apply.
+    if (requirements.SELLER_TYPES[sellerType]?.group !== 'individual') fields.sellerType = 'Choose individual, local shopkeeper or home-based business.';
+    if (Object.keys(fields).length) return res.status(400).json({ code: 'validation_error', message: 'Please correct the highlighted fields.', fields });
+
+    const user = await User.findOne({ email: { $regex: `^${escapeRegex(email)}$`, $options: 'i' } }).select('name email status').lean();
+    if (!user) return res.status(404).json({ code: 'not_found', message: 'No customer account uses this email. Ask the seller to register first.' });
+    if (user.status !== 'active') return res.status(409).json({ code: 'invalid_state', message: 'This customer account is not active.' });
+    if (await Merchant.exists({ ownerUserId: user._id })) return res.status(409).json({ code: 'conflict', message: 'This customer already has a store.' });
+    const existing = await SellerApplication.findOne({ userId: user._id });
+    if (existing && existing.status !== 'draft') return res.status(409).json({ code: 'invalid_state', message: 'This customer already has a seller application. Decide it under Applications.' });
+    const squashed = requirements.squash(name);
+    const [stores, slugTaken] = await Promise.all([
+      Merchant.find({}).select('name displayName slug').lean(),
+      SellerApplication.exists({ 'store.slug': slug, userId: { $ne: user._id } }),
+    ]);
+    if (slugTaken || stores.some((m) => m.slug === slug || requirements.squash(m.name) === squashed || requirements.squash(m.displayName) === squashed)) return res.status(409).json({ code: 'conflict', message: 'Another store already uses this name.' });
+
+    const application = existing || new SellerApplication({ userId: user._id });
+    const now = new Date();
+    const merchant = await Merchant.create({
+      kind: 'third_party', protected: false, slug, name, displayName: name, legalName: application.personal?.legalName || '',
+      ownerUserId: user._id, applicationId: application._id, sellerType, status: 'active', badge, withdrawalsApplicable: true,
+      contactEmail: user.email, shippingMode: 'seller_managed', approvedAt: now, approvedBy: req.admin._id,
+    });
+    try {
+      application.set({ status: 'approved', sellerType, merchantId: merchant._id, decidedAt: now, decidedBy: req.admin._id, 'store.name': name, 'store.slug': slug, 'store.contactEmail': user.email });
+      application.history.push({ action: 'created_by_admin', fromStatus: existing ? 'draft' : '', toStatus: 'approved', actor: 'admin', actorId: req.admin._id, actorEmail: req.admin.email, internalNote: 'Store opened directly by a Super Admin without onboarding documents, bank account or agreements.' });
+      await application.save();
+    } catch (error) {
+      await Merchant.deleteOne({ _id: merchant._id, kind: 'third_party' });
+      throw error;
+    }
+    publicSellers.invalidate();
+    void audit.fromAdmin(req, 'merchant_created_by_admin', { merchantId: merchant._id, targetType: 'Merchant', targetId: merchant._id, metadata: { sellerType, badge, onboardingSkipped: true } });
+    void notify.toSeller({ userId: user._id, merchantId: merchant._id, type: 'application_approve', title: 'Your seller account is ready', body: 'Welcome to the FASTXHORIZON Marketplace. You can now set up your products.', link: '/seller', dedupeKey: `merchant-created:${merchant._id}` });
+    return res.status(201).json({ data: adminMerchantView(merchant.toObject()) });
+  } catch (error) { return fail(res, error, next); }
+});
+
 router.get('/merchants/:id', can(P.read), async (req, res, next) => {
   try {
     if (!valid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Seller not found.' });

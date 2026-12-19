@@ -8,6 +8,7 @@ import {
   type UserRole,
   type UserStatus,
 } from '@/models/User'
+import { useAuth } from '@/app/providers/AuthProvider'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { SearchInput } from '@/components/forms/SearchInput'
@@ -59,6 +60,7 @@ const STATUS_FILTER_OPTIONS = [
 export function UsersPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
+  const isSuperAdmin = useAuth().user?.role === 'super_admin'
 
   // ----- URL-synced list state ---------------------------------------------
   const search = searchParams.get('search') ?? ''
@@ -271,6 +273,18 @@ export function UsersPage() {
                     </Td>
                     <Td>
                       <div className="table__cell-actions">
+                        {user.storeId ? (
+                          <Link className="btn btn--ghost btn--sm" to={`/dashboard/marketplace/sellers/${user.storeId}`}>
+                            View store
+                          </Link>
+                        ) : isSuperAdmin && user.status === 'active' ? (
+                          <Link
+                            className="btn btn--secondary btn--sm"
+                            to={`/dashboard/marketplace/sellers?email=${encodeURIComponent(user.email)}`}
+                          >
+                            Make seller
+                          </Link>
+                        ) : null}
                         <DropdownMenu
                           label={`Actions for ${user.name}`}
                           items={[

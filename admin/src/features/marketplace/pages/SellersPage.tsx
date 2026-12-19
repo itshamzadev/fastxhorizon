@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useAuth } from '@/app/providers/AuthProvider'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert } from '@/components/ui/Feedback'
 import { Button } from '@/components/ui/Button'
@@ -7,7 +8,45 @@ import { TableRoot, THead, TBody, Tr, Th, Td } from '@/components/ui/Table'
 import { mp, money, useMp, useAction, Panel, Stat, StatusBadge, BADGE_LABEL, statGrid, day, row } from '../shared'
 import type { Json } from '../shared'
 
+const NEW_SELLER = { email: '', storeName: '', sellerType: 'home_business', verified: false }
+
+/** Opens a store for an existing customer without the onboarding application (Super Admin). */
+function AddSellerPanel({ onCreated }: { onCreated: () => void }) {
+  const action = useAction()
+  // "Make seller" on the Customers page opens this form with the email filled in.
+  const [params] = useSearchParams()
+  const [form, setForm] = useState({ ...NEW_SELLER, email: params.get('email') || '' })
+  const submit = async () => {
+    if (await action.run(() => mp.post('merchants', form), `${form.storeName.trim()} is now an active store.`)) { setForm(NEW_SELLER); onCreated() }
+  }
+  return (
+    <Panel title="Add seller directly">
+      {action.message && <Alert tone={action.message.tone}>{action.message.text}</Alert>}
+      <form style={row} onSubmit={(e) => { e.preventDefault(); void submit() }}>
+        <label className="text-sm">Customer email <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+        <label className="text-sm">Store name <input required minLength={3} maxLength={80} value={form.storeName} onChange={(e) => setForm({ ...form, storeName: e.target.value })} /></label>
+        <label className="text-sm">Seller type <select value={form.sellerType} onChange={(e) => setForm({ ...form, sellerType: e.target.value })}><option value="home_business">Home-based business</option><option value="individual">Individual seller</option><option value="local_shopkeeper">Local shopkeeper</option></select></label>
+        <label className="text-sm"><input type="checkbox" checked={form.verified} onChange={(e) => setForm({ ...form, verified: e.target.checked })} /> Verified Seller badge</label>
+        <Button size="sm" variant="primary" type="submit" disabled={action.busy}>Create store</Button>
+      </form>
+      <p className="text-xs text-muted">The customer must already have an account. No documents are collected, so give the Verified badge only if you have checked the seller yourself. Withdrawals still need a verified bank account. Super Admin only.</p>
+    </Panel>
+  )
+}
+
+/** One-click Verified Seller badge. No documents needed: the admin decides. */
+function VerifyButton({ merchant, action, onDone }: { merchant: Json; action: ReturnType<typeof useAction>; onDone: () => void }) {
+  const verified = Boolean(merchant.badge)
+  const toggle = async () => {
+    if (verified && !window.confirm(`Remove the badge from ${merchant.displayName}?`)) return
+    if (await action.run(() => mp.patch(`merchants/${merchant.id}`, { badge: verified ? null : 'verified_seller' }), verified ? `Badge removed from ${merchant.displayName}.` : `${merchant.displayName} is now a Verified Seller.`)) onDone()
+  }
+  return <Button size="sm" variant={verified ? 'ghost' : 'primary'} disabled={action.busy} onClick={() => void toggle()}>{verified ? 'Remove badge' : 'Verify seller'}</Button>
+}
+
 export function SellersPage() {
+  const isSuperAdmin = useAuth().user?.role === 'super_admin'
+  const action = useAction()
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
@@ -23,16 +62,19 @@ export function SellersPage() {
           <Button size="sm" type="submit">Search</Button>
         </form>
       </Panel>
+      {isSuperAdmin && <AddSellerPanel onCreated={() => void list.reload()} />}
+      {action.message && <Alert tone={action.message.tone}>{action.message.text}</Alert>}
       {list.error && <Alert tone="destructive">{list.error}</Alert>}
       <Panel>
         {!list.data?.data?.length ? <p className="text-muted">No sellers yet.</p> : (
           <TableRoot caption="Sellers">
-            <THead><Tr><Th>Store</Th><Th>Badge</Th><Th>Status</Th><Th>Products</Th><Th>Rating</Th><Th>Approved</Th></Tr></THead>
+            <THead><Tr><Th>Store</Th><Th>Badge</Th><Th>Status</Th><Th>Products</Th><Th>Rating</Th><Th>Approved</Th><Th>Verification</Th></Tr></THead>
             <TBody>{(list.data.data as Json[]).map((m) => (
               <Tr key={m.id}>
                 <Td><Link to={`/dashboard/marketplace/sellers/${m.id}`}>{m.displayName}</Link><div className="text-xs text-muted">/store/{m.slug}</div></Td>
                 <Td>{BADGE_LABEL[m.badge] || '—'}</Td><Td><StatusBadge status={m.status} /></Td>
                 <Td>{m.publishedCount ?? 0} live / {m.productCount ?? 0}</Td><Td>{m.numReviews ? `${Number(m.rating).toFixed(1)} (${m.numReviews})` : '—'}</Td><Td>{day(m.approvedAt)}</Td>
+                <Td><VerifyButton merchant={m} action={action} onDone={() => void list.reload()} /></Td>
               </Tr>
             ))}</TBody>
           </TableRoot>
@@ -90,6 +132,7 @@ export function SellerDetailPage() {
               <label className="text-sm">Badge <select value={m.badge || ''} onChange={(e) => void patch({ badge: e.target.value || null }, 'Badge updated.')}><option value="">No badge</option><option value="verified_seller">Verified Seller</option><option value="verified_business">Verified Registered Business</option></select></label>
               <label className="text-sm">Shipping <select value={m.shippingMode} onChange={(e) => void patch({ shippingMode: e.target.value }, 'Shipping mode updated.')}><option value="seller_managed">Seller-managed</option><option value="platform_managed">FASTXHORIZON-managed</option></select></label>
               <Button size="sm" onClick={() => { const name = window.prompt('New display name', m.displayName); if (name) void patch({ displayName: name }, 'Display name updated.') }}>Rename store</Button>
+              <VerifyButton merchant={m} action={action} onDone={() => void seller.reload()} />
             </div>
           </Panel>
           <Panel title="Account status">

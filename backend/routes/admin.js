@@ -867,7 +867,9 @@ router.delete('/products/:id', requireAdminPermission('products.delete'), async 
 router.get('/customers', requireAdminPermission('customers.read'), async (req, res, next) => {
   try {
     const { page, pageSize, skip } = pageQuery(req); const search = String(req.query.search || '').trim(); const filter = search ? { $or: [{ name: { $regex: search.slice(0, 80), $options: 'i' } }, { email: { $regex: search.slice(0, 120), $options: 'i' } }] } : {};
-    const [items, total] = await Promise.all([User.find(filter).select('name email date status').sort({ date: -1 }).skip(skip).limit(pageSize).lean(), User.countDocuments(filter)]); return res.json({ data: items.map((user) => ({ id: String(user._id), name: user.name, email: user.email, role: 'customer', status: user.status || 'active', createdAt: user.date, lastLoginAt: null })), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
+    const [items, total] = await Promise.all([User.find(filter).select('name email date status').sort({ date: -1 }).skip(skip).limit(pageSize).lean(), User.countDocuments(filter)]);
+    const stores = new Map((await Merchant.find({ ownerUserId: { $in: items.map((user) => user._id) } }).select('ownerUserId').lean()).map((store) => [String(store.ownerUserId), String(store._id)]));
+    return res.json({ data: items.map((user) => ({ id: String(user._id), name: user.name, email: user.email, role: 'customer', status: user.status || 'active', createdAt: user.date, lastLoginAt: null, storeId: stores.get(String(user._id)) || null })), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
   } catch (error) { return next(error); }
 });
 

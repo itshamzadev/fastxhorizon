@@ -279,6 +279,32 @@ run('Marketplace (isolated database)', () => {
       expect(JSON.stringify(store)).not.toMatch(/35202|PK36|0123456789012/);
     }, 60_000);
 
+    test('Super Admin opens a store directly for an existing customer', async () => {
+      const create = (body, cookie = adminCookie) => request(app).post('/api/admin/marketplace/merchants').set('Cookie', cookie).send(body);
+      const { user, token } = await customer('home-seller@fxh.test');
+      const body = { email: ' Home-Seller@fxh.test ', storeName: 'AM Test Clothes', sellerType: 'home_business', verified: true };
+      expect((await create(body, limitedAdminCookie)).status).toBe(403);
+      expect((await create({ ...body, email: 'nobody@fxh.test' })).status).toBe(404);
+      expect((await create({ ...body, storeName: 'FASTXHORIZON Official' })).status).toBe(400);
+      expect((await create({ ...body, storeName: 'Lahore Fabrics' })).status).toBe(409);
+      expect((await create({ ...body, sellerType: 'private_limited' })).status).toBe(400);
+      expect(await Merchant.countDocuments({ ownerUserId: user._id })).toBe(0);
+      const made = ok(await create(body), 201).body.data;
+      expect(made).toMatchObject({ slug: 'am-test-clothes', status: 'active', badge: 'verified_seller', sellerType: 'home_business' });
+      expect((await create(body)).status).toBe(409);
+      const me = ok(await request(app).get('/api/seller/me').set('x-auth-token', token)).body.data;
+      expect(me.merchant).toMatchObject({ slug: 'am-test-clothes' });
+      ok(await request(app).get('/api/marketplace/stores/am-test-clothes'));
+      ok(await request(app).get(`/api/admin/marketplace/applications/${made.applicationId}`).set('Cookie', adminCookie));
+      const listed = ok(await request(app).get('/api/admin/customers?search=home-seller').set('Cookie', adminCookie)).body.data;
+      expect(listed[0]).toMatchObject({ email: 'home-seller@fxh.test', storeId: made.id });
+      for (const badge of [null, 'verified_seller']) {
+        expect(ok(await request(app).patch(`/api/admin/marketplace/merchants/${made.id}`).set('Cookie', adminCookie).send({ badge })).body.data.badge).toBe(badge);
+      }
+      // Payout account can still be added later; it stays unverified until reviewed.
+      ok(await request(app).post('/api/seller/bank-accounts').set('x-auth-token', token).field('bankName', 'Test Bank').field('accountHolderName', 'Home Seller').field('accountNumber', '0123456789012').field('iban', 'PK36SCBL0000001123456702').attach('file', png, 'proof.png'), 201);
+    }, 30_000);
+
     test('13, 14 seller product goes through review before it is public', async () => {
       const created = ok(await sellerA.api('post', '/api/seller/products').send({ name: 'Embroidered Lawn', description: 'Three piece embroidered lawn suit with chiffon dupatta.', price: 1000, stock: 5, images: [productImage = ok(await sellerA.api('post', '/api/seller/images').attach('file', png, 'p.png'), 201).body.data.url], categoryId: String(categoryId), status: 'active', merchantId: String(sellerB.merchant._id), featured: true }), 201).body.data;
       const stored = await Product.findById(created.id).lean();

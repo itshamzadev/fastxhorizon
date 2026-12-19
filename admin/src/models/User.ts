@@ -17,6 +17,8 @@ export interface User {
   lastLoginAt: string | null
   createdAt: string
   updatedAt: string
+  /** Marketplace store owned by this customer, when there is one. */
+  storeId?: string | null
 }
 
 /** The authenticated principal returned by `/api/auth/*` endpoints. */
