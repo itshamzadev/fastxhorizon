@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
   deviceId: { type: String, required: true, trim: true, maxlength: 160 },
   deviceName: { type: String, trim: true, maxlength: 160, default: 'Android device' },
   refreshTokenHash: { type: String, required: true, unique: true, index: true },
+  previousRefreshTokenHash: { type: String, default: null },
   createdAt: { type: Date, default: Date.now },
   lastUsedAt: { type: Date, default: Date.now },
   expiresAt: { type: Date, required: true },

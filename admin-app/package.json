@@ -1,0 +1,27 @@
+{
+  "name": "@fastxhorizon/admin-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FASTXHORIZON Admin for Android: orders, alerts and FXH Code scanner.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180",
+    "build": "vite build",
+    "sync": "vite build && cap sync android",
+    "apk": "node scripts/build-apk.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@fastxhorizon/fxh-code": "file:../fxh-code",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.5"
+  }
+}

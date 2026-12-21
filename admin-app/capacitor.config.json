@@ -1,0 +1,7 @@
+{
+  "appId": "com.fastxhorizon.admin",
+  "appName": "FASTXHORIZON Admin",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "plugins": { "SystemBars": { "insetsHandling": "css" } }
+}
