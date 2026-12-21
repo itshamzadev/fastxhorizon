@@ -13,6 +13,7 @@ const Product = require('../models/product');
 const CounterfeitReport = require('../models/counterfeitReport');
 const Wallet = require('../models/wallet');
 const wallet = require('../services/wallet');
+const chat = require('../services/chat');
 const { COUNTERFEIT_STEPS } = require('../services/marketplace/policies');
 const Order = require('../models/order');
 const User = require('../models/user');
@@ -962,6 +963,36 @@ router.get('/tickets/:id/messages/:messageId/attachments/:index', can(P.read), a
     const attachment = t?.messages?.find((m) => String(m._id) === req.params.messageId)?.attachments?.[Number(req.params.index)];
     if (!attachment) return res.status(404).json({ code: 'not_found', message: 'Attachment not found.' });
     return documents.send(res, { storageKey: attachment.documentKey, mimeType: attachment.mimeType, originalName: attachment.name });
+  } catch (error) { return next(error); }
+});
+
+// =================================================================== store chat
+router.get('/chats', can(P.read), async (req, res, next) => {
+  try { return res.json({ data: await chat.list(req.query.store === 'sellers' ? { official: false } : { official: true }, 'staff') }); } catch (error) { return next(error); }
+});
+
+const chatById = (req) => (valid(req.params.id) ? chat.ChatThread.findById(req.params.id).lean() : null);
+
+router.get('/chats/:id', can(P.read), async (req, res, next) => {
+  try { return res.json({ data: await chat.read(await chatById(req), 'staff', { after: req.query.after }) }); } catch (error) { return chat.fail(res, error, next); }
+});
+
+/** Staff answer for the Official Store only; a seller answers for the seller's own store. */
+router.post('/chats/:id/messages', can(P.support), async (req, res, next) => {
+  try {
+    const thread = await chatById(req);
+    if (thread && !thread.official) return res.status(409).json({ code: 'invalid_state', message: 'Only the seller can answer in this chat.' });
+    return res.status(201).json({ data: await chat.fromStore(thread, req.body?.body, req.admin.email) });
+  } catch (error) { return chat.fail(res, error, next); }
+});
+
+router.post('/chats/:id/block', can(P.support), async (req, res, next) => {
+  try {
+    const blocked = req.body?.blocked === true;
+    const thread = valid(req.params.id) ? await chat.ChatThread.findByIdAndUpdate(req.params.id, { $set: { blockedAt: blocked ? new Date() : null, blockedBy: blocked ? req.admin.email : '' } }, { new: true }).lean() : null;
+    if (!thread) return res.status(404).json({ code: 'not_found', message: 'Conversation not found.' });
+    void audit.fromAdmin(req, blocked ? 'chat_blocked' : 'chat_unblocked', { merchantId: thread.merchantId, targetType: 'ChatThread', targetId: thread._id });
+    return res.json({ data: (await chat.threadViews([thread], 'staff'))[0] });
   } catch (error) { return next(error); }
 });
 

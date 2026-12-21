@@ -9,6 +9,7 @@ import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalance
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
+import ChatBubbleOutlineRoundedIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
 import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import { EmptyState } from '../../components/ui';
 import { SellerBadge, StatusPill } from '../../components/marketplace/SellerBits';
@@ -19,13 +20,14 @@ import Dashboard from './Dashboard';
 import { ProductList, ProductEditor } from './Products';
 import { OrderList, OrderDetail } from './Orders';
 import Finance from './Finance';
+import SellerMessages from './Messages';
 import { StoreSettings, Documents, Notifications, Support, Reviews } from './AccountPages';
 import { SellerContext } from './sellerContext';
 import '../../styles/marketplace.css';
 
 
 const NAV = [
-  { group: 'Sell', items: [['', 'Dashboard', DashboardOutlinedIcon, true], ['products', 'Products', Inventory2OutlinedIcon], ['orders', 'Orders', ReceiptLongOutlinedIcon], ['reviews', 'Reviews', StarOutlineRoundedIcon]] },
+  { group: 'Sell', items: [['', 'Dashboard', DashboardOutlinedIcon, true], ['products', 'Products', Inventory2OutlinedIcon], ['orders', 'Orders', ReceiptLongOutlinedIcon], ['messages', 'Messages', ChatBubbleOutlineRoundedIcon], ['reviews', 'Reviews', StarOutlineRoundedIcon]] },
   { group: 'Money', items: [['finance', 'Earnings & payouts', AccountBalanceWalletOutlinedIcon]] },
   { group: 'Store', items: [['store', 'Store settings', StorefrontOutlinedIcon], ['documents', 'Documents', DescriptionOutlinedIcon]] },
   { group: 'Help', items: [['notifications', 'Notifications', NotificationsNoneRoundedIcon], ['support', 'Support', SupportAgentOutlinedIcon]] },
@@ -39,6 +41,7 @@ export default function SellerPortal() {
   const [me, setMe] = React.useState(null);
   const [error, setError] = React.useState('');
   const [unread, setUnread] = React.useState(0);
+  const [chats, setChats] = React.useState(0);
   const location = useLocation();
 
   const reload = React.useCallback(() => sellerApi.get('me')
@@ -49,6 +52,14 @@ export default function SellerPortal() {
   React.useEffect(() => {
     if (!me?.merchant || !me.flags?.marketplaceEnabled) return;
     sellerApi.get('notifications').then(r => setUnread(r.unread || 0)).catch(() => {});
+  }, [me, location.pathname]);
+  React.useEffect(() => {
+    if (!me?.merchant || !me.flags?.marketplaceEnabled) return undefined;
+    const load = () => { if (!document.hidden) sellerApi.get('chats/unread').then(r => setChats(r.data?.unread || 0)).catch(() => {}); };
+    load();
+    const timer = setInterval(load, 30000);
+    window.addEventListener('fxh-chat-read', load);
+    return () => { clearInterval(timer); window.removeEventListener('fxh-chat-read', load); };
   }, [me, location.pathname]);
 
   // On phones the menu is one scrolling row: keep the open page's tab in view.
@@ -110,6 +121,7 @@ export default function SellerPortal() {
               {section.items.map(([path, label, Icon, end]) => (
                 <NavLink key={path} to={`/seller${path ? `/${path}` : ''}`} end={Boolean(end)}>
                   <Icon className="fx-seller__icon" /><span className="fx-seller__label">{label}</span>
+                  {path === 'messages' && chats > 0 && <span className="fx-seller__count" aria-label={`${chats} new`}>{chats}</span>}
                   {path === 'notifications' && unread > 0 && <span className="fx-seller__count" aria-label={`${unread} unread`}>{unread}</span>}
                 </NavLink>
               ))}
@@ -125,6 +137,7 @@ export default function SellerPortal() {
             <Route path="products/:id" element={<ProductEditor />} />
             <Route path="orders" element={<OrderList />} />
             <Route path="orders/:id" element={<OrderDetail />} />
+            {['messages', 'messages/:threadId'].map(path => <Route key={path} path={path} element={<SellerMessages />} />)}
             <Route path="finance" element={<Finance />} />
             <Route path="reviews" element={<Reviews />} />
             <Route path="store" element={<StoreSettings />} />

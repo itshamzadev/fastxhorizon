@@ -26,6 +26,7 @@ import Footer from './components/Footer';
 import About from './pages/About';
 import Owners from './pages/Owners';
 import Support from './pages/Support';
+import Messages from './pages/Messages';
 import Terms from './pages/Terms';
 import Privacy from './pages/Privacy';
 import ShippingReturns from './pages/ShippingReturns';
@@ -397,6 +398,7 @@ function App() {
               <Route path="/track-order" element={<TrackShipment />} />
 
               <Route path="/account" element={<Account />} />
+              {['/messages', '/messages/:threadId'].map(path => <Route key={path} path={path} element={<RequireCustomerAuth><Messages /></RequireCustomerAuth>} />)}
               <Route path="/sell" element={<BecomeSeller />} />
               <Route path="/store/:slug" element={<StorePage addToCart={addToCart} />} />
               <Route path="/seller/*" element={<RequireCustomerAuth><SellerPortal /></RequireCustomerAuth>} />

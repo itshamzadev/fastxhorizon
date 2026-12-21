@@ -63,6 +63,7 @@ function buildApp() {
   a.use(express.json({ limit: '20mb' }));
   a.use('/api/products', require('../routes/products'));
   a.use('/api/checkout', require('../routes/checkout'));
+  a.use('/api/chat', require('../routes/chat'));
   a.use('/api/marketplace', require('../routes/marketplace'));
   a.use('/api/seller', require('../routes/seller'));
   a.use('/api/admin/marketplace', require('../routes/marketplaceAdmin'));
@@ -793,6 +794,63 @@ run('Marketplace (isolated database)', () => {
         expect([blocked.status, blocked.body.code]).toEqual([403, 'identity_blocked']);
       }, 120_000);
     });
+
+    test('store chat: customer, seller and staff write; nobody can share contact details', async () => {
+      const { user, token } = await customer('chatter@fxh.test');
+      const other = await customer('stranger@fxh.test');
+      await User.updateOne({ _id: user._id }, { $set: { name: 'Sana 03001234567' } });
+      const as = (t) => (m, u) => request(app)[m](u).set('x-auth-token', t);
+      const me = as(token);
+      const say = (body) => me('post', '/api/chat/messages').send(body);
+      expect((await request(app).get('/api/chat')).status).toBe(401);
+      expect((await say({ productId: '6b1bc2f6f0282be7ee4157eb', body: 'Hello' })).status).toBe(404);
+      expect(ok(await me('get', `/api/chat/start?product=${productA._id}`)).body.data).toMatchObject({ threadId: null, store: { slug: 'lahore-fabrics', official: false } });
+      // Refused before the first message: no conversation is created.
+      expect((await say({ productId: String(productA._id), body: 'Call 0300 1234567' })).body.code).toBe('contact_blocked');
+      expect(ok(await me('get', '/api/chat')).body.data).toHaveLength(0);
+      const { threadId } = ok(await say({ productId: String(productA._id), body: 'Is this suit available?' }), 201).body.data;
+      expect(ok(await say({ productId: String(productA._id), body: 'In red?' }), 201).body.data.threadId).toBe(threadId);
+      // Seller side: first name hidden because it holds a number, no email anywhere.
+      const [row] = ok(await sellerA.api('get', '/api/seller/chats')).body.data;
+      expect(row).toMatchObject({ id: threadId, unread: 2, customer: { name: 'Customer' } });
+      expect(JSON.stringify(row)).not.toMatch(/fxh\.test|0300/);
+      expect(ok(await sellerA.api('get', '/api/seller/chats/unread')).body.data.unread).toBe(1);
+      const opened = ok(await sellerA.api('get', `/api/seller/chats/${threadId}`)).body.data;
+      expect(opened.messages.map((m) => m.body)).toEqual(['Is this suit available?', 'In red?']);
+      expect(opened.messages[0].product.id).toBe(String(productA._id));
+      expect(ok(await sellerA.api('get', '/api/seller/chats/unread')).body.data.unread).toBe(0);
+      // Nobody else can open or write in it.
+      expect((await sellerB.api('get', `/api/seller/chats/${threadId}`)).status).toBe(404);
+      expect((await sellerB.api('post', `/api/seller/chats/${threadId}/messages`).send({ body: 'Hi' })).status).toBe(404);
+      expect((await as(other.token)('get', `/api/chat/${threadId}`)).status).toBe(404);
+      expect((await as(other.token)('post', '/api/chat/messages').send({ threadId, body: 'Hi' })).status).toBe(404);
+      expect((await as(sellerA.token)('post', '/api/chat/messages').send({ productId: String(productA._id), body: 'Hi' })).body.code).toBe('own_store');
+      // The seller answers, cannot share a number, not even in pieces.
+      const reply = (body) => sellerA.api('post', `/api/seller/chats/${threadId}/messages`).send({ body });
+      ok(await reply('Yes, in red and blue.'), 201);
+      expect((await reply('whatsapp karein')).status).toBe(422);
+      ok(await reply('0300'), 201);
+      expect((await reply('1234567')).status).toBe(422);
+      expect(ok(await me('get', '/api/chat/unread')).body.data.unread).toBe(1);
+      const last = opened.messages[1].id;
+      expect(ok(await me('get', `/api/chat/${threadId}?after=${last}`)).body.data.messages.map((m) => m.body)).toEqual(['Yes, in red and blue.', '0300']);
+      // Staff can read and close it, but do not answer for the seller.
+      const adminApi = (m, u) => request(app)[m](u).set('Cookie', adminCookie);
+      expect(ok(await adminApi('get', '/api/admin/marketplace/chats?store=sellers')).body.data.find((t) => t.id === threadId)).toMatchObject({ refused: { customer: 0, store: 2 } });
+      expect((await adminApi('post', `/api/admin/marketplace/chats/${threadId}/messages`).send({ body: 'Hi' })).status).toBe(409);
+      ok(await adminApi('post', `/api/admin/marketplace/chats/${threadId}/block`).send({ blocked: true }));
+      expect((await say({ threadId, body: 'Hello?' })).body.code).toBe('chat_closed');
+      expect((await reply('Hello?')).body.code).toBe('chat_closed');
+      // The Official Store is answered from the admin panel.
+      const official = ok(await say({ productId: String(officialProduct._id), body: 'Delivery to Swat?' }), 201).body.data.threadId;
+      expect(official).not.toBe(threadId);
+      expect((await request(app).post(`/api/admin/marketplace/chats/${official}/messages`).set('Cookie', limitedAdminCookie).send({ body: 'Yes' })).status).toBe(403);
+      ok(await adminApi('post', `/api/admin/marketplace/chats/${official}/messages`).send({ body: 'Yes, across Pakistan.' }), 201);
+      const seen = ok(await me('get', `/api/chat/${official}`)).body.data;
+      expect(seen.thread.store.official).toBe(true);
+      expect(seen.messages[1]).toMatchObject({ from: 'store', body: 'Yes, across Pakistan.' });
+      expect(JSON.stringify(seen)).not.toContain('super_admin');
+    }, 60_000);
 
     test('35 switching the marketplace off hides third-party products but keeps the official store selling', async () => {
       ok(await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ flags: { marketplaceEnabled: false } }));

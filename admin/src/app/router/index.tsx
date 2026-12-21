@@ -89,6 +89,7 @@ const ProductApprovalPage = mpPage(() => import('@/features/marketplace/pages/Pr
 const MarketplaceOrdersPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOrdersPage'), 'MarketplaceOrdersPage')
 const MarketplaceOrderDetailPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOrdersPage'), 'MarketplaceOrderDetailPage')
 const FinancePage = mpPage(() => import('@/features/marketplace/pages/FinancePage'), 'FinancePage')
+const StoreChatsPage = mpPage(() => import('@/features/marketplace/pages/ChatsPage'), 'StoreChatsPage')
 const FakeReportsPage = mpPage(() => import('@/features/marketplace/pages/TrustPages'), 'FakeReportsPage')
 const CustomerWalletsPage = mpPage(() => import('@/features/marketplace/pages/TrustPages'), 'CustomerWalletsPage')
 const MarketplaceSettingsPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceSettingsPage'), 'MarketplaceSettingsPage')
@@ -317,6 +318,7 @@ export const router = createBrowserRouter([
                 { path: ':id', element: <Suspense fallback={<PageFallback />}><MarketplaceOrderDetailPage /></Suspense> },
               ] },
               { path: 'finance', handle: { crumb: 'Finance' }, element: <Suspense fallback={<PageFallback />}><FinancePage /></Suspense> },
+              { path: 'chats', handle: { crumb: 'Store chats' }, element: <Suspense fallback={<PageFallback />}><StoreChatsPage /></Suspense> },
               { path: 'fake-reports', handle: { crumb: 'Fake product reports' }, element: <Suspense fallback={<PageFallback />}><FakeReportsPage /></Suspense> },
               { path: 'wallets', handle: { crumb: 'Customer wallets' }, element: <Suspense fallback={<PageFallback />}><CustomerWalletsPage /></Suspense> },
               { path: 'tickets', handle: { crumb: 'Seller support' }, element: <Suspense fallback={<PageFallback />}><SellerTicketsPage /></Suspense> },

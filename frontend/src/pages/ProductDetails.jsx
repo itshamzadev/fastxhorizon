@@ -29,6 +29,7 @@ import { getValidDiscount } from '../utils/pricing';
 import { displayOptionValue } from '../utils/productRequest';
 import { categoryKey, isMadeToOrder, isPackshot, MADE_TO_ORDER_TEXT } from '../utils/catalog';
 import { CopyButton } from '../components/CopyButton';
+import ChatButton from '../components/chat/ChatButton';
 import ReportFake from '../components/marketplace/ReportFake';
 import { SoldBy } from '../components/marketplace/SellerBits';
 import CustomDesignPicker from '../components/CustomDesignPicker';
@@ -309,6 +310,7 @@ function ProductDetails({ addToCart }) {
               {displayedDiscountPercent > 0 && <span className="fx-badge fx-badge--sale">Save {displayedDiscountPercent}%</span>}
             </div>
             <SoldBy seller={product.seller} />
+            <div style={{ margin: '10px 0' }}><ChatButton productId={product.id || product._id} /></div>
             {product.seller?.official === false && <ReportFake productId={product.id || product._id} />}
             {(product.shortDescription || product.description) && <p className="fx-pdp__summary">{product.shortDescription || String(product.description).slice(0, 260)}{!product.shortDescription && String(product.description).length > 260 ? '…' : ''}</p>}
 

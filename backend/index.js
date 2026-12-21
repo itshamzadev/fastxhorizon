@@ -238,6 +238,7 @@ app.use('/api/account/addresses', require('./routes/addresses'));
 app.use('/api/admin/auth', adminAuthRoutes);
 // Marketplace: public store data, the seller portal API and Admin → Marketplace.
 // Every marketplace feature is behind flags that default to OFF.
+app.use('/api/chat', require('./routes/chat'));
 app.use('/api/marketplace', require('./routes/marketplace'));
 app.use('/api/seller', require('./routes/seller'));
 app.use('/api/admin/marketplace', require('./routes/marketplaceAdmin'));

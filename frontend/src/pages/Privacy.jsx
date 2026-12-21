@@ -8,6 +8,7 @@ const sections = [
       'Your name, email, phone number and delivery addresses.',
       'Your orders, returns, reviews, wallet entries and messages to us.',
       'The transaction ID and receipt you send for a bank or mobile wallet payment.',
+      'Your chat messages with stores. Our staff can read them to keep the chat safe and to settle complaints.',
       'Pictures you upload, for example for a custom mug.',
       'From sellers also their CNIC, documents, business details and bank account.',
     ],

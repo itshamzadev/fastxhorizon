@@ -44,6 +44,7 @@ const sections = [
     title: 'Fair use',
     points: [
       'No fake orders, fake reviews or false reports.',
+      'Do not share phone numbers, emails, links or social media in a store chat. Such messages are not sent, and we may close the chat.',
       'Do not copy our photos or texts for your own business.',
       'We may block an account that is misused.',
     ],

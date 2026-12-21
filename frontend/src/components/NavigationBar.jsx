@@ -5,6 +5,8 @@ import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import ChatBubbleOutlineRoundedIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
+import useUnreadChats from './chat/useUnreadChats';
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
@@ -131,6 +133,7 @@ function NavigationBar({ cartItemCount, products = [] }) {
   const [searchError, setSearchError] = React.useState('');
   const [suggestionIndex, setSuggestionIndex] = React.useState(-1);
   const [isLoggedIn, setIsLoggedIn] = React.useState(false);
+  const unreadChats = useUnreadChats(isLoggedIn);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [drawerGroup, setDrawerGroup] = React.useState('');
   const [openMenu, setOpenMenu] = React.useState('');
@@ -306,6 +309,7 @@ function NavigationBar({ cartItemCount, products = [] }) {
             <IconButton className="fx-icon-btn fx-header__search-toggle" aria-label={searchOpen ? 'Close search' : 'Search products'} aria-expanded={searchOpen} onClick={toggleMobileSearch}>{searchOpen ? <CloseRoundedIcon /> : <SearchRoundedIcon />}</IconButton>
             <Tooltip title="Track order" arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to="/track-order" aria-label="Track order"><LocalShippingOutlinedIcon /></IconButton></Tooltip>
             <Tooltip title={isLoggedIn ? 'My account' : 'Sign in'} arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to={isLoggedIn ? '/account' : '/login'} aria-label={isLoggedIn ? 'My account' : 'Sign in'}><PersonOutlineRoundedIcon /></IconButton></Tooltip>
+            {isLoggedIn && !sellerMode && <Tooltip title="Messages" arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to="/messages" aria-label={unreadChats ? `Messages, ${unreadChats} new` : 'Messages'}><Badge badgeContent={unreadChats} overlap="circular" showZero={false}><ChatBubbleOutlineRoundedIcon /></Badge></IconButton></Tooltip>}
             <Tooltip title="Wishlist" arrow><IconButton className="fx-icon-btn fx-header__desktop-only" component={Link} to="/wishlist" aria-label="Wishlist"><Badge badgeContent={wishlist.length} overlap="circular" showZero={false}><FavoriteBorderRoundedIcon /></Badge></IconButton></Tooltip>
             <Tooltip title="Shopping bag" arrow><IconButton className="fx-icon-btn" component={Link} to="/cart" aria-label={`Shopping bag, ${cartItemCount} item${cartItemCount === 1 ? '' : 's'}`}><Badge badgeContent={cartItemCount} overlap="circular" showZero={false}><ShoppingBagOutlinedIcon /></Badge></IconButton></Tooltip>
           </div>
@@ -394,6 +398,7 @@ function NavigationBar({ cartItemCount, products = [] }) {
           ))}
           <div className="fx-drawer__links">
             <Link to={isLoggedIn ? '/account' : '/login'} onClick={() => setMobileMenuOpen(false)}><PersonOutlineRoundedIcon />{isLoggedIn ? 'My account' : 'Sign in / Register'}</Link>
+            {isLoggedIn && <Link to="/messages" onClick={() => setMobileMenuOpen(false)}><ChatBubbleOutlineRoundedIcon />Messages{unreadChats ? ` (${unreadChats})` : ''}</Link>}
             <Link to="/wishlist" onClick={() => setMobileMenuOpen(false)}><FavoriteBorderRoundedIcon />Wishlist{wishlist.length ? ` (${wishlist.length})` : ''}</Link>
             <Link to="/cart" onClick={() => setMobileMenuOpen(false)}><ShoppingBagOutlinedIcon />Shopping bag{cartItemCount ? ` (${cartItemCount})` : ''}</Link>
             <Link to="/track-order" onClick={() => setMobileMenuOpen(false)}><LocalShippingOutlinedIcon />Track order</Link>

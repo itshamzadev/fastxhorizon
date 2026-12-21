@@ -21,6 +21,7 @@ const documents = require('../../services/marketplace/documents');
 const audit = require('../../services/marketplace/audit');
 const notify = require('../../services/marketplace/notify');
 const publicSellers = require('../../services/marketplace/publicSellers');
+const chat = require('../../services/chat');
 const { formatPkr } = require('../../services/marketplace/money');
 const { rateLimit } = require('../../services/marketplace/rateLimit');
 const { storeCampaignImage, CampaignImageError } = require('../../services/campaignMedia');
@@ -529,6 +530,25 @@ router.post('/notifications/read', async (req, res, next) => {
     const result = await SellerNotification.updateMany(filter, { $set: { readAt: new Date() } });
     return res.json({ data: { updated: result.modifiedCount } });
   } catch (error) { return next(error); }
+});
+
+// ------------------------------------------------------------------ customer chat
+router.get('/chats', read, async (req, res, next) => {
+  try { return res.json({ data: await chat.list({ merchantId: req.merchant._id }, 'store') }); } catch (error) { return next(error); }
+});
+
+router.get('/chats/unread', read, async (req, res, next) => {
+  try { return res.json({ data: { unread: await chat.unread({ merchantId: req.merchant._id }, 'store') } }); } catch (error) { return next(error); }
+});
+
+const ownChat = (req) => (chat.valid(req.params.id) ? chat.ChatThread.findOne({ _id: req.params.id, merchantId: req.merchant._id }).lean() : null);
+
+router.get('/chats/:id', read, async (req, res, next) => {
+  try { return res.json({ data: await chat.read(await ownChat(req), 'store', { after: req.query.after }) }); } catch (error) { return chat.fail(res, error, next); }
+});
+
+router.post('/chats/:id/messages', ordersWrite, rateLimit({ name: 'chat-seller', max: 120, windowMs: 5 * 60 * 1000 }), async (req, res, next) => {
+  try { return res.status(201).json({ data: await chat.fromStore(await ownChat(req), req.body?.body) }); } catch (error) { return chat.fail(res, error, next); }
 });
 
 // ------------------------------------------------------------------ support tickets

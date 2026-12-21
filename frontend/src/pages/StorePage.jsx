@@ -1,4 +1,5 @@
 import React from 'react';
+import ChatButton from '../components/chat/ChatButton';
 import { useParams, Link } from 'react-router-dom';
 import Rating from '@mui/material/Rating';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
@@ -83,6 +84,7 @@ export default function StorePage({ addToCart }) {
             {store.city && <span>{store.city}</span>}
             {!store.official && store.memberSince && <span>Selling since {formatDate(store.memberSince)}</span>}
           </div>
+          <div style={{ marginTop: 14 }}><ChatButton store={slug} /></div>
         </div>
       </header>
 

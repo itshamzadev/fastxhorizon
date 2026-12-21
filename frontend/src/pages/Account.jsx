@@ -7,6 +7,8 @@ import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import ChatBubbleOutlineRoundedIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
+import useUnreadChats from '../components/chat/useUnreadChats';
 import { apiClient } from '../services/apiClient';
 import { getCustomerToken } from '../services/wishlist';
 import { useNotifier } from '../context/NotificationProvider';
@@ -27,6 +29,7 @@ export default function Account() {
   const { notify } = useNotifier();
   const token = getCustomerToken();
   const marketplaceInfo = useMarketplaceInfo();
+  const unread = useUnreadChats(Boolean(token));
   const [profile, setProfile] = React.useState(null);
   const [loading, setLoading] = React.useState(Boolean(token));
   const lastOrder = React.useMemo(() => { try { return JSON.parse(localStorage.getItem('fastxhorizonLastOrder') || 'null'); } catch (_) { return null; } }, []);
@@ -83,6 +86,7 @@ export default function Account() {
           </div>
         )}
         {marketplaceInfo?.marketplaceEnabled && <RouterLink to="/seller" className="fx-account__card"><StorefrontOutlinedIcon /><h2>Seller portal</h2><p>Your seller application or store dashboard.</p></RouterLink>}
+        <RouterLink to="/messages" className="fx-account__card"><ChatBubbleOutlineRoundedIcon /><h2>Messages{unread > 0 && ` (${unread} new)`}</h2><p>Your chats with stores.</p></RouterLink>
         <RouterLink to="/wishlist" className="fx-account__card"><FavoriteBorderRoundedIcon /><h2>Wishlist</h2><p>The pieces you have saved for later.</p></RouterLink>
         <RouterLink to="/cart" className="fx-account__card"><ShoppingBagOutlinedIcon /><h2>Shopping bag</h2><p>Review your bag and continue to checkout.</p></RouterLink>
         <RouterLink to="/support" className="fx-account__card"><SupportAgentOutlinedIcon /><h2>Customer support</h2><p>Help with products, orders, payments and delivery.</p></RouterLink>

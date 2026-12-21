@@ -47,6 +47,9 @@ exports[`Privacy snapshot matches the rendered markup 1`] = `
             The transaction ID and receipt you send for a bank or mobile wallet payment.
           </li>
           <li>
+            Your chat messages with stores. Our staff can read them to keep the chat safe and to settle complaints.
+          </li>
+          <li>
             Pictures you upload, for example for a custom mug.
           </li>
           <li>
