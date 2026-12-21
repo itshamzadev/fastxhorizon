@@ -42,7 +42,7 @@ nav em { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; p
 .gold { background: var(--gold); color: var(--navy); }
 .danger { background: var(--red); }
 .back { min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: var(--blue); font-weight: 600; }
-input:not([type=range]) { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #b9c2d3; border-radius: 12px; background: #fff; }
+select, input:not([type=range]) { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #b9c2d3; border-radius: 12px; background: #fff; }
 input[type=search] { margin-top: 12px; }
 label { font-weight: 600; }
 
@@ -83,6 +83,11 @@ dl { margin: 12px 0; border-top: 1px solid var(--line); }
 dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 dt { color: var(--muted); }
 dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.sold { margin: 10px 0; padding: 12px; border-radius: 12px; background: #fbdfdc; color: #6d1612; }
+.sell { margin: 12px 0; padding: 14px; border: 2px solid var(--gold); border-radius: 14px; }
+.sell label { display: block; margin-bottom: 12px; }
+.sell .row { margin-top: 12px; }
+.sell .row .button { flex: 1; }
 .description { white-space: pre-line; }
 .amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .amount strong { font-size: 1.4rem; }

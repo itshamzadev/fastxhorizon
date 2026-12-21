@@ -1,6 +1,6 @@
 const express = require('express');
 const { escapeRegex } = require('../utils/escapeRegex');
-const stockReservation = require('../services/stockReservation');
+const shopSales = require('../services/shopSales');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const fs = require('fs');
@@ -15,8 +15,6 @@ const { requireAdminSession, requireAdminPermission } = require('../middleware/a
 const router = express.Router();
 router.use(requireAdminSession);
 const evidenceRoot = path.resolve(process.env.PRIVATE_EVIDENCE_STORAGE_ROOT || path.join(process.cwd(), 'data', 'private-payment-evidence'));
-const eventId = value => String(value || '').trim() || `offline-${crypto.randomUUID()}`;
-const saleNumber = () => `FXH-OFF-${Date.now()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
 const requestView = item => ({ id: String(item._id), requestNumber: item.requestNumber, product: item.productId, quantity: item.quantity, customer: item.customer, status: item.status, agreedUnitPrice: item.agreedUnitPrice, subtotal: item.subtotal, advanceAmount: item.advanceAmount, remainingAmount: item.remainingAmount, deliveryCharge: item.deliveryCharge, estimatedWindow: item.estimatedWindow, payment: item.payment, statusHistory: item.statusHistory, createdAt: item.createdAt });
 
 router.get('/products', async (req, res) => {
@@ -58,37 +56,35 @@ router.patch('/products/:productId/stock', requireAdminPermission('manage_invent
   return res.json({ data: { stock: product.stock, variantId: isVariant?._id || null, variantStock: isVariant?.stock, availabilityStatus: isVariant?.availabilityStatus || product.availabilityStatus } });
 });
 
-router.post('/offline-sales', requireAdminPermission('manage_inventory'), async (req, res) => {
-  const { productId, variantId, quantity, sellingPrice, discount, saleDate, channel, customer, notes, eventId: suppliedEventId } = req.body || {};
-  const qty = Number(quantity);
-  if (!productId || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(Number(sellingPrice)) || Number(sellingPrice) < 0) return res.status(400).json({ message: 'Product, whole quantity and selling price are required.' });
-  const inventoryEventId = eventId(suppliedEventId);
-  const existing = await OfflineSale.findOne({ inventoryEventId }).lean();
-  if (existing) return res.json({ data: { id: String(existing._id), idempotent: true, saleNumber: existing.saleNumber } });
-  if (!mongoose.isValidObjectId(productId) || (variantId && !mongoose.isValidObjectId(variantId))) return res.status(400).json({ message: 'Choose a product from the list.' });
-  const product = await Product.findOne({ _id: productId, status: { $ne: 'archived' } }).select('inventoryMode availabilityStatus variants').lean();
-  if (!product) return res.status(404).json({ message: 'Product not found.' });
-  const options = stockReservation.enabledVariants(product);
-  if (variantId && !options.some(variant => String(variant._id) === String(variantId))) return res.status(404).json({ message: 'Variant not found.' });
-  // Without the option the website would keep selling a colour that is gone.
-  if (options.length > 1 && !variantId) return res.status(400).json({ message: 'Choose which option (colour or size) was sold.' });
-  const taken = stockReservation.isUntracked(product) ? null : await stockReservation.reserveLine({ productId, variantId, quantity: qty }, { anyStatus: true });
-  if (!taken) return res.status(409).json({ message: 'Insufficient numeric stock or product is not eligible for an offline stock sale.' });
-  const updatedVariant = taken.variantTracked ? taken.product.variants.find(item => String(item._id) === String(variantId)) : null;
-  const stockAfter = Number((updatedVariant || taken.product).stock);
-  const stockBefore = stockAfter + qty;
-  let transaction;
+const canManage = requireAdminPermission('manage_inventory');
+const superAdminOnly = (req, res, next) => (req.admin.role === 'super_admin' ? next() : res.status(403).json({ code: 'admin_forbidden', message: 'Only a Super Admin can do this.' }));
+const answer = (work, status = 200) => async (req, res, next) => {
+  try { return res.status(status).json(await work(req)); } catch (error) {
+    return error instanceof shopSales.SaleError ? res.status(error.status).json({ code: error.code, message: error.message }) : next(error);
+  }
+};
+
+router.post('/offline-sales', canManage, async (req, res) => {
+  const { productId, variantId, quantity, sellingPrice, discount, saleDate, channel, customer, notes, salesperson, eventId } = req.body || {};
   try {
-    transaction = await InventoryTransaction.create({ eventId: inventoryEventId, productId, variantId: variantId || null, type: 'OFFLINE_SALE', quantity: -qty, stockBefore, stockAfter, referenceId: inventoryEventId, reason: 'Offline sale recorded by administrator', metadata: { sellingPrice: Number(sellingPrice), discount: Number(discount) || 0, channel: channel || 'OFFLINE' }, actorId: req.admin._id });
-    const sale = await OfflineSale.create({ saleNumber: saleNumber(), productId, variantId: variantId || null, quantity: qty, sellingPrice: Number(sellingPrice), discount: Number(discount) || 0, saleDate: saleDate || new Date(), channel: ['OFFLINE', 'WEBSITE', 'OTHER'].includes(channel) ? channel : 'OFFLINE', customer: customer || {}, notes: String(notes || '').slice(0, 1000), recordedBy: req.admin._id, inventoryEventId: transaction.eventId });
-    return res.status(201).json({ data: { id: String(sale._id), saleNumber: sale.saleNumber, inventory: { stock: stockAfter, availabilityStatus: stockAfter > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK' } } });
+    const result = await shopSales.recordSale({ productId, variantId, quantity, sellingPrice, discount, saleDate, channel, customer, notes, salesperson, eventId }, req.admin._id);
+    const { sale } = result;
+    if (result.repeated) return res.json({ data: { id: String(sale._id), idempotent: true, saleNumber: sale.saleNumber } });
+    return res.status(201).json({ data: { id: String(sale._id), saleNumber: sale.saleNumber, inventory: { stock: result.stockAfter, availabilityStatus: result.stockAfter > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK' } } });
   } catch (error) {
-    await InventoryTransaction.deleteOne({ _id: transaction?._id }).catch(() => {});
-    await stockReservation.releaseLine({ productId, variantId, quantity: qty, variantTracked: taken.variantTracked }).catch(() => {});
-    if (error?.code === 11000) return res.json({ data: { idempotent: true, eventId: inventoryEventId } });
+    if (error instanceof shopSales.SaleError) return res.status(error.status).json({ code: error.code, message: error.message });
+    console.error('Offline sale failed:', error.message);
     return res.status(500).json({ message: 'Offline sale could not be recorded; inventory was restored.' });
   }
 });
+router.get('/shop-sales', canManage, answer((req) => shopSales.listSales(req.query)));
+router.patch('/shop-sales/:id/salesperson', superAdminOnly, answer(async (req) => ({ data: await shopSales.assignSalesperson(req.params.id, req.body?.salesperson) })));
+router.post('/shop-sales/:id/cancel', superAdminOnly, answer(async (req) => ({ data: await shopSales.cancelSale(req.params.id, req.body?.reason, req.admin._id) })));
+
+// Commission: what each salesperson earned, was given and is still owed.
+router.get('/commissions', canManage, answer(async () => ({ data: { people: await shopSales.commissionSummary(), payouts: await shopSales.listPayouts() } })));
+router.post('/commissions/payouts', superAdminOnly, answer(async (req) => ({ data: await shopSales.recordPayout(req.body || {}, req.admin._id) }), 201));
+router.post('/commissions/payouts/:id/cancel', superAdminOnly, answer(async (req) => ({ data: await shopSales.cancelPayout(req.params.id, req.body?.reason, req.admin._id) })));
 
 router.get('/products/:productId/history', requireAdminPermission('manage_inventory'), async (req, res) => {
   const items = await InventoryTransaction.find({ productId: req.params.productId }).sort({ createdAt: -1 }).limit(100).lean();

@@ -134,7 +134,8 @@ admin.use(requireAdminSession);
 
 admin.get('/config', requireAdminPermission('payments.read'), async (req, res, next) => {
   try {
-    const config = await getConfig();
+    // Methods saved before the account fields existed get their empty defaults.
+    const config = PaymentConfiguration.hydrate(await getConfig()).toObject();
     return res.json({ data: { ...config, unverifiedMethodsAllowed: unverifiedMethodsAllowed(), manualMethods: (config.manualMethods || []).sort((a, b) => a.order - b.order).map(method => ({ ...method, readinessProblems: methodReadinessProblems(method), testingOnly: isTestingOnly(method) })) } });
   } catch (error) { return next(error); }
 });

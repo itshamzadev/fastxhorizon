@@ -3,10 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { App as Device } from '@capacitor/app';
 import { get, onSignedOut, post, session } from './api.js';
 import Scanner from './Scanner.jsx';
-import { money, words } from './text.js';
+import { money, time, words } from './text.js';
 import './style.css';
 
-const time = (value) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function Problem({ error, retry }) {
   return <div className="card center" role="alert"><p>{error.message}</p>{retry && <button className="button" onClick={retry}>Try again</button>}</div>;

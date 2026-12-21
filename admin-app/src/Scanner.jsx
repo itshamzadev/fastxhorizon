@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, picture } from './api.js';
-import { money, words } from './text.js';
+import Sell from './Sell.jsx';
+import { money, time, words } from './text.js';
 
 const LONG_SIDE = 1280;
 
@@ -85,7 +86,16 @@ function Piece({ number }) {
         {(product.brand || product.option) && <p className="muted">{[product.brand, product.option].filter(Boolean).join(' · ')}</p>}
         <p className="amount"><strong>{money(product.price)}</strong>{product.originalPrice && <s>{money(product.originalPrice)}</s>}</p>
         <p><span className={`tag ${product.stock === 0 || product.availability === 'OUT_OF_STOCK' ? 'cancelled' : 'delivered'}`}>{stock}</span></p>
-        {piece.status !== 'AVAILABLE' && <p className="error">This piece: {words(piece.status)}</p>}
+        {piece.sale && (
+          <div className="sold" role="status">
+            <p><b>SOLD for {money(piece.sale.amount)}</b> · {time(piece.sale.soldAt)}</p>
+            <p>Customer: {piece.sale.customer.name || 'not written'}{piece.sale.customer.phone && `, ${piece.sale.customer.phone}`} · {piece.sale.customer.paymentMethod}</p>
+            {piece.sale.salesperson && <p>Sold by {piece.sale.salesperson.name}, commission {money(piece.sale.commission)}</p>}
+            {piece.sale.notes && <p>{piece.sale.notes}</p>}
+          </div>
+        )}
+        {piece.status !== 'AVAILABLE' && !piece.sale && <p className="error">This piece: {words(piece.status)}</p>}
+        {piece.canSell && <Sell piece={piece} onSold={setPiece} />}
         {!product.onWebsite && <p className="error">Not shown on the website</p>}
         <dl>
           {[...product.details, { label: 'Category', value: product.category }, { label: 'Code number', value: piece.number }]

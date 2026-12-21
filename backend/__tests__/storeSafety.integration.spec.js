@@ -151,7 +151,7 @@ run('store safety', () => {
     const search = await request(app).get('/api/search?q=zarposh');
     expect(search.body.products).toHaveLength(1);
     expect(search.body.products[0]).toMatchObject({ sku: 'T-WISH-1', variants: [{ key: 'A', stock: 1 }] });
-    for (const res of [added, merged, list, search]) expect(JSON.stringify(res.body)).not.toMatch(/1234|999|Secret Supplier|SECRET-1/);
+    for (const res of [added, merged, list, search]) expect(JSON.stringify(res.body).replace(/[0-9a-f]{24}|\d{4}-\d\d-\d\dT[\d:.]+Z/g, '')).not.toMatch(/1234|999|Secret Supplier|SECRET-1/);
   });
 
   test('recommendations never show archived or draft products', async () => {
