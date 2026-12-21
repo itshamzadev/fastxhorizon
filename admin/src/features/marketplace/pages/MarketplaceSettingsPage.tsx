@@ -64,7 +64,7 @@ export function MarketplaceSettingsPage() {
 
       <Panel title="Commission & settlement" actions={canEdit && <Button size="sm" variant="primary" disabled={action.busy} onClick={saveRules}>Save rules</Button>}>
         <div style={row}>
-          <span className="text-sm">Commission for third-party sellers: <strong>7% (fixed)</strong> of the item price, deducted when an order is delivered. The FASTXHORIZON Official Store pays none.</span>
+          <span className="text-sm">Commission for third-party sellers: <strong>10% (fixed)</strong> of the item price, deducted when an order is delivered. The FASTXHORIZON Official Store pays none.</span>
           <label className="text-sm">Hold after delivery (days) <input disabled={!canEdit} style={{ width: 80 }} value={draft.settlementHoldDays} onChange={(e) => setDraft({ ...draft, settlementHoldDays: e.target.value })} /></label>
           <label className="text-sm">Minimum withdrawal (Rs.) <input disabled={!canEdit} style={{ width: 110 }} value={draft.minimumWithdrawal} onChange={(e) => setDraft({ ...draft, minimumWithdrawal: e.target.value })} /></label>
         </div>
