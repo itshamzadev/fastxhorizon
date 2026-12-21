@@ -72,14 +72,14 @@ suite('admin app sign-in', () => {
     const tags = require('../config/printed-tags.json');
     const [tag, other] = tags;
     const variantId = new mongoose.Types.ObjectId(tag.variantId);
-    await Product.collection.insertOne({ _id: new mongoose.Types.ObjectId(tag.productId), name: 'Suit', brand: 'B', sku: 'OLD-SKU', price: 3000, compareAtPrice: 3700, stock: 1, inventoryMode: 'NUMERIC', status: 'active', image: '/media/a.webp', variants: [{ _id: variantId, sku: 'OLD-SKU', price: 3000, compareAtPrice: 3700, stock: 1, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK', enabled: true, options: { Color: 'Red' }, images: [] }] });
+    await Product.collection.insertOne({ _id: new mongoose.Types.ObjectId(tag.productId), name: 'Suit', brand: 'B', sku: 'OLD-SKU', price: 3000, compareAtPrice: 3700, stock: 1, inventoryMode: 'NUMERIC', status: 'active', image: '/media/a.webp', images: ['/media/a.webp', '/media/b.webp'], description: 'Short', longDescription: 'Shirt 2.75 m', categoryPath: ['Clothing', 'Women'], specifications: [{ label: 'Fabric', value: 'Dhanak', unit: '' }, { label: 'Weight', value: '2', unit: 'kg' }], variants: [{ _id: variantId, sku: 'OLD-SKU', price: 3000, compareAtPrice: 3700, stock: 1, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK', enabled: true, options: { Color: 'Red' }, images: [] }] });
     const { accessToken } = (await login({ mfaCode: mfaCode() })).body;
     const scan = (number, token = accessToken) => request(app).get(`/api/mobile/units/${number}`).set('Authorization', `Bearer ${token}`);
     expect((await scan(tag.first, 'none')).status).toBe(401);
     const results = await Promise.all([1, 2, 3].map(() => scan(tag.first)));
     for (const { status, body } of results) {
       expect(status).toBe(200);
-      expect(body.data).toMatchObject({ number: tag.first, status: 'AVAILABLE', product: { name: 'Suit', sku: 'OLD-SKU', option: 'Red', price: 3000, originalPrice: 3700, stock: 1, onWebsite: true } });
+      expect(body.data).toMatchObject({ number: tag.first, status: 'AVAILABLE', product: { name: 'Suit', sku: 'OLD-SKU', option: 'Red', price: 3000, originalPrice: 3700, stock: 1, onWebsite: true, images: ['/media/a.webp', '/media/b.webp'], category: 'Clothing › Women', description: 'Shirt 2.75 m', details: [{ label: 'Fabric', value: 'Dhanak' }, { label: 'Weight', value: '2 kg' }] } });
     }
     expect(await Unit.countDocuments()).toBe(1);
     // A renamed SKU and a new price show on the same tag.
