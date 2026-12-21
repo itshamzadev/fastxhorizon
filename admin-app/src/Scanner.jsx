@@ -24,13 +24,29 @@ function useReader() {
   }, []);
 }
 
-function pixels(source, width, height, limit) {
+/** The part of the video that is shown inside the frame, in video pixels. */
+function framed(video, frame) {
+  const outer = video.getBoundingClientRect();
+  const inner = frame.getBoundingClientRect();
+  const { videoWidth, videoHeight } = video;
+  const scale = Math.max(outer.width / videoWidth, outer.height / videoHeight); // object-fit: cover
+  const width = Math.min(videoWidth, inner.width / scale);
+  const height = Math.min(videoHeight, inner.height / scale);
+  return {
+    x: (videoWidth - width) / 2 + (inner.left + inner.width / 2 - outer.left - outer.width / 2) / scale,
+    y: (videoHeight - height) / 2 + (inner.top + inner.height / 2 - outer.top - outer.height / 2) / scale,
+    width,
+    height,
+  };
+}
+
+function pixels(source, { x = 0, y = 0, width, height }, limit) {
   const scale = Math.min(1, limit / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  context.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
@@ -89,6 +105,7 @@ function cameraMessage(error) {
 
 export default function Scanner() {
   const video = useRef(null);
+  const frame = useRef(null);
   const track = useRef(null);
   const read = useReader();
   const [visible, setVisible] = useState(!document.hidden);
@@ -129,8 +146,8 @@ export default function Scanner() {
       const element = video.current;
       if (stopped) return;
       try {
-        if (element?.videoWidth) {
-          const code = await read(pixels(element, element.videoWidth, element.videoHeight, LONG_SIDE));
+        if (element?.videoWidth && frame.current) {
+          const code = await read(pixels(element, framed(element, frame.current), LONG_SIDE));
           if (stopped) return;
           // Two pictures must agree before a live scan counts.
           if (code && code.id === last) { found(code); return; }
@@ -170,7 +187,7 @@ export default function Scanner() {
     setNotice('');
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      const code = await read(pixels(bitmap, bitmap.width, bitmap.height, 2200));
+      const code = await read(pixels(bitmap, bitmap, 2200));
       bitmap.close();
       if (code) found(code); else setNotice('No FXH Code was found in this photo. All four rings must be visible.');
     } catch { setNotice('This photo could not be opened.'); } finally { setBusy(false); }
@@ -179,7 +196,7 @@ export default function Scanner() {
   return (
     <div className="scanner">
       <div className={`camera ${result ? 'done' : ''}`}>
-        {running && !error && <><video ref={video} poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted playsInline /><div className="frame"><i /><i /><i /><i /></div><p className="hint">Hold the code inside the frame</p></>}
+        {running && !error && <><video ref={video} poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted playsInline /><div className="frame" ref={frame}><i /><i /><i /><i /></div><p className="hint">Only a code inside the box is scanned</p></>}
         {error && <div className="camera-message"><p>{error}</p><button className="button light" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
         {result && (
           <div className="found" role="status">
