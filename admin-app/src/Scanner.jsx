@@ -128,7 +128,7 @@ export default function Scanner() {
   return (
     <div className="scanner">
       <div className="camera">
-        {running && !error && <><video ref={video} muted playsInline /><div className="frame"><i /><i /><i /><i /></div><p className="hint">Hold the code inside the frame</p></>}
+        {running && !error && <><video ref={video} poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted playsInline /><div className="frame"><i /><i /><i /><i /></div><p className="hint">Hold the code inside the frame</p></>}
         {error && <div className="camera-message"><p>{error}</p><button className="button light" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
         {result && (
           <div className="found" role="status">

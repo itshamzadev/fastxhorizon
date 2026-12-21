@@ -2,7 +2,8 @@ import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { createSession } from './session.js';
 
 const native = Capacitor.isNativePlatform();
-const BASE = native ? 'https://api.fastxhorizon.com/api/mobile' : '/api/mobile';
+// VITE_API_URL is for test builds only.
+const BASE = native ? `${import.meta.env.VITE_API_URL || 'https://api.fastxhorizon.com'}/api/mobile` : '/api/mobile';
 
 // Android: values encrypted with a key held by the Android Keystore.
 const SecureStore = registerPlugin('SecureStore');
