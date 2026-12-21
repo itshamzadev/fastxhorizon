@@ -9,7 +9,7 @@ const me = { user: { name: 'Ali', email: 'ali@example.test', emailVerified: true
 jest.mock('../pages/seller/sellerContext', () => ({ useSeller: () => ({ me: mockMe(), reload: jest.fn() }) }));
 function mockMe() { return me; }
 jest.mock('../services/apiClient', () => ({ apiClient: { get: jest.fn() } }));
-jest.mock('../services/marketplace', () => ({ ...jest.requireActual('../services/marketplace'), useMarketplaceInfo: () => ({ sellerRegistrationEnabled: true, commissionPercent: 7 }), sellerApi: { get: jest.fn(), put: jest.fn() } }));
+jest.mock('../services/marketplace', () => ({ ...jest.requireActual('../services/marketplace'), useMarketplaceInfo: () => ({ sellerRegistrationEnabled: true, commissionPercent: 10 }), sellerApi: { get: jest.fn(), put: jest.fn() } }));
 
 const types = [{ key: 'local_shopkeeper', label: 'Local shopkeeper', group: 'individual', description: '', documents: [] }, { key: 'sole_proprietorship', label: 'Sole proprietorship', group: 'sole_proprietorship', description: '', documents: [] }];
 const open = async sellerType => {

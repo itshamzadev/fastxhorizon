@@ -433,7 +433,7 @@ run('Marketplace (isolated database)', () => {
       expect(await db().collection('marketplaceaudits').countDocuments({ action: 'seller_document_viewed', targetId: String(docA._id) })).toBe(1);
     });
 
-    test('16-19 multi-vendor cart: one order, split per seller, 0 % official and 7 % third-party commission', async () => {
+    test('16-19 multi-vendor cart: one order, split per seller, 0 % official and 10 % third-party commission', async () => {
       productB = await sellerPublishedProduct(sellerB, { name: 'Corporate Cotton Shirt', price: 2500, stock: 4 });
       officialProduct = await Product.create({ name: 'Official Chiffon', description: 'Official', price: 3000, stock: 10, image: '/media/products/z.webp', category: 'Clothing', status: 'active' });
       const { token } = await customer('buyer1@fxh.test');
@@ -449,13 +449,13 @@ run('Marketplace (isolated database)', () => {
       expect(subs[0]).toMatchObject({ merchantKind: 'official', commissionMinor: 0, itemsGrossMinor: 300000 });
       const a = subs.find((s) => String(s.merchantId) === String(sellerA.merchant._id));
       const b = subs.find((s) => String(s.merchantId) === String(sellerB.merchant._id));
-      expect(a).toMatchObject({ itemsGrossMinor: 200000, commissionMinor: 14000, sellerNetMinor: 186000, status: 'confirmed' });
-      expect(b).toMatchObject({ itemsGrossMinor: 250000, commissionMinor: 17500, sellerNetMinor: 232500 });
-      expect(a.lines[0]).toMatchObject({ commissionBps: 700, stockReserved: true });
+      expect(a).toMatchObject({ itemsGrossMinor: 200000, commissionMinor: 20000, sellerNetMinor: 180000, status: 'confirmed' });
+      expect(b).toMatchObject({ itemsGrossMinor: 250000, commissionMinor: 25000, sellerNetMinor: 225000 });
+      expect(a.lines[0]).toMatchObject({ commissionBps: 1000, stockReserved: true });
       expect(a.shipTo.address).toContain('Lahore');
     }, 60_000);
 
-    test('COD checkout needs an account; a PKR 1,000 seller sale gives PKR 70 commission and PKR 930 to the seller', async () => {
+    test('COD checkout needs an account; a PKR 1,000 seller sale gives PKR 100 commission and PKR 900 to the seller', async () => {
       const thousand = await sellerPublishedProduct(sellerA, { name: 'Account Test Kurta', price: 1000, stock: 3 });
       const { user, token } = await customer('buyer-account@fxh.test');
       const key = `account-${crypto.randomUUID()}`;
@@ -468,7 +468,7 @@ run('Marketplace (isolated database)', () => {
       const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
       expect(order).toMatchObject({ userId: user._id, paymentMethod: 'cod', paymentStatus: 'pending' });
       const sub = await SellerOrder.findOne({ parentOrderId: order._id }).lean();
-      expect(sub).toMatchObject({ merchantKind: 'third_party', itemsGrossMinor: 100000, commissionMinor: 7000, sellerNetMinor: 93000, paymentVerified: false });
+      expect(sub).toMatchObject({ merchantKind: 'third_party', itemsGrossMinor: 100000, commissionMinor: 10000, sellerNetMinor: 90000, paymentVerified: false });
       expect((await Product.findById(thousand._id).lean()).stock).toBe(2);
       // A retry with the same key returns the same order and reserves nothing more.
       const again = ok(await request(app).post('/api/checkout/create-order').set('x-auth-token', token).send(body), 200);
@@ -502,19 +502,19 @@ run('Marketplace (isolated database)', () => {
       expect((await SellerOrder.findById(subB._id).lean()).status).toBe('confirmed'); // independent
       const entries = await LedgerEntry.find({ sellerOrderId: sub._id }).lean();
       expect(entries.filter((e) => e.type === 'sale')[0].amountMinor).toBe(200000);
-      expect(entries.filter((e) => e.type === 'commission')[0].amountMinor).toBe(-14000);
+      expect(entries.filter((e) => e.type === 'commission')[0].amountMinor).toBe(-20000);
       // Not released before COD cash is reconciled.
       ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie));
-      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ pending: 186000, available: 0 });
+      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ pending: 180000, available: 0 });
       const parent = await Order.findById(sub.parentOrderId).lean();
       expect((await request(app).post(`/api/admin/marketplace/parent-orders/${parent.orderNumber}/cod-received`).set('Cookie', adminCookie).send({ reference: 'MP-REM-1', receivedAmount: 1 })).status).toBe(400);
       ok(await request(app).post(`/api/admin/marketplace/parent-orders/${parent.orderNumber}/cod-received`).set('Cookie', adminCookie).send({ reference: 'MP-REM-1', receivedAmount: parent.total }));
       ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie));
       ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie)); // second run: no double release
-      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ pending: 0, available: 186000 });
+      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ pending: 0, available: 180000 });
       // Replaying the delivery event does not credit twice.
       await require('../services/marketplace/ledger').recordDeliveredEarnings(sub._id);
-      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances.available).toBe(186000);
+      expect(ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances.available).toBe(180000);
     }, 60_000);
 
     test('24-26 partial and full refunds reverse commission proportionally, restock once and are idempotent', async () => {
@@ -523,14 +523,14 @@ run('Marketplace (isolated database)', () => {
       const stockBefore = (await Product.findById(line.productId).lean()).stock;
       const refund = (body) => request(app).post(`/api/admin/marketplace/orders/${sub._id}/refund`).set('Cookie', adminCookie).send({ lineId: String(line._id), ...body });
       const partial = ok(await refund({ quantity: 1, amount: 500, restock: true, reference: 'RF-1' })).body.data;
-      expect(partial).toMatchObject({ commissionReversedMinor: 3500, restocked: 1 });
+      expect(partial).toMatchObject({ commissionReversedMinor: 5000, restocked: 1 });
       const replay = ok(await refund({ quantity: 1, amount: 500, restock: true, reference: 'RF-1' })).body.data;
       expect(replay.replay).toBe(true);
       expect((await Product.findById(line.productId).lean()).stock).toBe(stockBefore + 1);
       expect((await refund({ quantity: 1, amount: 2000, reference: 'RF-2' })).status).toBe(409); // more than remains
       ok(await refund({ quantity: 1, amount: 1500, restock: true, reference: 'RF-3' }));
       const balances = ok(await sellerA.api('get', '/api/seller/finance/summary')).body.data.balances;
-      expect(balances.available).toBe(0); // 1860 - 2000 refunded + 140 commission returned
+      expect(balances.available).toBe(0); // 1800 - 2000 refunded + 200 commission returned
       expect((await Product.findById(line.productId).lean()).stock).toBe(stockBefore + 2);
       expect((await refund({ quantity: 0, amount: 1, reference: 'RF-4' })).status).toBe(409);
     }, 30_000);
@@ -541,7 +541,7 @@ run('Marketplace (isolated database)', () => {
       ok(await sellerB.api('post', `/api/seller/orders/${subB._id}/status`).send({ status: 'shipped', shipment: { courierName: 'Leopards', trackingNumber: 'LP1' } }));
       ok(await sellerB.api('post', `/api/seller/orders/${subB._id}/status`).send({ status: 'delivered' }));
       ok(await request(app).post('/api/admin/marketplace/finance/release-due').set('Cookie', adminCookie));
-      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances.available).toBe(232500);
+      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances.available).toBe(225000);
       expect((await sellerB.api('post', '/api/seller/withdrawals').send({ amount: 3000, idempotencyKey: 'wd-too-much-1' })).status).toBe(409);
       const [w1, w2] = await Promise.all([
         sellerB.api('post', '/api/seller/withdrawals').send({ amount: 1000, idempotencyKey: 'wd-key-0001' }),
@@ -551,13 +551,13 @@ run('Marketplace (isolated database)', () => {
       const created = w1.status === 201 ? w1 : w2;
       const replay = ok(await sellerB.api('post', '/api/seller/withdrawals').send({ amount: 1000, idempotencyKey: created.status === w1.status ? 'wd-key-0001' : 'wd-key-0002' }));
       expect(replay.body.replay).toBe(true);
-      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ available: 132500, reserved: 100000 });
+      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ available: 125000, reserved: 100000 });
       const id = created.body.data.id;
       expect((await request(app).post(`/api/admin/marketplace/withdrawals/${id}/paid`).set('Cookie', adminCookie).send({})).status).toBe(400);
       ok(await request(app).post(`/api/admin/marketplace/withdrawals/${id}/approve`).set('Cookie', adminCookie));
       ok(await request(app).post(`/api/admin/marketplace/withdrawals/${id}/paid`).set('Cookie', adminCookie).send({ transactionReference: 'IBFT-778899' }));
       expect((await request(app).post(`/api/admin/marketplace/withdrawals/${id}/paid`).set('Cookie', adminCookie).send({ transactionReference: 'IBFT-778899' })).status).toBe(409);
-      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ available: 132500, reserved: 0, paid_out: 100000 });
+      expect(ok(await sellerB.api('get', '/api/seller/finance/summary')).body.data.balances).toMatchObject({ available: 125000, reserved: 0, paid_out: 100000 });
       expect((await LedgerEntry.updateOne({ merchantId: sellerB.merchant._id }, { $set: { amountMinor: 1 } }).catch((e) => e)).message).toBe('LEDGER_IMMUTABLE');
     }, 60_000);
 
@@ -620,26 +620,26 @@ run('Marketplace (isolated database)', () => {
       ok(await request(app).get(`/api/products/${productA._id}`));
     }, 30_000);
 
-    test('legacy admin order endpoint refuses marketplace orders; the 7 % commission is fixed', async () => {
+    test('legacy admin order endpoint refuses marketplace orders; the 10 % commission is fixed', async () => {
       const order = await Order.findOne({ marketplace: true }).lean();
       expect((await request(app).patch(`/api/admin/orders/${order._id}`).set('Cookie', adminCookie).send({ status: 'cancelled' })).status).toBe(409);
       const before = await SellerOrder.findOne({ parentOrderId: order._id, merchantKind: 'third_party' }).lean();
-      expect((await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ commissionBps: 1000, confirmCommissionChange: true })).status).toBe(400);
+      expect((await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ commissionBps: 700, confirmCommissionChange: true })).status).toBe(400);
       // A different value stored directly in the database is ignored as well.
       await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { commissionBps: 1500 } });
       require('../services/marketplace/settings').invalidate();
-      expect(await require('../services/marketplace/settings').commissionBps()).toBe(700);
+      expect(await require('../services/marketplace/settings').commissionBps()).toBe(1000);
       expect((await SellerOrder.findById(before._id).lean()).commissionMinor).toBe(before.commissionMinor);
-      expect(before.lines.every((line) => line.commissionBps === 700 && line.commissionMinor === money.commissionOf(line.grossMinor, 700) && line.sellerNetMinor === line.grossMinor - line.commissionMinor)).toBe(true);
-      await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { commissionBps: 700 } });
+      expect(before.lines.every((line) => line.commissionBps === 1000 && line.commissionMinor === money.commissionOf(line.grossMinor, 1000) && line.sellerNetMinor === line.grossMinor - line.commissionMinor)).toBe(true);
+      await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { commissionBps: 1000 } });
     });
   });
 });
 
 describe('Marketplace money (integer paisa)', () => {
-  test('7 % of PKR 1,000 is PKR 70; 0 % official', () => {
-    expect(money.commissionOf(money.toMinor(1000), 700)).toBe(7000);
-    expect(money.toMinor(1000) - money.commissionOf(money.toMinor(1000), 700)).toBe(93000);
+  test('10 % of PKR 1,000 is PKR 100; 0 % official', () => {
+    expect(money.commissionOf(money.toMinor(1000), 1000)).toBe(10000);
+    expect(money.toMinor(1000) - money.commissionOf(money.toMinor(1000), 1000)).toBe(90000);
     expect(money.commissionOf(money.toMinor(1000), 0)).toBe(0);
   });
   test('rounding is half-up on paisa and never uses floats for results', () => {

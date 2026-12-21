@@ -64,7 +64,7 @@ describe('marketplace storefront components', () => {
 
 describe('Become a Seller page', () => {
   it('says registration is closed while the feature flags are off', async () => {
-    apiClient.get.mockResolvedValue({ data: { data: { marketplaceEnabled: false, sellerRegistrationEnabled: false, commissionPercent: 7, settlementHoldDays: 14, sellerTypes: [] } } });
+    apiClient.get.mockResolvedValue({ data: { data: { marketplaceEnabled: false, sellerRegistrationEnabled: false, commissionPercent: 10, settlementHoldDays: 14, sellerTypes: [] } } });
     wrap(<BecomeSeller />);
     expect(await screen.findByText(/Seller registration is not open yet/i)).toBeInTheDocument();
     expect(screen.queryByText(/Start your application/i)).not.toBeInTheDocument();

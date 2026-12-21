@@ -129,8 +129,8 @@ router.patch('/settings', superAdmin, async (req, res, next) => {
     if (body.flags && typeof body.flags === 'object') {
       for (const key of settingsService.FLAG_KEYS) if (typeof body.flags[key] === 'boolean') set[`flags.${key}`] = body.flags[key];
     }
-    // The platform commission is fixed at 7 % (see services/marketplace/settings.js).
-    if (body.commissionBps !== undefined && Number(body.commissionBps) !== settingsService.PLATFORM_COMMISSION_BPS) errors.commissionBps = 'The FASTXHORIZON commission is fixed at 7 % and cannot be changed here.';
+    // The platform commission is fixed at 10 % (see services/marketplace/settings.js).
+    if (body.commissionBps !== undefined && Number(body.commissionBps) !== settingsService.PLATFORM_COMMISSION_BPS) errors.commissionBps = 'The FASTXHORIZON commission is fixed at 10 % and cannot be changed here.';
     if (body.settlementHoldDays !== undefined) { const days = Number(body.settlementHoldDays); if (!Number.isInteger(days) || days < 0 || days > 90) errors.settlementHoldDays = '0–90 days.'; else set.settlementHoldDays = days; }
     if (body.minimumWithdrawal !== undefined) { const minor = toMinor(Number(body.minimumWithdrawal) || 0); set.minimumWithdrawalMinor = minor; }
     for (const key of ['priceChangeRequiresReview', 'requireVerifiedEmailForSellers']) if (typeof body[key] === 'boolean') set[key] = body[key];

@@ -16,8 +16,8 @@ const MarketplaceSettingSchema = new mongoose.Schema({
     settlementProcessingEnabled: { type: Boolean, default: false },
     thirdPartyPaymentCollectionEnabled: { type: Boolean, default: false },
   },
-  // Fixed marketplace commission for every third-party category: 700 bps = 7 %.
-  commissionBps: { type: Number, min: 0, max: 10000, default: 700 },
+  // Fixed marketplace commission for every third-party category: 1000 bps = 10 %.
+  commissionBps: { type: Number, min: 0, max: 10000, default: 1000 },
   // Days after verified delivery before earnings move to "available". No
   // approved business policy exists yet, so this is a configurable default.
   settlementHoldDays: { type: Number, min: 0, max: 90, default: 14 },

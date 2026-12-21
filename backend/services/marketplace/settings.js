@@ -72,11 +72,11 @@ async function isEnabled(flag) {
 
 /**
  * FASTXHORIZON's platform commission on third-party seller sales is a fixed
- * 7 % of the item price (700 basis points). It is a business rule, not a
+ * 10 % of the item price (1000 basis points). It is a business rule, not a
  * setting: a value stored in the database is ignored. Each seller order line
  * snapshots the rate, so past orders keep the rate they were placed with.
  */
-const PLATFORM_COMMISSION_BPS = 700;
+const PLATFORM_COMMISSION_BPS = 1000;
 
 async function commissionBps() {
   return PLATFORM_COMMISSION_BPS;

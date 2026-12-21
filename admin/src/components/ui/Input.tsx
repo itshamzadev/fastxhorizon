@@ -158,15 +158,12 @@ export interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Checkbox({ label, className, id, ...rest }: CheckboxProps) {
   const inputId = id ?? rest.name ?? undefined
   return (
-    <span className={cn('checkbox', className)}>
+    // One label around everything, so a click on the drawn box ticks it too.
+    <label className={cn('checkbox', className)}>
       <input id={inputId} type="checkbox" className="checkbox__input" {...rest} />
       <span className="checkbox__box" aria-hidden="true" />
-      {label && (
-        <label className="checkbox__label" htmlFor={inputId}>
-          {label}
-        </label>
-      )}
-    </span>
+      {label && <span className="checkbox__label">{label}</span>}
+    </label>
   )
 }
 
