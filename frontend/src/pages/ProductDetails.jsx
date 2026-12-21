@@ -27,7 +27,7 @@ import { getCustomerToken } from '../services/wishlist';
 import { getValidDiscount } from '../utils/pricing';
 import { displayOptionValue } from '../utils/productRequest';
 import { categoryKey, isPackshot } from '../utils/catalog';
-import { CopyButton } from '../components/payments/ManualPayment';
+import { CopyButton } from '../components/CopyButton';
 import { SoldBy } from '../components/marketplace/SellerBits';
 import CustomDesignPicker from '../components/CustomDesignPicker';
 import { downloadProductImages } from '../utils/downloadImages';

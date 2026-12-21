@@ -10,6 +10,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { formatPrice } from '../utils/currency';
 import { responsiveMediaProps, resolveMediaUrl } from '../utils/media';
 import { getValidDiscount } from '../utils/pricing';
+import { CopyButton } from './CopyButton';
 import { CardSeller } from './marketplace/SellerBits';
 import { availabilityLabel, isOrderable, isPackshot, productImage } from '../utils/catalog';
 
@@ -70,7 +71,8 @@ export default function ProductCard({ product, addToCart, priority = false }) {
           {inStock && discountPercent > 0 && <span className="fx-badge fx-badge--sale">-{discountPercent}%</span>}
         </div>
         <Tooltip title={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'} arrow>
-          <span>
+          {/* A tap while the heart is saving lands on this wrapper: it must not open the product. */}
+          <span onClick={event => event.stopPropagation()}>
             <IconButton className={`fx-card__wish${wishlisted ? ' fx-card__wish--on' : ''}`} aria-label={wishlisted ? `Remove ${name} from wishlist` : `Add ${name} to wishlist`} aria-pressed={wishlisted} disabled={!canonicalId || wishlistIsPending} onClick={handleWishlistToggle}>
               {wishlisted ? <FavoriteRoundedIcon sx={{ fontSize: 18 }} /> : <FavoriteBorderRoundedIcon sx={{ fontSize: 18 }} />}
             </IconButton>
@@ -84,7 +86,6 @@ export default function ProductCard({ product, addToCart, priority = false }) {
         {brand && <span className="fx-card__brand">{brand}</span>}
         <h3 className="fx-card__name">{name}</h3>
         <CardSeller seller={product?.seller} />
-        {product?.sku && <span className="fx-card__sku" title="Product code">SKU {product.sku}</span>}
         {reviewCount > 0 && <span className="fx-card__rating"><Rating name={`rating-${canonicalId}`} value={ratingValue} precision={0.1} readOnly size="small" sx={{ color: 'var(--fx-accent)', fontSize: '0.8rem' }} />{ratingValue.toFixed(1)} ({reviewCount})</span>}
         <div className="fx-card__price">
           <strong>{formatPrice(safePrice)}</strong>
@@ -93,6 +94,7 @@ export default function ProductCard({ product, addToCart, priority = false }) {
         <div className="fx-card__meta">
           <span className={`fx-status fx-status--${status.tone}`}>{status.text}</span>
         </div>
+        {product?.sku && <div className="fx-card__sku"><span>SKU <code>{product.sku}</code></span><CopyButton value={product.sku} label={`SKU ${product.sku}`} title="Copy SKU" /></div>}
       </div>
     </article>
   );
