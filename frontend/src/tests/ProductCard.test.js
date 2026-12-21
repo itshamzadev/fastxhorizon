@@ -46,3 +46,10 @@ test('a product without a SKU has no copy button', () => {
   card();
   expect(screen.queryByRole('button', { name: /copy sku/i })).toBeNull();
 });
+
+test('the card lists variants and marks the sold-out ones', () => {
+  card({}, { ...product, variants: [{ id: 'a', stock: 2, options: { color: 'Teal' } }, { id: 'b', stock: 0, options: { color: 'Maroon' } }] });
+  expect(screen.getByText('Teal')).not.toHaveClass('is-off');
+  expect(screen.getByText('Maroon')).toHaveClass('is-off');
+  expect(screen.getByText('Maroon')).toHaveTextContent('Maroon (sold out)');
+});

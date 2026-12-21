@@ -1,4 +1,4 @@
-import { isAvailabilityBased, isSupplierBased } from './catalog';
+import { isAvailabilityBased, isOrderable, isSupplierBased } from './catalog';
 
 const count = value => Math.max(0, Math.floor(Number(value) || 0));
 const hasCount = item => !isAvailabilityBased(item) && !isSupplierBased(item);
@@ -25,4 +25,17 @@ export function stockSummaryText(product) {
     pieces === null ? '' : `Stock: ${pieces} ${pieces === 1 ? 'pc' : 'pcs'}`,
     variants ? `${variants} ${variants === 1 ? 'variant' : 'variants'}` : '',
   ].filter(Boolean).join(' · ');
+}
+
+/** Named options for display. One is available only while its product is too. */
+export function variantChips(product) {
+  const productAvailable = isOrderable(product);
+  return (Array.isArray(product?.variants) ? product.variants : [])
+    .filter(option => option.enabled !== false)
+    .map((option, index) => ({
+      key: String(option.id || option._id || index),
+      label: Object.values(option.options || {}).map(value => String(value ?? '').trim()).filter(Boolean).join(' / '),
+      available: productAvailable && isOrderable(option),
+    }))
+    .filter(chip => chip.label);
 }

@@ -314,6 +314,9 @@ main.fx-main { min-height: 60vh; }
 .fx-card__quick button:disabled { cursor: default; color: var(--fx-subtle); background: rgba(255, 255, 255, .9); }
 .fx-card__body { padding: 14px 2px 0; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .fx-card__stock { font-size: 12px; font-weight: 600; color: var(--fx-ink); }
+.fx-card__variants { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fx-card__variants li { position: relative; max-width: 100%; padding: 2px 8px; border: 1px solid var(--fx-line-strong); border-radius: 999px; background: var(--fx-surface); color: var(--fx-ink); font-size: 11px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.fx-card__variants li.is-off { border-style: dashed; background: var(--fx-canvas); color: var(--fx-muted); font-weight: 500; text-decoration: line-through; opacity: .6; }
 .fx-card__sku { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 11.5px; color: var(--fx-muted); cursor: default; }
 .fx-card__sku code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; color: var(--fx-ink); overflow-wrap: anywhere; user-select: all; }
 .fx-card__sku .fx-copy { padding: 3px 9px; font-size: 11px; }
