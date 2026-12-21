@@ -3,7 +3,10 @@ import { createSession } from './session.js';
 
 const native = Capacitor.isNativePlatform();
 // VITE_API_URL is for test builds only.
-const BASE = native ? `${import.meta.env.VITE_API_URL || 'https://api.fastxhorizon.com'}/api/mobile` : '/api/mobile';
+const SERVER = native ? import.meta.env.VITE_API_URL || 'https://api.fastxhorizon.com' : '';
+const BASE = `${SERVER}/api/mobile`;
+/** Full address of a picture the server names by its path. */
+export const picture = (path) => (path?.startsWith('/') ? SERVER + path : path);
 
 // Android: values encrypted with a key held by the Android Keystore.
 const SecureStore = registerPlugin('SecureStore');

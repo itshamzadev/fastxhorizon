@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { get, picture } from './api.js';
+import { money, words } from './text.js';
 
 const LONG_SIDE = 1280;
 
@@ -32,6 +34,45 @@ function pixels(source, width, height, limit) {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+/** The product behind a number, always fetched fresh from the server. */
+function Piece({ number }) {
+  const [piece, setPiece] = useState(null);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setError(null);
+    get(`/units/${number}`).then((result) => { if (current) setPiece(result.data); }, (problem) => { if (current) setError(problem); });
+    return () => { current = false; };
+  }, [number, attempt]);
+  if (error) {
+    const known = error.code.startsWith('unit_') || error.status === 403;
+    return (
+      <div className="card center" role="alert">
+        <p>{error.status === 404 && !known ? 'The server does not know product codes yet. It needs the new backend.' : error.message}</p>
+        {!known && <button className="button" onClick={() => setAttempt(attempt + 1)}>Try again</button>}
+      </div>
+    );
+  }
+  if (!piece) return <p className="center muted">Loading product…</p>;
+  const { product } = piece;
+  const stock = product.stock === null ? words(product.availability) : `${product.stock} in stock`;
+  return (
+    <section className="card piece">
+      {product.image && <img src={picture(product.image)} alt="" />}
+      <div>
+        <h2>{product.sku}</h2>
+        <p><b>{product.name}</b></p>
+        {(product.brand || product.option) && <p className="muted">{[product.brand, product.option].filter(Boolean).join(' · ')}</p>}
+        <p className="amount"><strong>{money(product.price)}</strong>{product.originalPrice && <s>{money(product.originalPrice)}</s>}</p>
+        <p><span className={`tag ${product.stock === 0 || product.availability === 'OUT_OF_STOCK' ? 'cancelled' : 'delivered'}`}>{stock}</span></p>
+        {piece.status !== 'AVAILABLE' && <p className="error">This piece: {words(piece.status)}</p>}
+        {!product.onWebsite && <p className="error">Not shown on the website</p>}
+      </div>
+    </section>
+  );
+}
+
 function cameraMessage(error) {
   if (error?.name === 'NotAllowedError') return 'Camera permission is off. Allow it in Android Settings → Apps → FASTXHORIZON Admin → Permissions.';
   if (error?.name === 'NotFoundError') return 'No camera was found on this device.';
@@ -52,6 +93,8 @@ export default function Scanner() {
   const [result, setResult] = useState(null);
   const [recent, setRecent] = useState([]);
   const [busy, setBusy] = useState(false);
+
+  const [typed, setTyped] = useState('');
 
   const found = useCallback((code) => {
     navigator.vibrate?.(60);
@@ -127,27 +170,31 @@ export default function Scanner() {
 
   return (
     <div className="scanner">
-      <div className="camera">
+      <div className={`camera ${result ? 'done' : ''}`}>
         {running && !error && <><video ref={video} poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" muted playsInline /><div className="frame"><i /><i /><i /><i /></div><p className="hint">Hold the code inside the frame</p></>}
         {error && <div className="camera-message"><p>{error}</p><button className="button light" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>}
         {result && (
           <div className="found" role="status">
-            <span className="tick">✓</span>
-            <small>FXH Code number</small>
-            <strong>{result.id}</strong>
-            <p>{result.corrected + result.erasures === 0 ? 'Read without errors' : `Read correctly, ${result.corrected + result.erasures} damaged dots repaired`} · level L{result.level}</p>
-            <p className="muted-light">Test version: this number is not linked to a product yet.</p>
+            <p><span className="tick">✓</span> FXH Code <strong>{result.id}</strong></p>
+            {result.corrected + result.erasures > 0 && <p className="muted-light">{result.corrected + result.erasures} damaged dots repaired</p>}
             <button className="button gold" onClick={() => setResult(null)}>Scan next</button>
           </div>
         )}
       </div>
+      {result && <Piece key={result.id} number={result.id} />}
       <div className="tools">
         {features.torch && running && <button className={`button ${torch ? 'gold' : 'light'}`} onClick={toggleTorch} aria-pressed={torch}>Flash {torch ? 'on' : 'off'}</button>}
         <label className="button light">{busy ? 'Reading…' : 'Choose photo'}<input type="file" accept="image/*" hidden disabled={busy} onChange={choosePhoto} /></label>
       </div>
       {features.zoom && running && <label className="zoom">Zoom<input type="range" min={features.zoom.min} max={features.zoom.max} step="0.1" value={zoom} onChange={changeZoom} /></label>}
       {notice && <p className="notice" role="alert">{notice}</p>}
-      {recent.length > 0 && <section className="card"><h2>Scanned now</h2><ul className="plain">{recent.map((item) => <li key={item.id}><b>{item.id}</b><span>{item.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>)}</ul></section>}
+      {!result && (
+        <form className="tools" onSubmit={(event) => { event.preventDefault(); setTyped(''); found({ id: Number(typed), corrected: 0, erasures: 0 }); }}>
+          <input inputMode="numeric" pattern="[0-9]{1,10}" required placeholder="Or type the tag number" aria-label="Tag number" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <button className="button">Find</button>
+        </form>
+      )}
+      {recent.length > 0 && <section className="card"><h2>Scanned now</h2><ul className="plain">{recent.map((item) => <li key={item.id}><button className="back" onClick={() => setResult(item)}>{item.id}</button><span>{item.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>)}</ul></section>}
     </div>
   );
 }

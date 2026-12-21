@@ -11,6 +11,7 @@ export default defineConfig({
   worker: { format: 'es' },
   server: {
     proxy: {
+      '/media': process.env.FXH_API || 'http://127.0.0.1:5000',
       '/api': {
         target: process.env.FXH_API || 'http://127.0.0.1:5000',
         configure: (proxy) => proxy.on('proxyReq', (request) => request.removeHeader('origin')),

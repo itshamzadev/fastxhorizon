@@ -67,6 +67,36 @@ suite('admin app sign-in', () => {
     expect((await refresh(first)).status).toBe(401); // old tokens are dead once the new one is used
   });
 
+  test('a scanned code shows its product, only to a signed-in administrator, and leaves stock alone', async () => {
+    const Product = require('../models/product'); const Unit = require('../models/productUnit');
+    const tags = require('../config/printed-tags.json');
+    const [tag, other] = tags;
+    const variantId = new mongoose.Types.ObjectId(tag.variantId);
+    await Product.collection.insertOne({ _id: new mongoose.Types.ObjectId(tag.productId), name: 'Suit', brand: 'B', sku: 'OLD-SKU', price: 3000, compareAtPrice: 3700, stock: 1, inventoryMode: 'NUMERIC', status: 'active', image: '/media/a.webp', variants: [{ _id: variantId, sku: 'OLD-SKU', price: 3000, compareAtPrice: 3700, stock: 1, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK', enabled: true, options: { Color: 'Red' }, images: [] }] });
+    const { accessToken } = (await login({ mfaCode: mfaCode() })).body;
+    const scan = (number, token = accessToken) => request(app).get(`/api/mobile/units/${number}`).set('Authorization', `Bearer ${token}`);
+    expect((await scan(tag.first, 'none')).status).toBe(401);
+    const results = await Promise.all([1, 2, 3].map(() => scan(tag.first)));
+    for (const { status, body } of results) {
+      expect(status).toBe(200);
+      expect(body.data).toMatchObject({ number: tag.first, status: 'AVAILABLE', product: { name: 'Suit', sku: 'OLD-SKU', option: 'Red', price: 3000, originalPrice: 3700, stock: 1, onWebsite: true } });
+    }
+    expect(await Unit.countDocuments()).toBe(1);
+    // A renamed SKU and a new price show on the same tag.
+    await Product.collection.updateOne({}, { $set: { 'variants.0.sku': 'NEW-SKU', 'variants.0.price': 2500 } });
+    expect((await scan(tag.first)).body.data.product).toMatchObject({ sku: 'NEW-SKU', price: 2500, stock: 1 });
+    expect((await scan(other.first)).body).toMatchObject({ code: 'unit_product_missing', message: expect.stringContaining(other.sku) });
+    expect((await scan(20261221)).body.code).toBe('unit_unknown');
+    for (const bad of ['0', 'abc', '4294967296', '1.5']) expect((await scan(bad)).status).toBe(422);
+    await Admin.updateOne({}, { $set: { role: 'admin', permissions: ['orders.read'] } });
+    expect((await scan(tag.first)).status).toBe(403);
+  });
+
+  test('printed tag numbers never overlap', () => {
+    const numbers = require('../config/printed-tags.json').flatMap((tag) => Array.from({ length: tag.pieces }, (_, i) => tag.first + i));
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
   test('sign out and suspension end the session', async () => {
     const token = (await login({ mfaCode: mfaCode() })).body.refreshToken;
     await Admin.updateOne({}, { $set: { status: 'suspended' } });

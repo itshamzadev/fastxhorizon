@@ -10,6 +10,7 @@ const AdminDevice = require('../models/adminDevice');
 const AdminNotification = require('../models/adminNotification');
 const Order = require('../models/order');
 const AdminAuditLog = require('../models/adminAuditLog');
+const { UnitError, findUnit } = require('../services/productUnits');
 const { consumeRecoveryCode, publicAdmin, decryptSecret, verifyTotp } = require('../services/adminSecurity');
 const sharedRateLimit = require('../services/sharedRateLimit');
 const { hashToken, hasAdminPermission } = require('../middleware/adminAuth');
@@ -83,6 +84,15 @@ router.get('/orders', requireMobileSession, requireMobilePermission('orders.read
 router.get('/orders/stats', requireMobileSession, requireMobilePermission('orders.read'), async (req, res, next) => { try { const [total, pending, processing, shipped, delivered, cancelled] = await Promise.all([Order.countDocuments(), Order.countDocuments({ statusIndex: 0 }), Order.countDocuments({ statusIndex: { $gt: 0, $lt: 5 } }), Order.countDocuments({ statusIndex: { $gte: 5, $lt: 9 } }), Order.countDocuments({ statusIndex: { $gte: 9 } }), Order.countDocuments({ statusIndex: -1 })]); return res.json({ data: { total, pending, processing, shipped, delivered, cancelled } }); } catch (error) { return next(error); } });
 router.get('/orders/:id', requireMobileSession, requireMobilePermission('orders.read'), async (req, res, next) => { try { const order = await Order.findById(req.params.id).lean(); return order ? res.json({ data: orderView(order) }) : res.status(404).json({ code: 'not_found', message: 'Order not found.' }); } catch (error) { return next(error); } });
 router.patch('/orders/:id', requireMobileSession, requireMobilePermission('orders.manage'), async (req, res, next) => { try { const allowed = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']; if (!allowed.includes(req.body?.status)) return res.status(422).json({ code: 'validation_error', message: 'Invalid order status.' }); const order = await Order.findById(req.params.id); if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' }); const current = orderStatus(order); const ranks = { pending: 0, processing: 1, shipped: 2, delivered: 3 }; if (req.body.status !== 'cancelled' && current !== 'cancelled' && ranks[req.body.status] < ranks[current]) return res.status(409).json({ code: 'conflict', message: 'Order status can only move forward.' }); order.statusIndex = req.body.status === 'cancelled' ? -1 : req.body.status === 'pending' ? 0 : req.body.status === 'processing' ? Math.max(order.statusIndex, 1) : req.body.status === 'shipped' ? Math.max(order.statusIndex, 6) : Math.max(order.statusIndex, 9); await order.save(); return res.json({ data: orderView(order) }); } catch (error) { return next(error); } });
+
+// Product behind a scanned FXH Code. Scanning never changes stock.
+router.get('/units/:number', requireMobileSession, requireMobilePermission('products.read'), async (req, res, next) => {
+  const number = Number(req.params.number);
+  if (!/^\d{1,10}$/.test(req.params.number) || number < 1 || number > 0xffffffff) return res.status(422).json({ code: 'validation_error', message: 'Enter the number printed on the tag.' });
+  try { return res.json({ data: await findUnit(number) }); } catch (error) {
+    return error instanceof UnitError ? res.status(error.status).json({ code: error.code, message: error.message }) : next(error);
+  }
+});
 
 router.post('/devices/register', requireMobileSession, [check('deviceId').isString().isLength({ min: 8, max: 160 }), check('fcmToken').isString().isLength({ min: 20 })], async (req, res) => { if (validationError(req, res)) return; const device = await AdminDevice.findOneAndUpdate({ adminId: req.admin._id, deviceId: req.body.deviceId }, { $set: { fcmToken: req.body.fcmToken, deviceName: String(req.body.deviceName || 'Android device').slice(0, 160), platform: 'android', enabled: true, lastSeenAt: new Date() } }, { upsert: true, new: true, setDefaultsOnInsert: true }); return res.json({ data: { id: String(device._id), enabled: device.enabled } }); });
 router.delete('/devices/:deviceId', requireMobileSession, async (req, res) => { await AdminDevice.deleteOne({ adminId: req.admin._id, deviceId: req.params.deviceId }); return res.status(204).send(); });
