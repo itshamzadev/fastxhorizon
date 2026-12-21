@@ -1,5 +1,6 @@
 /**
- * Price tags for the pieces of sku-stock.txt: 3 x 7 tags of 63.5 x 38.1 mm on A4.
+ * Price tags for the pieces of sku-stock.txt: 3 x 6 tags of 63.5 x 38.1 mm on A4,
+ * 4 mm apart so each one can be cut out on its own.
  *
  *   node fxh-code/scripts/make-tags.mjs
  *
@@ -46,12 +47,12 @@ function pdf(name, html) {
 
 const tag = ({ number, sku, original, price }) => `<div class="tag"><b class="sku">${escape(sku)}</b>${toSvg(number, { widthMm: 54 })}<div class="price">${original === '-' ? '' : `<s>${rupees(original)}</s>`}<strong>${rupees(price)}</strong></div><small>${number}</small></div>`;
 const sheets = [];
-for (let i = 0; i < pieces.length; i += 21) sheets.push(`<div class="sheet">${pieces.slice(i, i + 21).map(tag).join('')}</div>`);
+for (let i = 0; i < pieces.length; i += 18) sheets.push(`<div class="sheet">${pieces.slice(i, i + 18).map(tag).join('')}</div>`);
 pdf('fxh-tags-A4', `<style>
 @page { size: A4; margin: 0 } body { margin: 0; font-family: Arial, sans-serif; color: #000 }
-.sheet { box-sizing: border-box; width: 210mm; height: 296.9mm; padding: 15.15mm 9.75mm 0; display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 38.1mm; align-content: start; break-after: page }
+.sheet { box-sizing: border-box; width: 210mm; height: 296.9mm; padding: 24.15mm 5.75mm 0; display: grid; grid-template-columns: repeat(3, 63.5mm); grid-auto-rows: 38.1mm; gap: 4mm; align-content: start; break-after: page }
 .sheet:last-child { break-after: auto }
-.tag { position: relative; box-sizing: border-box; border: .1mm dashed #bbb; display: flex; flex-direction: column; align-items: center; justify-content: center }
+.tag { position: relative; box-sizing: border-box; border: .25mm dashed #777; display: flex; flex-direction: column; align-items: center; justify-content: center }
 .tag svg { display: block } .sku { font-size: 8.5pt } .price { display: flex; align-items: baseline; gap: 2.5mm }
 .price s { font-size: 9pt } .price strong { font-size: 15pt; line-height: 1 } small { position: absolute; right: 2mm; bottom: 1.2mm; font-size: 6pt }
 </style>${sheets.join('')}`);
