@@ -28,6 +28,7 @@ function orderSummaryBlocks(v) {
   if (Number(v.discount) > 0) totals.push(['Discount', `− ${money(v.discount, v.currency)}`]);
   if (Number(v.shipping) > 0) totals.push(['Delivery', money(v.shipping, v.currency)]);
   if (Number(v.tax) > 0) totals.push(['Tax', money(v.tax, v.currency)]);
+  if (Number(v.wallet) > 0) totals.push(['Paid from wallet', `− ${money(v.wallet, v.currency)}`]);
   totals.push(['Total', money(v.total, v.currency), true]);
   return [
     { type: 'details', rows: [['Order number', `#${v.orderNumber}`], ['Order date', v.orderDate], ['Order status', v.orderStatusLabel], ['Payment status', v.paymentStatusLabel], ['Payment method', v.paymentMethodLabel], ['Courier', v.courierName], ['Tracking number', v.trackingNumber]] },

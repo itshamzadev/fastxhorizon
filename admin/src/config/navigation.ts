@@ -125,6 +125,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Product Approval', to: '/dashboard/marketplace/products', icon: PackageCheck },
       { label: 'Seller Orders', to: '/dashboard/marketplace/orders', icon: Truck },
       { label: 'Seller Finance', to: '/dashboard/marketplace/finance', icon: Wallet },
+      { label: 'Fake Product Reports', to: '/dashboard/marketplace/fake-reports', icon: Ban },
+      { label: 'Customer Wallets', to: '/dashboard/marketplace/wallets', icon: Banknote },
       { label: 'Seller Support', to: '/dashboard/marketplace/tickets', icon: LifeBuoy },
       { label: 'Marketplace Audit', to: '/dashboard/marketplace/audit', icon: ScrollText },
       { label: 'Marketplace Settings', to: '/dashboard/marketplace/settings', icon: SlidersHorizontal },

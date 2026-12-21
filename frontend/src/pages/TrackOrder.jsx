@@ -75,7 +75,8 @@ export default function TrackOrder() {
       </ul>
       {order.shipping > 0 && <p style={{ textAlign: 'right', margin: '8px 0 0' }}>Delivery: {money(order.shipping, order.currency)}</p>}
       {order.tax > 0 && <p style={{ textAlign: 'right', margin: '4px 0 0' }}>Tax: {money(order.tax, order.currency)}</p>}
-      <p style={{ textAlign: 'right' }}><strong>Total: {money(order.total, order.currency)}</strong></p>
+      {order.wallet > 0 && <p style={{ textAlign: 'right', margin: '4px 0 0' }}>Paid from wallet: − {money(order.wallet, order.currency)}</p>}
+      <p style={{ textAlign: 'right' }}><strong>{order.wallet > 0 ? 'Left to pay' : 'Total'}: {money(order.total, order.currency)}</strong></p>
 
       {order.timeline.length > 0 && (
         <>

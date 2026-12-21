@@ -76,10 +76,10 @@ export function MarketplaceSettingsPage() {
       </Panel>
 
       <Panel title="Seller agreements & policies" actions={canEdit && <><Button size="sm" onClick={() => setDraft({ ...draft, policies: [...draft.policies, { key: '', title: '', version: '1.0', body: '', legallyReviewed: false }] })}>Add policy</Button><Button size="sm" variant="primary" disabled={action.busy} onClick={savePolicies}>Save policies</Button></>}>
-        <Alert tone="warning">The bundled texts are drafts written for review. Have them checked by a lawyer before opening registration, then tick "Legally reviewed" and raise the version.</Alert>
+        <p className="text-sm text-muted">Version 1.0 describes the rules the website follows: 7-day returns, 3 days to dispatch, refund within 3 working days, 10% commission, and 3 / 5 / 7 confirmed fake reports. When you change a text, raise its version so that sellers accept it again.</p>
         {draft.policies.map((p: Json, i: number) => (
           <details key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-            <summary><strong>{p.title || '(new policy)'}</strong> v{p.version} {p.legallyReviewed ? '· legally reviewed' : '· DRAFT'}</summary>
+            <summary><strong>{p.title || '(new policy)'}</strong> v{p.version} {p.legallyReviewed ? '· legally reviewed' : /^DRAFT/.test(p.body || '') ? '· DRAFT' : ''}</summary>
             <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
               <div style={row}>
                 <label className="text-sm">Key <input disabled={!canEdit} value={p.key} onChange={(e) => setPolicy(i, 'key', e.target.value)} /></label>

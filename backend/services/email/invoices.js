@@ -170,6 +170,7 @@ function renderInvoicePdf(invoice) {
     if (Number(invoice.discount) > 0) totals.push(['Discount', `- ${pkr(invoice.discount, invoice.currency)}`]);
     if (Number(invoice.shipping) > 0) totals.push(['Delivery', pkr(invoice.shipping, invoice.currency)]);
     if (Number(invoice.tax) > 0) totals.push(['Tax', pkr(invoice.tax, invoice.currency)]);
+    if (Number(invoice.wallet) > 0) totals.push(['Paid from wallet', `- ${pkr(invoice.wallet, invoice.currency)}`]);
     totals.push([invoice.kind === 'credit_note' ? 'Total refunded' : 'Total payable', pkr(invoice.total, invoice.currency)]);
     totals.forEach(([label, value], index) => {
       const last = index === totals.length - 1;

@@ -43,6 +43,9 @@ async function applicationView(application) {
     submittedAt: app.submittedAt, decidedAt: app.decidedAt,
     history: (app.history || []).map(({ action, toStatus, actor, publicNote, at }) => ({ action, status: toStatus, actor, note: publicNote, at })),
     editable: onboarding.EDITABLE_STATUSES.has(app.status),
+    // Sent, but details can still be added until our team has verified everything.
+    canAdd: onboarding.EDITABLE_STATUSES.has(app.status) || onboarding.OPEN_STATUSES.has(app.status),
+    stillNeeded: app.sellerType && app.status !== 'approved' ? await onboarding.verificationProblems(app) : [],
   };
 }
 
@@ -55,6 +58,12 @@ function requireEditable(req, res, next) {
   if (!req.application) return res.status(404).json({ code: 'not_found', message: 'Start your seller application first.' });
   if (!onboarding.EDITABLE_STATUSES.has(req.application.status)) return res.status(409).json({ code: 'not_editable', message: 'Your application is with our team and cannot be changed right now.' });
   return next();
+}
+
+/** Details that may also be added after the application was sent. */
+function requireAddable(req, res, next) {
+  if (req.application && onboarding.OPEN_STATUSES.has(req.application.status)) return next();
+  return requireEditable(req, res, next);
 }
 
 function sendError(res, error, next) {
@@ -83,7 +92,7 @@ router.post('/application', requireRegistration, rateLimit({ name: 'seller-apply
 
 const SECTION_STEP = { 'seller-type': 3, personal: 4, business: 5, store: 8 };
 
-router.put('/application/sections/:section', requireRegistration, requireEditable, rateLimit({ name: 'seller-section', max: 120 }), async (req, res, next) => {
+router.put('/application/sections/:section', requireRegistration, (req, res, next) => (['business', 'store'].includes(req.params.section) ? requireAddable : requireEditable)(req, res, next), rateLimit({ name: 'seller-section', max: 120 }), async (req, res, next) => {
   try {
     const { section } = req.params;
     if (!SECTION_STEP[section]) return res.status(404).json({ code: 'not_found', message: 'Unknown section.' });
@@ -91,7 +100,7 @@ router.put('/application/sections/:section', requireRegistration, requireEditabl
     // (they are simply no longer required for the new type).
     const set = await onboarding.validateSection(section, req.body || {}, req.application);
     set.currentStep = Math.max(req.application.currentStep || 2, SECTION_STEP[section]);
-    const updated = await SellerApplication.findOneAndUpdate({ _id: req.application._id, status: { $in: [...onboarding.EDITABLE_STATUSES] } }, { $set: set }, { new: true });
+    const updated = await SellerApplication.findOneAndUpdate({ _id: req.application._id, status: req.application.status }, { $set: set }, { new: true });
     if (!updated) return res.status(409).json({ code: 'not_editable', message: 'Your application can no longer be changed.' });
     return res.json({ data: await applicationView(updated) });
   } catch (error) { return sendError(res, error, next); }
@@ -107,7 +116,7 @@ router.post('/application/agreements', requireRegistration, requireEditable, asy
 });
 
 /** Bank details for the application (new pending record each time). */
-router.post('/application/bank', requireRegistration, requireEditable, rateLimit({ name: 'seller-bank', max: 10, windowMs: 60 * 60 * 1000 }), async (req, res, next) => {
+router.post('/application/bank', requireRegistration, requireAddable, rateLimit({ name: 'seller-bank', max: 10, windowMs: 60 * 60 * 1000 }), async (req, res, next) => {
   try {
     const body = req.body || {};
     const errors = {};
@@ -138,13 +147,13 @@ router.post('/application/bank', requireRegistration, requireEditable, rateLimit
 router.post('/application/documents', requireRegistration, rateLimit({ name: 'seller-doc', max: 40, windowMs: 60 * 60 * 1000 }), uploadSingle, async (req, res, next) => {
   try {
     if (!req.application) return res.status(404).json({ code: 'not_found', message: 'Start your seller application first.' });
-    // Documents can also be (re)uploaded while an admin asked for them.
-    if (!['draft', 'documents_required'].includes(req.application.status)) return res.status(409).json({ code: 'not_editable', message: 'Documents cannot be changed right now.' });
+    if (!onboarding.EDITABLE_STATUSES.has(req.application.status) && !onboarding.OPEN_STATUSES.has(req.application.status)) return res.status(409).json({ code: 'not_editable', message: 'Documents cannot be changed right now.' });
     const docType = String(req.body?.docType || '');
     const settings = await getSettings();
     const allowed = requirements.checklistFor(req.application.sellerType, { salesTaxNumber: req.application.business?.salesTaxNumber, ntn: req.application.business?.ntn, overrides: settings.documentRequirementOverrides }).map((item) => item.key);
     if (!allowed.includes(docType)) return res.status(400).json({ code: 'validation_error', message: 'This document type is not part of your checklist.' });
     if (!req.file) return res.status(400).json({ code: 'validation_error', message: 'Choose a file to upload.' });
+    if (await SellerDocument.exists({ applicationId: req.application._id, docType, status: 'approved' })) return res.status(409).json({ code: 'not_editable', message: 'This document is already approved.' });
     const stored = await documents.store(req.file.buffer, { scope: 'applications', ownerId: req.application._id });
     const doc = await SellerDocument.create({
       applicationId: req.application._id, userId: req.seller._id, merchantId: req.merchant?._id || null, docType,
@@ -183,6 +192,7 @@ router.post('/application/submit', requireRegistration, requireEditable, rateLim
   try {
     const problems = await onboarding.submissionProblems(req.application.toObject(), req.seller);
     if (problems.length) return res.status(400).json({ code: 'incomplete', message: 'Your application is not complete yet.', problems });
+    if (await onboarding.isBlockedIdentity(req.application._id)) return res.status(403).json({ code: 'identity_blocked', message: 'A seller account with this CNIC or business is suspended, so a new one cannot be opened. Contact support if you think this is a mistake.' });
     if (req.application.personal?.cnicLast4) {
       const app = await SellerApplication.findById(req.application._id).select('+personal.cnicHash').lean();
       const duplicate = await SellerApplication.exists({ _id: { $ne: app._id }, 'personal.cnicHash': app.personal.cnicHash, status: { $in: ['submitted', 'under_review', 'documents_required', 'resubmitted', 'approved', 'suspended', 'restricted'] } });
@@ -201,7 +211,7 @@ router.post('/application/submit', requireRegistration, requireEditable, rateLim
     if (!updated) return res.status(409).json({ code: 'conflict', message: 'Your application changed. Reload and try again.' });
     void audit.fromSeller(req, 'seller_application_submitted', { targetType: 'SellerApplication', targetId: updated._id, metadata: { status: to, duplicateCnic: Boolean(req.duplicateCnic) } });
     void notify.toAdmins({ type: 'seller_application', title: 'Seller application submitted', body: `${updated.store?.name || 'A seller'} submitted an application for review.`, dedupeKey: `seller-app:${updated._id}:${to}:${updated.submittedAt.getTime()}`, data: { applicationId: String(updated._id) } });
-    void notify.toSeller({ userId: req.seller._id, type: 'application_submitted', title: 'Application submitted', body: 'Our team will review your documents. We will notify you here when there is an update.', link: '/seller/onboarding', dedupeKey: `seller-app:${updated._id}:submitted:${updated.submittedAt.getTime()}` });
+    void notify.toSeller({ userId: req.seller._id, type: 'application_submitted', title: 'Seller account created', body: 'Add your store details and documents if you have not yet. You can list products once our team has verified them.', link: '/seller/onboarding', dedupeKey: `seller-app:${updated._id}:submitted:${updated.submittedAt.getTime()}` });
     return res.json({ data: await applicationView(updated) });
   } catch (error) { return sendError(res, error, next); }
 });

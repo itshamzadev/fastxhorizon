@@ -126,9 +126,11 @@ const OrderSchema = new mongoose.Schema(
     subtotal: { type: Number, min: 0, default: undefined },
     shippingFee: { type: Number, min: 0, default: undefined },
     taxAmount: { type: Number, min: 0, default: undefined },
+    // Paid from the customer's wallet. `total` is what is still to be paid.
+    walletAmount: { type: Number, min: 0, default: undefined },
     total: { type: Number, required: true, min: 0 },
     currency: { type: String, enum: ['PKR'], default: 'PKR' },
-    paymentMethod: { type: String, enum: ['automatic', 'manual', 'cod'], default: 'manual' },
+    paymentMethod: { type: String, enum: ['automatic', 'manual', 'cod', 'wallet'], default: 'manual' },
     paymentStatus: { type: String, enum: ['pending', 'verified', 'failed', 'refunded'], default: 'pending' },
     paymentLifecycle: { type: String, enum: ['PENDING_PAYMENT_VERIFICATION', 'VERIFIED', 'REJECTED', 'REFUNDED'], default: 'PENDING_PAYMENT_VERIFICATION' },
     availabilityStatus: { type: String, enum: ['PENDING_CONFIRMATION', 'CONFIRMED', 'UNAVAILABLE'], default: 'CONFIRMED' },

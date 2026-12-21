@@ -19,7 +19,8 @@ const SELLER_TYPES = {
 };
 
 // required: true | false | 'if_sales_tax' / 'if_ntn' (needed when that number was given)
-const CONDITIONS = { if_sales_tax: 'if registered for sales tax', if_ntn: 'if you have an NTN' };
+// | 'if_bank' (goes with the bank account, which is only needed to withdraw)
+const CONDITIONS = { if_sales_tax: 'if registered for sales tax', if_ntn: 'if you have an NTN', if_bank: 'when you add your bank account' };
 const DOCS = {
   cnic_front: 'CNIC (front)',
   cnic_back: 'CNIC (back)',
@@ -44,30 +45,30 @@ const DOCS = {
 const CHECKLISTS = {
   individual: [
     ['cnic_front', true], ['cnic_back', true], ['applicant_photo', false], ['fbr_registration', 'if_ntn'],
-    ['sales_tax_registration', 'if_sales_tax'], ['bank_ownership', true], ['address_evidence', true], ['shop_photo', false],
+    ['sales_tax_registration', 'if_sales_tax'], ['bank_ownership', 'if_bank'], ['address_evidence', true], ['shop_photo', false],
   ],
   // A shop can be checked in person, so the photos are required.
   local_shopkeeper: [
     ['cnic_front', true], ['cnic_back', true], ['applicant_photo', true], ['shop_photo', true], ['address_evidence', true],
-    ['bank_ownership', true], ['fbr_registration', 'if_ntn'], ['sales_tax_registration', 'if_sales_tax'],
+    ['bank_ownership', 'if_bank'], ['fbr_registration', 'if_ntn'], ['sales_tax_registration', 'if_sales_tax'],
   ],
   sole_proprietorship: [
     ['cnic_front', true], ['cnic_back', true], ['fbr_registration', true], ['business_registration', false],
-    ['bank_ownership', true], ['sales_tax_registration', 'if_sales_tax'],
+    ['bank_ownership', 'if_bank'], ['sales_tax_registration', 'if_sales_tax'],
   ],
   company: [
     ['incorporation_certificate', true], ['company_ntn_certificate', true], ['sales_tax_registration', 'if_sales_tax'],
     ['representative_cnic_front', true], ['representative_cnic_back', true], ['authorization_letter', true],
-    ['bank_ownership', true], ['registered_office_evidence', true],
+    ['bank_ownership', 'if_bank'], ['registered_office_evidence', true],
   ],
   partnership: [
     ['partnership_deed', true], ['registration_certificate', false], ['fbr_registration', true],
     ['representative_cnic_front', true], ['representative_cnic_back', true], ['authorization_letter', true],
-    ['bank_ownership', true], ['sales_tax_registration', 'if_sales_tax'],
+    ['bank_ownership', 'if_bank'], ['sales_tax_registration', 'if_sales_tax'],
   ],
   other: [
     ['registration_certificate', true], ['fbr_registration', true], ['representative_cnic_front', true],
-    ['representative_cnic_back', true], ['authorization_letter', true], ['bank_ownership', true],
+    ['representative_cnic_back', true], ['authorization_letter', true], ['bank_ownership', 'if_bank'],
     ['sales_tax_registration', 'if_sales_tax'],
   ],
 };

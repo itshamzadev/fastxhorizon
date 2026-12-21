@@ -1,4 +1,5 @@
 const MarketplaceSetting = require('../../models/marketplaceSetting');
+const { POLICIES: DEFAULT_POLICIES, RETURN_DAYS } = require('./policies');
 
 const FLAG_KEYS = [
   'marketplaceEnabled',
@@ -9,26 +10,6 @@ const FLAG_KEYS = [
   'settlementProcessingEnabled',
   'thirdPartyPaymentCollectionEnabled',
 ];
-
-// Placeholder policy texts. They are clearly marked as drafts: FASTXHORIZON's
-// legal adviser must review and replace them before public activation.
-const DEFAULT_POLICIES = [
-  ['seller_agreement', 'Seller Agreement'],
-  ['marketplace_terms', 'Marketplace Terms and Conditions'],
-  ['privacy_policy', 'Privacy Policy'],
-  ['commission_policy', 'Commission Policy'],
-  ['listing_policy', 'Product Listing Policy'],
-  ['prohibited_products', 'Prohibited Products Policy'],
-  ['return_refund_policy', 'Return and Refund Policy'],
-  ['settlement_policy', 'Settlement Policy'],
-  ['tax_obligations', 'Tax Obligations Acknowledgement'],
-].map(([key, title]) => ({
-  key,
-  title,
-  version: '0.1-draft',
-  body: `DRAFT — ${title}. This text has not been approved by FASTXHORIZON's legal adviser and must be replaced by the approved policy before seller registration is opened to the public.`,
-  legallyReviewed: false,
-}));
 
 let cache = null;
 let cacheAt = 0;
@@ -43,9 +24,26 @@ async function getSettings({ fresh = false } = {}) {
     } catch (error) { if (error?.code !== 11000) throw error; }
     doc = await MarketplaceSetting.findOne({ key: 'v1' }).lean();
   }
+  if (!doc.policyRelease) doc = await replaceDrafts(doc);
   cache = doc;
   cacheAt = Date.now();
   return doc;
+}
+
+/**
+ * Runs once per database: puts the version 1.0 agreements in place of the
+ * "DRAFT" placeholders and the 7-day payout in place of the old 14-day
+ * default. A text that an admin has already written is kept.
+ */
+async function replaceDrafts(doc) {
+  const written = new Map((doc.policies || []).filter((policy) => !String(policy.body || '').startsWith('DRAFT')).map((policy) => [policy.key, policy]));
+  const policies = DEFAULT_POLICIES.map((policy) => written.get(policy.key) || { ...policy, updatedAt: new Date() });
+  for (const [key, policy] of written) if (!policies.some((item) => item.key === key)) policies.push(policy);
+  await MarketplaceSetting.updateOne(
+    { key: 'v1', policyRelease: { $in: [null, 0] } },
+    { $set: { policies, policyRelease: 1, ...(doc.settlementHoldDays === 14 ? { settlementHoldDays: RETURN_DAYS } : {}) } },
+  );
+  return MarketplaceSetting.findOne({ key: 'v1' }).lean();
 }
 
 function invalidate() { cache = null; cacheAt = 0; }

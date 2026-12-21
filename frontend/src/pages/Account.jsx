@@ -17,6 +17,7 @@ import MarketplaceOrderPanel from '../components/marketplace/MarketplaceOrderPan
 import { useMarketplaceInfo } from '../services/marketplace';
 import EmailVerificationCard from '../components/account/EmailVerificationCard';
 import { signOut as endCustomerSession } from '../services/customerSession';
+import WalletCard from '../components/account/WalletCard';
 import AddressBook from '../components/account/AddressBook';
 import MyOrders from '../components/tracking/MyOrders';
 
@@ -86,8 +87,9 @@ export default function Account() {
         <RouterLink to="/cart" className="fx-account__card"><ShoppingBagOutlinedIcon /><h2>Shopping bag</h2><p>Review your bag and continue to checkout.</p></RouterLink>
         <RouterLink to="/support" className="fx-account__card"><SupportAgentOutlinedIcon /><h2>Customer support</h2><p>Help with products, orders, payments and delivery.</p></RouterLink>
         <RouterLink to="/track-order" className="fx-account__card"><LocalShippingOutlinedIcon /><h2>Track an order</h2><p>Follow a parcel with its tracking or order number.</p></RouterLink>
-        <RouterLink to="/shipping-returns" className="fx-account__card"><LocalShippingOutlinedIcon /><h2>Shipping &amp; returns</h2><p>Delivery, damaged-item and refund information.</p></RouterLink>
+        <RouterLink to="/shipping-returns" className="fx-account__card"><LocalShippingOutlinedIcon /><h2>Shipping &amp; returns</h2><p>Delivery, 7-day returns and refunds.</p></RouterLink>
       </div>
+      <WalletCard />
       <AddressBook accountName={profile?.name || ''} />
       <MyOrders />
       <MyPayments />

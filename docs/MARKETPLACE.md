@@ -22,7 +22,13 @@ Key rules:
 - **Discounts**: the catalog price charged at checkout is the discounted price, so commission is 10 % of what the customer actually paid for the item. There are no coupons or shipping charges in checkout today; if they are added, they must be allocated to lines before the commission snapshot.
 - **Refunds, cancellations, returns**: cancelling an unshipped sub-order restores stock once and records no earnings. Earnings (sale, −commission) are posted only on delivery. Refunds reverse commission proportionally (`refundLine`), with idempotency keys so a replay never deducts or reverses twice.
 - **Orders**: one customer order is split into seller sub-orders (`FE-xxxx-1`, `-2`, ...), one per merchant.
-- **Ledger** is append-only. Corrections are new reversal or adjustment entries. Earnings move from pending to available after the hold (14 days by default) via an hourly job, which does nothing while `settlementProcessingEnabled` is off.
+- **Ledger** is append-only. Corrections are new reversal or adjustment entries. Earnings move from pending to available after the hold (7 days by default, the same as the return time) via an hourly job, which does nothing while `settlementProcessingEnabled` is off.
+- **Rules decided on 2026-12-21** (texts: `services/marketplace/policies.js`, version 1.0; `/terms`, `/privacy` and `/shipping-returns` say the same):
+  - Returns and exchanges within 7 days of delivery; after that the API answers `return_closed`.
+  - Sellers hand over a parcel within 3 days (`dispatchBy`). When late, the seller and the admins get one notice (hourly job, `noticeLateDispatch`).
+  - Fake products: customers report on the product page, staff decide under Marketplace → Fake Product Reports. Only confirmed reports count: 3 = warning, 5 = last warning, 7 = account suspended, and its CNIC and NTN cannot be used for a new seller account (`identity_blocked`).
+  - Seller account first: personal details and agreements are enough to submit. Business, store and documents can be added later but are needed for approval, and products can be listed only after approval. The bank account is needed only for withdrawals.
+- **Customer wallet** (`services/wallet.js`): one document per customer with a balance and its entries; every entry has a unique key, so nothing is added or taken twice. Staff add money under Marketplace → Customer Wallets, or with "To the customer's wallet" on a seller-order refund. Customers use it at checkout for all or part of an order; `order.walletAmount` holds that part and `order.total` is what is left to pay. A cancelled order gives the money back. It cannot be paid out in cash.
 - **Consistency**: MongoDB runs standalone (no transactions), so the code uses atomic guarded updates, idempotency keys and a per-merchant finance lock. A replica set is recommended before real money flows.
 - **Private data**: CNIC, bank account and IBAN are encrypted with AES-256-GCM (`MARKETPLACE_DATA_ENCRYPTION_KEY`). Seller documents live under `SELLER_DOCUMENT_STORAGE_ROOT`, outside every public path, and are streamed only to the owning seller or an authorised admin. Revealing a CNIC or bank number is audited.
 
@@ -42,7 +48,7 @@ Admin → Marketplace → Settings (super admin only, with confirmation):
 
 `MARKETPLACE_FORCE_DISABLED=true` in the environment forces all flags off regardless of the database.
 
-Suggested opening order: replace draft policies → set encryption key and storage volume → `marketplaceEnabled` → `sellerRegistrationEnabled` → review real applications → `sellerProductPublishingEnabled` → `marketplaceCheckoutEnabled` → `settlementProcessingEnabled` → `sellerWithdrawalsEnabled`.
+Suggested opening order: set encryption key and storage volume → `marketplaceEnabled` → `sellerRegistrationEnabled` → review real applications → `sellerProductPublishingEnabled` → `marketplaceCheckoutEnabled` → `settlementProcessingEnabled` → `sellerWithdrawalsEnabled`.
 
 ## 3. Environment
 
@@ -92,7 +98,7 @@ A browser pass (Edge, 390px and desktop) on a throwaway database clone covered o
 
 ## 6. Pending before going live
 
-- **Legal**: all seven policies are `0.1-draft` and `legallyReviewed: false`. They must be replaced by approved text.
+- **Agreements**: nine texts, version 1.0. On the first start after the update, unchanged `DRAFT` texts are replaced once and a 14-day hold becomes 7 days; texts edited by an admin are kept. No lawyer has reviewed them (`legallyReviewed: false`).
 - **Tax**: no tax rules are configured. Rates are not invented; add them in Settings after professional advice.
 - **Payment collection for sellers** (`thirdPartyPaymentCollectionEnabled`): FASTXHORIZON collects COD and bank/wallet payments for seller items and pays sellers through withdrawals. Switch it on only after the legal review of this arrangement. Manual methods (UBL, JazzCash, Easypaisa) show in production only after an admin verifies them.
 - **Notifications**: in-app only. Email is off until SMTP is configured; there is no SMS and no mobile OTP.

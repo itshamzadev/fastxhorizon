@@ -10,7 +10,7 @@ describe('order charges', () => {
     expect(chargesFor(1000)).toEqual({ subtotal: 1000, shipping: null, tax: 20, total: 1020 });
   });
   test('orders placed before charges existed keep their old total', () => {
-    expect(orderBreakdown({ items: [{ price: 1000, quantity: 2 }], total: 2000 })).toEqual({ subtotal: 2000, shipping: 0, tax: 0, discount: 0, total: 2000 });
-    expect(orderBreakdown({ items: [{ price: 1000, quantity: 2 }], subtotal: 2000, shippingFee: 500, taxAmount: 40, total: 2540 })).toEqual({ subtotal: 2000, shipping: 500, tax: 40, discount: 0, total: 2540 });
+    expect(orderBreakdown({ items: [{ price: 1000, quantity: 2 }], total: 2000 })).toEqual({ subtotal: 2000, shipping: 0, tax: 0, wallet: 0, discount: 0, total: 2000 });
+    expect(orderBreakdown({ items: [{ price: 1000, quantity: 2 }], subtotal: 2000, shippingFee: 500, taxAmount: 40, total: 2540 })).toEqual({ subtotal: 2000, shipping: 500, tax: 40, wallet: 0, discount: 0, total: 2540 });
   });
 });

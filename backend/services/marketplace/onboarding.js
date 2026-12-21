@@ -1,12 +1,14 @@
 const Merchant = require('../../models/merchant');
 const SellerApplication = require('../../models/sellerApplication');
 const SellerDocument = require('../../models/sellerDocument');
-const SellerBankAccount = require('../../models/sellerBankAccount');
 const req = require('./requirements');
 const protect = require('./protect');
 const { getSettings } = require('./settings');
 
 const EDITABLE_STATUSES = new Set(['draft', 'documents_required']);
+// While our team checks an application the seller can still add what is
+// missing: business, store, documents and bank account.
+const OPEN_STATUSES = new Set(['submitted', 'resubmitted', 'under_review']);
 const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Jammu and Kashmir'];
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max);
@@ -186,26 +188,49 @@ async function documentChecklist(application) {
   });
 }
 
-/** Everything that must be true before an application can be submitted. */
+/**
+ * What is needed to create the account: who the seller is and the accepted
+ * agreements. The rest (verificationProblems) can be added afterwards.
+ */
 async function submissionProblems(application, user) {
   const problems = [];
   const settings = await getSettings();
   if (!application.sellerType) problems.push('Choose your seller type.');
   if (!application.personal?.legalName || !application.personal?.cnicLast4 || !application.personal?.mobile || !application.personal?.eligibilityConfirmed) problems.push('Complete your personal information.');
-  const taxStatus = application.business?.ntn || (!req.isBusinessType(application.sellerType) && application.business?.unregisteredDeclared);
-  if (!taxStatus || !application.business?.category || !application.business?.description) problems.push('Complete your business information.');
-  if (req.isBusinessType(application.sellerType) && !application.business?.legalBusinessName) problems.push('Legal business name is required.');
-  if (!application.store?.name || !application.store?.slug || !application.store?.contactEmail) problems.push('Complete your store details.');
-  const bank = application.bankAccountId ? await SellerBankAccount.findById(application.bankAccountId).select('status').lean() : null;
-  if (!bank || bank.status === 'rejected' || bank.status === 'superseded') problems.push('Add your bank account details.');
   const policies = settings.policies || [];
   const acceptedNow = new Set((application.agreements || []).filter((a) => policies.some((p) => p.key === a.key && p.version === a.version)).map((a) => a.key));
   if (policies.some((policy) => !acceptedNow.has(policy.key))) problems.push('Accept the current seller agreements.');
-  const checklist = await documentChecklist(application);
-  const missingDocs = checklist.filter((item) => item.required && !item.satisfied);
-  if (missingDocs.length) problems.push(`Upload: ${missingDocs.map((d) => d.label).join(', ')}.`);
   if (settings.requireVerifiedEmailForSellers !== false && !user?.emailVerifiedAt) problems.push('Verify your email address first.');
   return problems;
 }
 
-module.exports = { EDITABLE_STATUSES, PROVINCES, OnboardingError, validateSection, acceptAgreements, documentChecklist, submissionProblems };
+/**
+ * What must still be added before the seller can be verified and list
+ * products. The bank account is not here: it is only needed to withdraw.
+ */
+async function verificationProblems(application) {
+  const problems = [];
+  const taxStatus = application.business?.ntn || (!req.isBusinessType(application.sellerType) && application.business?.unregisteredDeclared);
+  if (!taxStatus || !application.business?.category || !application.business?.description) problems.push('Complete your business information.');
+  if (req.isBusinessType(application.sellerType) && !application.business?.legalBusinessName) problems.push('Legal business name is required.');
+  if (!application.store?.name || !application.store?.slug || !application.store?.contactEmail) problems.push('Complete your store details.');
+  const checklist = await documentChecklist(application);
+  const missingDocs = checklist.filter((item) => item.required && !item.satisfied);
+  if (missingDocs.length) problems.push(`Upload: ${missingDocs.map((d) => d.label).join(', ')}.`);
+  return problems;
+}
+
+/**
+ * True when this person or business already has a suspended or closed seller
+ * account (same CNIC or same NTN). They cannot open another one.
+ */
+async function isBlockedIdentity(applicationId) {
+  const application = await SellerApplication.findById(applicationId).select('+personal.cnicHash business.ntn').lean();
+  const same = [];
+  if (application?.personal?.cnicHash) same.push({ 'personal.cnicHash': application.personal.cnicHash });
+  if (application?.business?.ntn) same.push({ 'business.ntn': application.business.ntn });
+  if (!same.length) return false;
+  return Boolean(await SellerApplication.exists({ _id: { $ne: application._id }, status: { $in: ['suspended', 'terminated'] }, $or: same }));
+}
+
+module.exports = { EDITABLE_STATUSES, OPEN_STATUSES, verificationProblems, isBlockedIdentity, PROVINCES, OnboardingError, validateSection, acceptAgreements, documentChecklist, submissionProblems };

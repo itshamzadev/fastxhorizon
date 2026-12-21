@@ -79,7 +79,8 @@ function OrderSuccess() {
             </ul>
             {typeof stateMeta.shipping === 'number' && <div className="fx-summary__row"><span>Delivery</span><span>{formatPrice(stateMeta.shipping)}</span></div>}
             {typeof stateMeta.tax === 'number' && <div className="fx-summary__row"><span>Tax</span><span>{formatPrice(stateMeta.tax)}</span></div>}
-            {typeof total === 'number' && <div className="fx-summary__total"><span>Order total</span><strong>{formatPrice(total)}</strong></div>}
+            {stateMeta.wallet > 0 && <div className="fx-summary__row"><span>Paid from wallet</span><span>− {formatPrice(stateMeta.wallet)}</span></div>}
+            {typeof total === 'number' && <div className="fx-summary__total"><span>{stateMeta.wallet > 0 ? 'Left to pay' : 'Order total'}</span><strong>{formatPrice(total)}</strong></div>}
           </div>
         )}
 

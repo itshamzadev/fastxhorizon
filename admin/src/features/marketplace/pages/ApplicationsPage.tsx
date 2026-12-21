@@ -17,7 +17,7 @@ export function ApplicationsPage() {
   const list = useMp(() => mp.get('applications', { status, search: query, page }), [status, query, page])
   return (
     <>
-      <PageHeader title="Seller applications" description="Review identity, business documents and bank details before a seller store is created." />
+      <PageHeader title="Seller applications" description="Review identity, business documents before a seller store is created." />
       <Panel>
         <form style={row} onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search) }}>
           <label>Status <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
@@ -88,6 +88,7 @@ export function ApplicationDetailPage() {
       {action.message && <Alert tone={action.message.tone}>{action.message.text}</Alert>}
       <Panel title="Status">
         <p><StatusBadge status={a.status} /> {a.submittedAt && <span className="text-sm text-muted">submitted {when(a.submittedAt)}</span>} {a.merchantId && <Link to={`/dashboard/marketplace/sellers/${a.merchantId}`}> · open seller</Link>}</p>
+        {a.stillNeeded?.length > 0 && a.status !== 'approved' && <Alert tone="warning">The seller still has to add: {a.stillNeeded.join(' ')}</Alert>}
         {a.applicant && !a.applicant.emailVerified && <Alert tone="warning">The applicant has not verified their email.</Alert>}
         {(a.history as Json[]).some((h) => /same CNIC/.test(h.internalNote || '')) && <Alert tone="warning">The same CNIC appears on another active application. Check before approving.</Alert>}
       </Panel>
@@ -154,7 +155,7 @@ export function ApplicationDetailPage() {
       </Panel>
 
       <Panel title="Bank account">
-        {!a.bankAccount ? <p className="text-muted">No bank account.</p> : (
+        {!a.bankAccount ? <p className="text-muted">Not added yet. The seller needs it only to withdraw money.</p> : (
           <>
             <p className="text-sm">{a.bankAccount.bankName} · {a.bankAccount.accountHolderName} · {bankFull ? `${bankFull.accountNumber} · ${bankFull.iban}` : `${a.bankAccount.accountNumberMasked} · ${a.bankAccount.ibanMasked}`} · <StatusBadge status={a.bankAccount.status} /></p>
             <p className="text-xs text-muted">Check that the account title matches the applicant{a.business?.legalBusinessName ? ' or the registered business name' : ''}, using the ownership document above.</p>
@@ -183,7 +184,7 @@ export function ApplicationDetailPage() {
             {a.status !== 'documents_required' && <Button size="sm" variant="primary" disabled={action.busy} onClick={() => void decide('approve')}>Approve and create store</Button>}
             <Button size="sm" variant="danger" disabled={action.busy} onClick={() => void decide('reject')}>Reject</Button>
           </div>
-          <p className="text-xs text-muted" style={{ marginTop: 8 }}>Approval needs every required document approved and the bank account verified.</p>
+          <p className="text-xs text-muted" style={{ marginTop: 8 }}>Approval needs the business and store details and every required document approved. The bank account can be added and verified later; it is needed only for withdrawals.</p>
         </Panel>
       )}
 

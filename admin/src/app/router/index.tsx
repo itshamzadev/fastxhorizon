@@ -89,6 +89,8 @@ const ProductApprovalPage = mpPage(() => import('@/features/marketplace/pages/Pr
 const MarketplaceOrdersPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOrdersPage'), 'MarketplaceOrdersPage')
 const MarketplaceOrderDetailPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceOrdersPage'), 'MarketplaceOrderDetailPage')
 const FinancePage = mpPage(() => import('@/features/marketplace/pages/FinancePage'), 'FinancePage')
+const FakeReportsPage = mpPage(() => import('@/features/marketplace/pages/TrustPages'), 'FakeReportsPage')
+const CustomerWalletsPage = mpPage(() => import('@/features/marketplace/pages/TrustPages'), 'CustomerWalletsPage')
 const MarketplaceSettingsPage = mpPage(() => import('@/features/marketplace/pages/MarketplaceSettingsPage'), 'MarketplaceSettingsPage')
 const SellerTicketsPage = mpPage(() => import('@/features/marketplace/pages/SupportAuditPages'), 'SellerTicketsPage')
 const MarketplaceAuditPage = mpPage(() => import('@/features/marketplace/pages/SupportAuditPages'), 'MarketplaceAuditPage')
@@ -315,6 +317,8 @@ export const router = createBrowserRouter([
                 { path: ':id', element: <Suspense fallback={<PageFallback />}><MarketplaceOrderDetailPage /></Suspense> },
               ] },
               { path: 'finance', handle: { crumb: 'Finance' }, element: <Suspense fallback={<PageFallback />}><FinancePage /></Suspense> },
+              { path: 'fake-reports', handle: { crumb: 'Fake product reports' }, element: <Suspense fallback={<PageFallback />}><FakeReportsPage /></Suspense> },
+              { path: 'wallets', handle: { crumb: 'Customer wallets' }, element: <Suspense fallback={<PageFallback />}><CustomerWalletsPage /></Suspense> },
               { path: 'tickets', handle: { crumb: 'Seller support' }, element: <Suspense fallback={<PageFallback />}><SellerTicketsPage /></Suspense> },
               { path: 'audit', handle: { crumb: 'Audit log' }, element: <Suspense fallback={<PageFallback />}><MarketplaceAuditPage /></Suspense> },
               { path: 'settings', handle: { crumb: 'Settings' }, element: <Suspense fallback={<PageFallback />}><MarketplaceSettingsPage /></Suspense> },

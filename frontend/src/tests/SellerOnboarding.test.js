@@ -35,3 +35,27 @@ test('a registered business is asked for its NTN', async () => {
   expect(screen.getByText(/NTN \/ FBR registration number \*/)).toBeTruthy();
   expect(screen.queryByLabelText(/My business is not registered/)).toBeNull();
 });
+
+test('the account can be created before business, documents, store and bank are added', async () => {
+  window.scrollTo = jest.fn();
+  apiClient.get.mockResolvedValue({ data: { data: { sellerTypes: types, provinces: ['KPK'], policies: [], maxDocumentMb: 8 } } });
+  sellerApi.post = jest.fn().mockResolvedValue({});
+  sellerApi.get.mockResolvedValue({ data: { id: '1', status: 'draft', editable: true, canAdd: true, sellerType: 'local_shopkeeper', personal: { legalName: 'Ali', cnicMasked: '*****-*******-1', mobile: '03001234567', address: { line1: 'Street 1' } }, business: {}, store: {}, agreements: [], documents: [{ key: 'cnic_front', label: 'CNIC front', required: true, satisfied: false, status: 'missing' }] } });
+  render(<MemoryRouter><Onboarding /></MemoryRouter>);
+  fireEvent.click((await screen.findAllByRole('button', { name: /Review/ }))[0]);
+  expect(screen.getAllByText(/Later, before you can list products/).length).toBe(3);
+  expect(screen.getByText(/Later, to withdraw money/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Create seller account' }));
+  await waitFor(() => expect(sellerApi.post).toHaveBeenCalledWith('application/submit', {}));
+});
+
+test('after sending, the missing parts are listed and can still be added', async () => {
+  apiClient.get.mockResolvedValue({ data: { data: { sellerTypes: types, provinces: ['KPK'], policies: [], maxDocumentMb: 8 } } });
+  sellerApi.get.mockResolvedValue({ data: { id: '1', status: 'submitted', editable: false, canAdd: true, stillNeeded: ['Complete your store details.'], sellerType: 'local_shopkeeper', personal: {}, business: {}, store: {}, agreements: [], documents: [] } });
+  render(<MemoryRouter><Onboarding /></MemoryRouter>);
+  expect(await screen.findByText('Complete your store details.')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: /Personal/ })[0]);
+  expect(screen.queryByRole('button', { name: 'Save and continue' })).toBeNull();
+  fireEvent.click(screen.getAllByRole('button', { name: /Store/ })[0]);
+  expect(screen.getByRole('button', { name: 'Save and continue' })).toBeInTheDocument();
+});

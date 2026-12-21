@@ -15,6 +15,7 @@ const emailEvents = require('../services/email/events');
 const marketplaceOrders = require('../services/marketplace/orders');
 const customDesigns = require('../services/customDesigns');
 const stockReservation = require('../services/stockReservation');
+const wallet = require('../services/wallet');
 const { chargesFor, orderBreakdown } = require('../utils/orderCharges');
 const { PUBLIC_MERCHANT_CONDITION } = require('../services/marketplace/visibility');
 
@@ -258,7 +259,7 @@ router.post('/create-order', requireCustomer, async (req, res) => {
     const paymentMethod = req.body?.paymentMethod;
     const idempotencyKey = String(req.body?.idempotencyKey || req.get('Idempotency-Key') || '').trim();
 
-    if (!Array.isArray(items) || !items.length || !name || !email || !phone || !shippingAddress || !['automatic', 'manual', 'cod'].includes(paymentMethod)) {
+    if (!Array.isArray(items) || !items.length || !name || !email || !phone || !shippingAddress || !['automatic', 'manual', 'cod', 'wallet'].includes(paymentMethod)) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -285,7 +286,7 @@ router.post('/create-order', requireCustomer, async (req, res) => {
     }
 
     const config = await PaymentConfiguration.findOne({ key: 'v1' }).lean();
-    const enabled = paymentMethod === 'automatic' ? config?.automaticEnabled : paymentMethod === 'cod' ? config?.codEnabled : config?.manualEnabled;
+    const enabled = paymentMethod === 'wallet' ? true : paymentMethod === 'automatic' ? config?.automaticEnabled : paymentMethod === 'cod' ? config?.codEnabled : config?.manualEnabled;
     const method = paymentMethod === 'manual' ? (config?.manualMethods || []).find(item => item.key === req.body?.methodKey && isMethodLive(item)) : null;
     if (!enabled || (paymentMethod === 'manual' && !method)) return res.status(400).json({ error: 'Selected payment type is currently unavailable.' });
     // The admin on/off ordering switch no longer blocks checkout.
@@ -307,7 +308,12 @@ router.post('/create-order', requireCustomer, async (req, res) => {
     const priced = await priceOrderLines(items, { withDesigns: true });
     if (priced.error) return res.status(priced.status).json({ error: priced.error, ...(priced.code ? { code: priced.code } : {}) });
     const { productMap, quantityAdjustments, fulfillableItems } = priced;
-    const { subtotal, shipping, tax, total: orderTotal } = chargesFor(priced.subtotal, paymentMethod);
+    const { subtotal, shipping, tax, total: fullTotal } = chargesFor(priced.subtotal, paymentMethod);
+    // Wallet money is taken first; `orderTotal` is what the customer still pays.
+    const walletAmount = req.body?.useWallet === true || paymentMethod === 'wallet' ? Math.min(await wallet.balanceOf(req.user.id), fullTotal) : 0;
+    const orderTotal = fullTotal - walletAmount;
+    const expected = req.body?.walletAmount;
+    if ((paymentMethod === 'wallet') !== (orderTotal === 0) || (walletAmount && expected !== undefined && Number(expected) !== walletAmount)) return res.status(409).json({ error: 'Your wallet balance has changed. Please choose how to pay again.', code: 'wallet_changed' });
 
     // Marketplace: every third-party line must be sellable now (feature flags,
     // seller active, product published). Official-only carts pass unchanged.
@@ -353,6 +359,16 @@ router.post('/create-order', requireCustomer, async (req, res) => {
         throw submissionError;
       }
     }
+    if (walletAmount) {
+      try {
+        await wallet.spend(req.user.id, walletAmount, { _id: orderId, orderNumber });
+      } catch (walletError) {
+        await releaseReserved();
+        if (paymentSubmission) await PaymentSubmission.deleteOne({ _id: paymentSubmission._id }).catch(() => {});
+        if (walletError instanceof wallet.WalletError) return res.status(409).json({ error: 'Your wallet balance has changed. Please choose how to pay again.', code: 'wallet_changed' });
+        throw walletError;
+      }
+    }
     const order = new Order({
       _id: orderId,
       orderNumber,
@@ -368,11 +384,12 @@ router.post('/create-order', requireCustomer, async (req, res) => {
       subtotal,
       shippingFee: shipping,
       taxAmount: tax,
+      ...(walletAmount ? { walletAmount } : {}),
       total: orderTotal,
       currency: 'PKR',
       paymentMethod,
-      paymentStatus: 'pending',
-      paymentLifecycle: 'PENDING_PAYMENT_VERIFICATION',
+      paymentStatus: paymentMethod === 'wallet' ? 'verified' : 'pending',
+      paymentLifecycle: paymentMethod === 'wallet' ? 'VERIFIED' : 'PENDING_PAYMENT_VERIFICATION',
       availabilityStatus: orderItems.some(item => productMap.get(String(item.productId))?.inventoryMode === 'AVAILABILITY_BASED') ? 'PENDING_CONFIRMATION' : 'CONFIRMED',
       marketingConsent: req.body?.marketingConsent === true,
       marketplace: cart.hasThirdParty ? true : undefined,
@@ -388,10 +405,14 @@ router.post('/create-order', requireCustomer, async (req, res) => {
       if (order.marketplace) {
         // Seller sub-orders (idempotent). A failure here does not lose the
         // order: admins can re-run the split from Marketplace → Orders.
-        try { await marketplaceOrders.createSubOrders(order, { reservedLines: reserved }); } catch (splitError) { console.error('Marketplace sub-order split failed:', splitError.message); }
+        try {
+          await marketplaceOrders.createSubOrders(order, { reservedLines: reserved });
+          if (paymentMethod === 'wallet') await marketplaceOrders.markPaymentVerified(order._id);
+        } catch (splitError) { console.error('Marketplace sub-order split failed:', splitError.message); }
       }
     } catch (saveError) {
       await releaseReserved();
+      if (walletAmount) await wallet.returnForOrder(order);
       if (paymentSubmission) await PaymentSubmission.deleteOne({ _id: paymentSubmission._id }).catch(() => {});
       if (saveError?.code === 11000 && idempotencyKey) {
         const previous = await Order.findOne({ idempotencyKey }).lean();
@@ -445,6 +466,7 @@ router.post('/create-order', requireCustomer, async (req, res) => {
       subtotal,
       shipping,
       tax,
+      wallet: walletAmount,
       total: orderTotal,
     });
   } catch (error) {

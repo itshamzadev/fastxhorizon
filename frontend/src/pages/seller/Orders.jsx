@@ -96,6 +96,7 @@ export function OrderDetail() {
         {order.shipTo?.address && <button type="button" className="fx-btn fx-btn--ghost fx-btn--sm" onClick={() => sellerApi.openBlob(`orders/${id}/packing-slip`).catch(() => setMessage({ tone: 'error', text: 'Packing slip unavailable.' }))}>Packing slip</button>}
       </PageHead>
       <p className="fx-small"><StatusPill status={order.status} labels={SELLER_ORDER_STATUS} /> · placed {formatDateTime(order.createdAt)} · {order.paymentMethod === 'cod' ? 'Cash on delivery' : 'Prepaid'}{order.paymentVerified ? ' (payment confirmed)' : ''}</p>
+      {order.dispatchBy && <Notice tone={new Date(order.dispatchBy) < new Date() ? 'error' : 'info'}>{new Date(order.dispatchBy) < new Date() ? 'This order is late. It had to be with the courier by ' : 'Hand this parcel to the courier by '}<strong>{formatDateTime(order.dispatchBy)}</strong>.</Notice>}
       {order.status === 'pending_payment' && <Notice tone="info">Do not dispatch yet. FASTXHORIZON is confirming the customer's payment.</Notice>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 

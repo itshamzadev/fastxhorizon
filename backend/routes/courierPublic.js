@@ -95,7 +95,7 @@ router.get('/mine', auth, async (req, res, next) => {
     const user = mongoose.isValidObjectId(req.user?.id) ? await User.findById(req.user.id).select('email emailVerifiedAt').lean() : null;
     if (!user) return res.status(401).json({ code: 'unauthorized', message: 'Please sign in again.' });
     const filter = customerOrderFilter(user, req.user.id);
-    const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(30).select('orderNumber total currency createdAt statusIndex paymentMethod paymentStatus items.name items.quantity courierName trackingNumber').lean();
+    const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(30).select('orderNumber total walletAmount marketplace currency createdAt statusIndex paymentMethod paymentStatus items.name items.quantity courierName trackingNumber').lean();
     const shipments = await Shipment.find({ orderId: { $in: orders.map((order) => order._id) }, bookingState: 'booked' }).sort({ bookedAt: -1 }).lean();
     const byOrder = new Map();
     for (const shipment of shipments) if (!byOrder.has(String(shipment.orderId))) byOrder.set(String(shipment.orderId), shipment);
@@ -106,8 +106,9 @@ router.get('/mine', auth, async (req, res, next) => {
         return {
           orderNumber: order.orderNumber,
           placedAt: order.createdAt,
-          total: order.total,
+          total: order.total + (order.walletAmount || 0), // what the order cost, wallet part included
           currency: order.currency || 'PKR',
+          marketplace: order.marketplace === true,
           status: statusKey,
           statusLabel: ORDER_STATUS_LABELS[statusKey],
           paymentMethod: order.paymentMethod,
