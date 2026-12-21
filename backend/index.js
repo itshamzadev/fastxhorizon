@@ -101,6 +101,9 @@ mongoose
     setInterval(() => require('./services/marketplace/ledger').releaseDueEarnings()
       .then((result) => { if (result.released) console.log('Marketplace earnings released:', result.released); })
       .catch((error) => console.error('Marketplace settlement run failed:', error.message)), 60 * 60 * 1000).unref();
+    // Seller parcels that were not sent within the dispatch days: one notice each.
+    setInterval(() => require('./services/marketplace/orders').noticeLateDispatch()
+      .catch((error) => console.error('Late dispatch check failed:', error.message)), 60 * 60 * 1000).unref();
     setInterval(() => retryPendingOrderStockEvents().catch((error) => console.error('Stock Manager outbox retry failed:', error.message)), 30_000).unref();
 
     // Email system: queue worker, campaign dispatcher, report scheduler and

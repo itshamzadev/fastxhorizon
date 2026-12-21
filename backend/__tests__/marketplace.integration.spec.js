@@ -235,7 +235,7 @@ run('Marketplace (isolated database)', () => {
       expect(seller.merchant).toMatchObject({ status: 'active', badge: 'verified_seller' });
       const saved = ok(await seller.api('get', '/api/seller/application')).body.data;
       expect(saved.business).toMatchObject({ ntn: '', unregisteredDeclared: true });
-      expect(saved.documents.filter((d) => d.required).map((d) => d.key).sort()).toEqual(['address_evidence', 'applicant_photo', 'bank_ownership', 'cnic_back', 'cnic_front', 'shop_photo']);
+      expect(saved.documents.filter((d) => d.required).map((d) => d.key).sort()).toEqual(['address_evidence', 'applicant_photo', 'cnic_back', 'cnic_front', 'shop_photo']);
     }, 60_000);
 
     test('NTN: declaration for unregistered sellers, always required for registered ones', async () => {
@@ -256,13 +256,18 @@ run('Marketplace (isolated database)', () => {
       expect((await save({ unregisteredDeclared: true })).body.fields).toHaveProperty('ntn');
       const submit = await api('post', '/api/seller/application/submit');
       expect(submit.status).toBe(400);
-      expect(JSON.stringify(submit.body)).toContain('Complete your business information.');
+      // Business details can be added later; they are not needed to create the account.
+      expect(JSON.stringify(submit.body)).not.toContain('Complete your business information.');
+      const stillNeeded = ok(await api('get', '/api/seller/application')).body.data.stillNeeded.join(' ');
+      expect(stillNeeded).toContain('Complete your business information.');
+      expect(stillNeeded).not.toMatch(/bank/i);
     }, 30_000);
 
     test('9 registered company requires incorporation documents', async () => {
       const meta = ok(await request(app).get('/api/marketplace/onboarding-meta')).body.data;
       const company = meta.sellerTypes.find((t) => t.key === 'private_limited').documents.filter((d) => d.required).map((d) => d.key);
-      expect(company).toEqual(expect.arrayContaining(['incorporation_certificate', 'company_ntn_certificate', 'representative_cnic_front', 'authorization_letter', 'bank_ownership']));
+      expect(company).toEqual(expect.arrayContaining(['incorporation_certificate', 'company_ntn_certificate', 'representative_cnic_front', 'authorization_letter']));
+      expect(company).not.toContain('bank_ownership'); // only goes with the bank account
       sellerB = await onboardSeller({ email: 'company@fxh.test', sellerType: 'private_limited', storeName: 'Corporate Textiles' });
       expect(sellerB.merchant).toMatchObject({ status: 'active', badge: 'verified_business', kind: 'third_party' });
     }, 60_000);
@@ -280,6 +285,40 @@ run('Marketplace (isolated database)', () => {
       expect(store.body.fields).toHaveProperty('name');
       expect(await api('post', '/api/seller/application/submit').then((r) => r.status)).toBe(400);
     }, 30_000);
+
+    test('the account comes first: details are added later, and nothing can be listed before everything is verified', async () => {
+      const { user, token } = await customer('later@fxh.test');
+      const api = (m, u) => request(app)[m](u).set('x-auth-token', token);
+      const adminApi = (m, u) => request(app)[m](u).set('Cookie', adminCookie);
+      ok(await api('post', '/api/seller/application'), 201);
+      ok(await api('put', '/api/seller/application/sections/seller-type').send({ sellerType: 'individual' }));
+      ok(await api('put', '/api/seller/application/sections/personal').send({ legalName: 'Later Owner', cnic: '3520211111111', mobile: '03001234567', dateOfBirth: '1990-01-01', address, eligibilityConfirmed: true }));
+      expect((await api('post', '/api/seller/application/submit')).status).toBe(400); // agreements first
+      const policies = ok(await request(app).get('/api/marketplace/onboarding-meta')).body.data.policies;
+      expect(policies).toHaveLength(9);
+      policies.forEach((policy) => { expect(policy.version).toBe('1.0'); expect(policy.body).not.toMatch(/DRAFT|court|lawyer/i); });
+      ok(await api('post', '/api/seller/application/agreements').send({ accepted: policies.map((p) => p.key) }));
+      const sent = ok(await api('post', '/api/seller/application/submit')).body.data;
+      expect(sent).toMatchObject({ status: 'submitted', editable: false, canAdd: true });
+      expect(sent.stillNeeded.length).toBeGreaterThan(1);
+      expect((await api('post', '/api/seller/products').send({ name: 'Too early', description: 'Should not be possible yet.', price: 100, stock: 1, images: [productImage] })).status).toBe(403);
+      const approve = () => adminApi('post', `/api/admin/marketplace/applications/${sent.id}/decision`).send({ action: 'approve' });
+      expect([(await approve()).status, (await approve()).body.code]).toEqual([409, 'incomplete']);
+      // Identity cannot change any more, the missing parts can still be added.
+      expect((await api('put', '/api/seller/application/sections/personal').send({ legalName: 'Someone Else' })).status).toBe(409);
+      ok(await api('put', '/api/seller/application/sections/business').send({ category: 'Clothing', description: 'We sell quality unstitched fabric and garments.', ntn: '', unregisteredDeclared: true, address }));
+      const shown = ok(await api('put', '/api/seller/application/sections/store').send({ name: 'Later Store', description: 'A trusted local store on the marketplace.', contactEmail: 'later@fxh.test', contactPhone: '03001234567', operatingAddress: address })).body.data;
+      for (const item of shown.documents.filter((d) => d.required)) ok(await api('post', '/api/seller/application/documents').field('docType', item.key).attach('file', png, `${item.key}.png`), 201);
+      const full = ok(await adminApi('get', `/api/admin/marketplace/applications/${sent.id}`)).body.data;
+      expect(full.stillNeeded).toEqual([]);
+      for (const doc of full.documents) ok(await adminApi('post', `/api/admin/marketplace/documents/${doc.id}/review`).send({ decision: 'approve' }));
+      expect((await api('post', '/api/seller/application/documents').field('docType', full.documents[0].docType).attach('file', png, 'swap.png')).status).toBe(409);
+      ok(await approve()); // no bank account yet
+      expect(await Merchant.findOne({ ownerUserId: user._id }).lean()).toMatchObject({ status: 'active' });
+      // Listing is open now: only the missing photo is refused.
+      expect((await api('post', '/api/seller/products').send({ name: 'Now allowed', description: 'A well made product with full details for buyers.', price: 100, stock: 1, images: [], categoryId: String(categoryId) })).body.fields).toEqual({ images: 'Add at least one product photo.' });
+      expect((await api('post', '/api/seller/withdrawals').send({ amount: 1000, idempotencyKey: 'wd-no-bank-1' })).status).toBeGreaterThanOrEqual(400);
+    }, 60_000);
 
     test('11 rejecting one document does not change other approved documents; 12 approval needs all documents', async () => {
       const pending = await onboardSeller({ email: 'docs@fxh.test', storeName: 'Docs Store', approve: false });
@@ -606,6 +645,153 @@ run('Marketplace (isolated database)', () => {
       expect((await request(app).patch(`/api/admin/marketplace/merchants/${sellerA.merchant._id}`).set('Cookie', adminCookie).send({ badge: 'official' })).status).toBe(400);
       expect((await request(app).patch(`/api/admin/marketplace/merchants/${sellerA.merchant._id}`).set('Cookie', adminCookie).send({ badge: 'verified_business' })).status).toBe(400); // individual seller
       expect((await request(app).patch('/api/admin/marketplace/settings').set('Cookie', limitedAdminCookie).send({ commissionBps: 0 })).status).toBe(403);
+    });
+
+    // ---------------------------------------------------------------- rules of December 2026
+    describe('returns, wallet, dispatch time and fake products', () => {
+      const adminApi = (m, u) => request(app)[m](u).set('Cookie', adminCookie);
+      const as = (token) => (m, u) => request(app)[m](u).set('x-auth-token', token);
+      const walletOf = async (token) => ok(await as(token)('get', '/api/marketplace/wallet')).body.data;
+      const creditWallet = (user, amount, eventId, cookie = adminCookie) => request(app).post(`/api/admin/marketplace/wallets/${user._id}/credit`).set('Cookie', cookie).send({ amount, note: 'Refund for a returned suit', eventId });
+
+      test('draft agreements are replaced once with version 1.0; own wording is kept', async () => {
+        const row = await MarketplaceSetting.findOne({ key: 'v1' }).lean();
+        const policies = row.policies.map((policy, index) => (index === 0 ? { ...policy, version: '3.0', body: 'Our own text.' } : { ...policy, version: '0.1', body: 'DRAFT text' }));
+        await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { policies, settlementHoldDays: 14 }, $unset: { policyRelease: 1 } });
+        settings.invalidate();
+        const after = await settings.getSettings();
+        expect(after.settlementHoldDays).toBe(7);
+        expect(after.policies[0]).toMatchObject({ version: '3.0', body: 'Our own text.' });
+        after.policies.slice(1).forEach((policy) => { expect(policy.version).toBe('1.0'); expect(policy.body).not.toContain('DRAFT'); });
+        // An admin's later change is not touched again.
+        await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { settlementHoldDays: 14 } });
+        settings.invalidate();
+        expect((await settings.getSettings()).settlementHoldDays).toBe(14);
+        await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: { settlementHoldDays: 0, 'policies.0': { ...after.policies[1], key: policies[0].key, title: policies[0].title } } });
+        settings.invalidate();
+      }, 30_000);
+
+      test('wallet: staff credit once, customer pays with it, a cancelled order gives it back', async () => {
+        const { user, token } = await customer('wallet@fxh.test');
+        const product = await Product.create({ name: 'Wallet shawl', description: 'Official', price: 1000, stock: 5, image: '/media/products/w.webp', category: 'Clothing', status: 'active' });
+        const line = [{ productId: String(product._id), quantity: 1 }];
+        expect(await walletOf(token)).toMatchObject({ balance: 0, entries: [] });
+        expect((await request(app).get('/api/marketplace/wallet')).status).toBe(401);
+        expect((await creditWallet(user, 500, 'event-0001', limitedAdminCookie)).status).toBe(403);
+        expect((await creditWallet(user, 10.5, 'event-0001')).status).toBe(400);
+        ok(await creditWallet(user, 1600, 'event-0001'));
+        ok(await creditWallet(user, 1600, 'event-0001')); // the same click twice
+        expect((await walletOf(token)).balance).toBe(1600);
+        // Not enough for a wallet-only order of 2 (2000 + 300 + 40).
+        expect((await checkout(token, [{ ...line[0], quantity: 2 }], { paymentMethod: 'wallet' })).body.code).toBe('wallet_changed');
+        // 1000 + 300 delivery + 20 tax, fully paid from the wallet.
+        const full = ok(await checkout(token, line, { paymentMethod: 'wallet' }), 201).body;
+        expect(full).toMatchObject({ shipping: 300, wallet: 1320, total: 0 });
+        const order = await Order.findOne({ orderNumber: full.orderNumber }).lean();
+        expect(order).toMatchObject({ paymentMethod: 'wallet', paymentStatus: 'verified', walletAmount: 1320, total: 0 });
+        expect((await walletOf(token)).balance).toBe(280);
+        // The rest is used on a Cash on Delivery order: the rider collects less.
+        const part = ok(await checkout(token, line, { useWallet: true }), 201).body;
+        expect(part).toMatchObject({ shipping: 500, tax: 20, wallet: 280, total: 1240 });
+        expect((await walletOf(token)).balance).toBe(0);
+        const partOrder = await Order.findOne({ orderNumber: part.orderNumber }).lean();
+        ok(await adminApi('patch', `/api/admin/orders/${partOrder._id}`).send({ status: 'cancelled' }));
+        const view = await walletOf(token);
+        expect(view.balance).toBe(280);
+        expect(view.entries[0]).toMatchObject({ type: 'returned', amount: 280, balanceAfter: 280 });
+        const found = ok(await adminApi('get', '/api/admin/marketplace/wallets?customer=wallet@fxh.test')).body.data;
+        expect(found).toMatchObject({ balance: 280, customer: { email: 'wallet@fxh.test' } });
+        expect(ok(await adminApi('get', `/api/admin/marketplace/wallets?customer=${part.orderNumber}`)).body.data.customer.id).toBe(String(user._id));
+      }, 60_000);
+
+      test('two orders at the same time cannot spend the same wallet money', async () => {
+        const { user, token } = await customer('wallet-race@fxh.test');
+        const product = await Product.create({ name: 'Race shawl', description: 'Official', price: 1000, stock: 9, image: '/media/products/w2.webp', category: 'Clothing', status: 'active' });
+        ok(await creditWallet(user, 1320, 'event-0002'));
+        const results = await Promise.all([1, 2, 3].map(() => checkout(token, [{ productId: String(product._id), quantity: 1 }], { paymentMethod: 'wallet' })));
+        expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+        expect((await walletOf(token)).balance).toBe(0);
+        expect((await Product.findById(product._id).lean()).stock).toBe(8); // refused orders release their stock
+      }, 30_000);
+
+      test('a seller order: 3 days to dispatch, 7 days to return, refund to the wallet once', async () => {
+        const kurta = await sellerPublishedProduct(sellerA, { name: 'Rules Kurta', price: 1000, stock: 5 });
+        const { token } = await customer('rules@fxh.test');
+        const res = ok(await checkout(token, [{ productId: String(kurta._id), quantity: 1 }]), 201);
+        const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
+        const sub = await SellerOrder.findOne({ parentOrderId: order._id }).lean();
+        const daysLeft = (sub.dispatchBy - Date.now()) / 86400000;
+        expect(daysLeft).toBeGreaterThan(2.9); expect(daysLeft).toBeLessThanOrEqual(3);
+        expect(ok(await sellerA.api('get', `/api/seller/orders/${sub._id}`)).body.data.dispatchBy).toBeTruthy();
+        // Late: one notice, never a second one.
+        const { noticeLateDispatch } = require('../services/marketplace/orders');
+        const later = new Date(Date.now() + 4 * 86400000);
+        await noticeLateDispatch({ now: later });
+        const { lateNoticeAt } = await SellerOrder.findById(sub._id).lean();
+        expect(lateNoticeAt).toBeTruthy();
+        await noticeLateDispatch({ now: new Date(later.getTime() + 1000) });
+        expect((await SellerOrder.findById(sub._id).lean()).lateNoticeAt).toEqual(lateNoticeAt);
+
+        ok(await sellerA.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'shipped', shipment: { courierName: 'TCS', trackingNumber: 'TCS900' } }));
+        ok(await sellerA.api('post', `/api/seller/orders/${sub._id}/status`).send({ status: 'delivered' }));
+        const shipment = async () => ok(await as(token)('get', `/api/marketplace/orders/${order.orderNumber}`)).body.data.shipments[0];
+        expect((await shipment()).canRequestReturn).toBe(true);
+        const askReturn = () => as(token)('post', '/api/marketplace/returns').field('orderNumber', order.orderNumber).field('subOrderId', String(sub._id)).field('lineId', String(sub.lines[0]._id)).field('quantity', '1').field('reason', 'damaged').field('details', 'Torn');
+        await SellerOrder.updateOne({ _id: sub._id }, { $set: { deliveredAt: new Date(Date.now() - 7.1 * 86400000) } });
+        expect((await shipment()).canRequestReturn).toBe(false);
+        expect((await askReturn()).body.code).toBe('return_closed');
+        await SellerOrder.updateOne({ _id: sub._id }, { $set: { deliveredAt: new Date(Date.now() - 6.9 * 86400000) } });
+        ok(await askReturn(), 201);
+        const refund = () => adminApi('post', `/api/admin/marketplace/orders/${sub._id}/refund`).send({ lineId: String(sub.lines[0]._id), quantity: 1, amount: 1000, reference: 'WAL-1', toWallet: true });
+        ok(await refund()); ok(await refund());
+        const view = await walletOf(token);
+        expect(view.balance).toBe(1000);
+        expect(view.entries).toHaveLength(1);
+      }, 60_000);
+
+      test('fake products: only confirmed reports count; warning at 3, last at 5, suspension with CNIC at 7', async () => {
+        const seller = await onboardSeller({ email: 'faker@fxh.test', storeName: 'Doubtful Shop', ntn: '7654321-0' });
+        const official = await Product.findOne({ name: 'Official shawl' }).lean();
+        const notices = () => db().collection('sellernotifications').find({ userId: seller.user._id, type: 'fake_product' }).toArray();
+        const { token, user } = await customer('reporter0@fxh.test');
+        const report = (t, productId, details = 'The label and stitching are not original.') => as(t)('post', '/api/marketplace/fake-reports').field('productId', String(productId)).field('details', details);
+        const products = [];
+        for (let i = 0; i < 8; i += 1) products.push(await sellerPublishedProduct(seller, { name: `Copy brand ${i}`, price: 900, stock: 3 }));
+        expect((await request(app).post('/api/marketplace/fake-reports').field('productId', String(products[0]._id))).status).toBe(401);
+        expect((await report(token, official._id)).status).toBe(404);
+        expect((await report(token, products[0]._id, 'fake')).status).toBe(400);
+        expect((await report(seller.token, products[0]._id)).status).toBe(400);
+        ok(await report(token, products[0]._id).attach('photos', png, 'label.png'), 201);
+        expect((await report(token, products[0]._id)).status).toBe(409);
+        const list = async (status) => ok(await adminApi('get', `/api/admin/marketplace/fake-reports?status=${status}&pageSize=50`)).body;
+        const [first] = (await list('open')).data;
+        expect(first).toMatchObject({ bought: false, photos: 1, seller: { confirmed: 0 }, customer: { email: user.email } });
+        ok(await adminApi('get', `/api/admin/marketplace/fake-reports/${first.id}/photos/0`));
+        const decide = (id, decision, cookie = adminCookie) => request(app).post(`/api/admin/marketplace/fake-reports/${id}/decision`).set('Cookie', cookie).send({ decision, note: 'Checked with the brand.' });
+        expect((await decide(first.id, 'confirm', limitedAdminCookie)).status).toBe(403);
+        // A rejected report changes nothing.
+        expect(ok(await decide(first.id, 'reject')).body.data.status).toBe('rejected');
+        expect((await decide(first.id, 'confirm')).status).toBe(409);
+        expect((await Product.findById(products[0]._id).lean()).approvalStatus).not.toBe('suspended');
+        const results = [];
+        for (let i = 1; i <= 7; i += 1) {
+          const buyer = await customer(`reporter${i}@fxh.test`);
+          ok(await report(buyer.token, products[i]._id), 201);
+          const open = (await list('open')).data.find((item) => item.productId === String(products[i]._id));
+          results.push(ok(await decide(open.id, 'confirm')).body.data.result);
+        }
+        expect(results).toEqual(['counted', 'counted', 'warning', 'warning', 'last_warning', 'last_warning', 'suspended']);
+        expect((await Product.findById(products[1]._id).lean())).toMatchObject({ approvalStatus: 'suspended', status: 'draft' });
+        expect(await Merchant.findById(seller.merchant._id).lean()).toMatchObject({ status: 'suspended' });
+        expect((await request(app).get(`/api/products/${products[0]._id}`)).status).toBe(404);
+        void notices;
+        // The same CNIC cannot open another seller account.
+        const old = await SellerApplication.findById(seller.applicationId).select('+personal.cnicHash').lean();
+        const again = await onboardSeller({ email: 'faker2@fxh.test', storeName: 'Second Try', ntn: '', approve: false });
+        await SellerApplication.updateOne({ _id: again.applicationId }, { $set: { 'personal.cnicHash': old.personal.cnicHash, status: 'draft' } });
+        const blocked = await again.api('post', '/api/seller/application/submit');
+        expect([blocked.status, blocked.body.code]).toEqual([403, 'identity_blocked']);
+      }, 120_000);
     });
 
     test('35 switching the marketplace off hides third-party products but keeps the official store selling', async () => {

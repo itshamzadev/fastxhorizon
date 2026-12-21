@@ -42,7 +42,7 @@ router.get('/track', async (req, res, next) => {
     const notFound = () => res.status(404).json({ code: 'not_found', message: 'This order link is invalid. Open the link from your order email, or sign in to see your orders.' });
     if (!/^[A-Za-z0-9-]{3,40}$/.test(orderNumber) || !/^[a-f0-9]{40}$/.test(signature)) return notFound();
     const order = await Order.findOne({ orderNumber })
-      .select('orderNumber createdAt items subtotal shippingFee taxAmount total currency paymentMethod paymentStatus availabilityStatus statusIndex statusHistory courierName trackingNumber trackingUrl fulfillmentEvents estimatedDelivery')
+      .select('orderNumber createdAt items subtotal shippingFee taxAmount walletAmount total currency paymentMethod paymentStatus availabilityStatus statusIndex statusHistory courierName trackingNumber trackingUrl fulfillmentEvents estimatedDelivery')
       .lean();
     if (!order || !validLinkSignature('order-view', String(order._id), signature)) return notFound();
     res.set('Cache-Control', 'no-store');

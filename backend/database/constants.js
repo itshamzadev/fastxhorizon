@@ -27,7 +27,7 @@ const PROTECTED_COLLECTIONS = Object.freeze([
   'users', 'orders', 'paymentsubmissions', 'paymentconfigurations', 'refunds',
   'admins', 'adminsessions', 'admindevices', 'admindevicesessions', 'adminauditlogs',
   'adminnotifications', 'adminnotificationoutboxes', 'customermessages',
-  'newslettersubscribers', 'newslettercampaigns', 'arrangementrequests', 'offlinesales', 'commissionpayouts', 'productunits',
+  'newslettersubscribers', 'newslettercampaigns', 'arrangementrequests', 'offlinesales', 'commissionpayouts', 'productunits', 'wallets', 'counterfeitreports',
   'reviews', 'stocksyncevents', 'stockmanagerdevices', 'stockmanageridentities',
   'metaevents', 'tiktokevents', 'catalogimports',
 ]);

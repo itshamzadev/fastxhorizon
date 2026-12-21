@@ -153,8 +153,14 @@ export function OrderDetailPage() {
                   <span className="text-muted">Tax</span>
                   <strong>{formatCurrency(data.tax, { precise: true })}</strong>
                 </div>
+                {Number(data.wallet) > 0 && (
+                  <div className="summary-line">
+                    <span className="text-muted">Paid from wallet</span>
+                    <strong>− {formatCurrency(Number(data.wallet), { precise: true })}</strong>
+                  </div>
+                )}
                 <p className="summary-total">
-                  Total
+                  {Number(data.wallet) > 0 ? 'Left to pay' : 'Total'}
                   <strong>{formatCurrency(data.total, { precise: true })}</strong>
                 </p>
               </CardContent>
@@ -224,7 +230,7 @@ export function OrderDetailPage() {
                   </li>
                   <li className="meta-list__row">
                     <span className="meta-list__label">Payment method</span>
-                    <span className="meta-list__value">{data.paymentMethod === 'manual' ? 'Manual payment' : data.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Card / online'}</span>
+                    <span className="meta-list__value">{data.paymentMethod === 'manual' ? 'Manual payment' : data.paymentMethod === 'cod' ? 'Cash on Delivery' : data.paymentMethod === 'wallet' ? 'Wallet balance' : 'Card / online'}</span>
                   </li>
                   <li className="meta-list__row">
                     <span className="meta-list__label">Current state</span>

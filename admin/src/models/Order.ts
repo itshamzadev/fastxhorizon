@@ -51,6 +51,8 @@ export interface Order {
   subtotal: number
   shipping: number
   tax: number
+  /** Part of the order that was paid from the customer's wallet. */
+  wallet?: number
   total: number
   status: OrderStatus
   paymentStatus: OrderPaymentStatus

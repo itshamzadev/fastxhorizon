@@ -6,6 +6,10 @@ const { getFlags, commissionBps } = require('./settings');
 const { getOfficialMerchantId } = require('./officialStore');
 const ledger = require('./ledger');
 const notify = require('./notify');
+const wallet = require('../wallet');
+const { DISPATCH_DAYS } = require('./policies');
+
+const dispatchDeadline = () => new Date(Date.now() + DISPATCH_DAYS * 86400000);
 
 class MarketplaceOrderError extends Error {
   constructor(message, status = 409, code = 'marketplace_unavailable') { super(message); this.status = status; this.code = code; }
@@ -86,7 +90,7 @@ async function createSubOrders(order, { reservedLines = [] } = {}) {
       // eslint-disable-next-line no-await-in-loop
       const doc = await SellerOrder.create({
         parentOrderId: order._id, parentOrderNumber: order.orderNumber, subOrderNumber: `${order.orderNumber}-${index}`,
-        merchantId: group.merchantId, merchantKind: group.kind, status: cod ? 'confirmed' : 'pending_payment', paymentMethod: order.paymentMethod,
+        merchantId: group.merchantId, merchantKind: group.kind, status: cod ? 'confirmed' : 'pending_payment', ...(cod ? { dispatchBy: dispatchDeadline() } : {}), paymentMethod: order.paymentMethod,
         shipTo: { name: order.name, phone: order.phone, address: order.shippingAddress },
         lines, itemsGrossMinor, commissionMinor, sellerNetMinor: itemsGrossMinor - commissionMinor,
         history: [{ status: cod ? 'confirmed' : 'pending_payment', actor: 'system', note: 'Order placed' }],
@@ -109,7 +113,7 @@ async function createSubOrders(order, { reservedLines = [] } = {}) {
 async function markPaymentVerified(parentOrderId, { cod = false } = {}) {
   const set = { paymentVerified: true, ...(cod ? { codCollectedAt: new Date() } : {}) };
   await SellerOrder.updateMany({ parentOrderId, paymentVerified: { $ne: true } }, { $set: set });
-  await SellerOrder.updateMany({ parentOrderId, status: 'pending_payment' }, { $set: { status: 'confirmed' }, $push: { history: { status: 'confirmed', actor: 'system', note: 'Payment verified' } } });
+  await SellerOrder.updateMany({ parentOrderId, status: 'pending_payment' }, { $set: { status: 'confirmed', dispatchBy: dispatchDeadline() }, $push: { history: { status: 'confirmed', actor: 'system', note: 'Payment verified' } } });
 }
 
 // Seller-side fulfilment transitions. Delivery, cancellation after dispatch
@@ -165,10 +169,27 @@ async function changeStatus({ sellerOrderId, merchantId = null, to, actor, note 
       // eslint-disable-next-line no-await-in-loop
       if (line.stockReserved) await ledger.restockLine(updated._id, line._id, line.quantity - line.refundedQuantity);
     }
+    // Nothing of the order is left: give back what its wallet payment took.
+    if (!(await SellerOrder.exists({ parentOrderId: updated.parentOrderId, status: { $ne: 'cancelled' } }))) await wallet.returnForOrder(await Order.findById(updated.parentOrderId).lean());
   }
   if (to === 'delivered' && updated.merchantKind === 'third_party') await ledger.recordDeliveredEarnings(updated._id);
   await syncParentFulfilment(updated.parentOrderId);
   return updated.toObject();
+}
+
+/** Tells the seller and our team once when a parcel was not sent in time. */
+async function noticeLateDispatch({ now = new Date(), limit = 100 } = {}) {
+  const late = await SellerOrder.find({ merchantKind: 'third_party', status: { $in: ['confirmed', 'processing', 'ready_to_dispatch'] }, dispatchBy: { $lte: now }, lateNoticeAt: null }).limit(limit).lean();
+  for (const sub of late) {
+    // eslint-disable-next-line no-await-in-loop
+    const claimed = await SellerOrder.updateOne({ _id: sub._id, lateNoticeAt: null }, { $set: { lateNoticeAt: now } });
+    if (!claimed.modifiedCount) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const merchant = await Merchant.findById(sub.merchantId).select('ownerUserId displayName').lean();
+    void notify.toSeller({ userId: merchant?.ownerUserId, merchantId: sub.merchantId, type: 'late_dispatch', title: `Order ${sub.subOrderNumber} is late`, body: `It had to be with the courier within ${DISPATCH_DAYS} days. Please send it today.`, link: `/seller/orders/${sub._id}`, dedupeKey: `late:${sub._id}` });
+    void notify.toAdmins({ type: 'marketplace_late', title: 'Seller order is late', body: `${sub.subOrderNumber}: ${merchant?.displayName || 'seller'}`, dedupeKey: `late-admin:${sub._id}` });
+  }
+  return { late: late.length };
 }
 
 /** Mirrors the overall progress on the parent order for the customer. */
@@ -182,4 +203,4 @@ async function syncParentFulfilment(parentOrderId) {
   await Order.updateOne({ _id: parentOrderId }, { $set: set, $push: { fulfillmentEvents: { $each: [{ code: 'MARKETPLACE_UPDATE', note: events.slice(0, 500), by: 'system', at: new Date() }], $slice: -50 } } });
 }
 
-module.exports = { MarketplaceOrderError, loadCartMerchants, snapshotLines, createSubOrders, markPaymentVerified, changeStatus, SELLER_TRANSITIONS, ADMIN_EXTRA };
+module.exports = { MarketplaceOrderError, loadCartMerchants, snapshotLines, createSubOrders, markPaymentVerified, noticeLateDispatch, changeStatus, SELLER_TRANSITIONS, ADMIN_EXTRA };

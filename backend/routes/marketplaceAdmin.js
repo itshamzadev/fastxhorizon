@@ -10,6 +10,10 @@ const WithdrawalRequest = require('../models/withdrawalRequest');
 const MarketplaceSetting = require('../models/marketplaceSetting');
 const MarketplaceAudit = require('../models/marketplaceAudit');
 const Product = require('../models/product');
+const CounterfeitReport = require('../models/counterfeitReport');
+const Wallet = require('../models/wallet');
+const wallet = require('../services/wallet');
+const { COUNTERFEIT_STEPS } = require('../services/marketplace/policies');
 const Order = require('../models/order');
 const User = require('../models/user');
 const { SellerTicket, ProductApprovalEvent } = require('../models/sellerSupport');
@@ -216,6 +220,7 @@ async function adminApplicationView(application, { full = false } = {}) {
   return {
     ...base, personal: { ...personal, cnicMasked: application.personal?.cnicLast4 ? `*****-*******-* (ends ${application.personal.cnicLast4})` : '' }, business: application.business, store: application.store,
     bankAccount: bank ? { id: String(bank._id), bankName: bank.bankName, accountHolderName: bank.accountHolderName, accountNumberMasked: bank.accountNumberMasked, ibanMasked: bank.ibanMasked, branchName: bank.branchName, branchCode: bank.branchCode, status: bank.status, reviewNote: bank.reviewNote } : null,
+    stillNeeded: application.sellerType ? await onboarding.verificationProblems(application) : [],
     agreements: application.agreements, checklist: application.sellerType ? await onboarding.documentChecklist(application) : [],
     documents: docs.map((doc) => ({ id: String(doc._id), docType: doc.docType, label: requirements.DOCS[doc.docType] || doc.docType, status: doc.status, originalName: doc.originalName, mimeType: doc.mimeType, size: doc.size, sha256: doc.sha256, sellerNote: doc.sellerNote, reviewNote: doc.reviewNote, reviewedAt: doc.reviewedAt, createdAt: doc.createdAt, history: doc.history })),
     history: application.history,
@@ -279,11 +284,12 @@ router.post('/applications/:id/decision', can(P.sellers), async (req, res, next)
 
     let merchant = null;
     if (action === 'approve') {
+      const incomplete = await onboarding.verificationProblems(application.toObject());
+      if (incomplete.length) return res.status(409).json({ code: 'incomplete', message: `The seller still has to add: ${incomplete.join(' ')}` });
+      if (await onboarding.isBlockedIdentity(application._id)) return res.status(409).json({ code: 'identity_blocked', message: 'This CNIC or business belongs to a suspended seller account.' });
       const checklist = await onboarding.documentChecklist(application.toObject());
       const notApproved = checklist.filter((item) => item.required && item.status !== 'approved');
       if (notApproved.length) return res.status(409).json({ code: 'documents_pending', message: `Approve these documents first: ${notApproved.map((item) => item.label).join(', ')}.` });
-      const bank = application.bankAccountId ? await SellerBankAccount.findById(application.bankAccountId) : null;
-      if (!bank || bank.status !== 'verified') return res.status(409).json({ code: 'bank_unverified', message: 'Verify the bank account first.' });
       const typeInfo = requirements.SELLER_TYPES[application.sellerType];
       const requestedBadge = req.body?.badge;
       const badge = requestedBadge === 'verified_seller' ? 'verified_seller' : requestedBadge === 'verified_business' && typeInfo.group !== 'individual' ? 'verified_business' : typeInfo.badge;
@@ -299,7 +305,8 @@ router.post('/applications/:id/decision', can(P.sellers), async (req, res, next)
       } else {
         await Merchant.updateOne({ _id: merchant._id, kind: 'third_party' }, { $set: { status: 'active', badge, statusReason: '' } });
       }
-      await SellerBankAccount.updateOne({ _id: bank._id }, { $set: { merchantId: merchant._id } });
+      // The bank account may come later; it is only needed to withdraw.
+      if (application.bankAccountId) await SellerBankAccount.updateOne({ _id: application.bankAccountId }, { $set: { merchantId: merchant._id } });
       await SellerDocument.updateMany({ applicationId: application._id }, { $set: { merchantId: merchant._id } });
       application.merchantId = merchant._id;
     }
@@ -495,6 +502,18 @@ router.get('/merchants/:id', can(P.read), async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+/** Changes a store's status everywhere: application, products, audit, notice. */
+async function setMerchantStatus(req, current, status, reason) {
+  const updated = await Merchant.findOneAndUpdate({ _id: current._id, kind: 'third_party' }, { $set: { status, statusReason: status === 'active' ? '' : reason } }, { new: true }).lean();
+  const appStatus = { active: 'approved', restricted: 'restricted', suspended: 'suspended', terminated: 'terminated' }[status];
+  if (updated.applicationId) await SellerApplication.updateOne({ _id: updated.applicationId }, { $set: { status: appStatus }, $push: { history: { action: `merchant_${status}`, fromStatus: current.status, toStatus: appStatus, actor: 'admin', actorId: req.admin._id, actorEmail: req.admin.email, publicNote: reason } } });
+  const vis = await visibility.syncMerchantVisibility(updated._id);
+  publicSellers.invalidate();
+  void audit.fromAdmin(req, 'merchant_status_changed', { merchantId: updated._id, targetType: 'Merchant', targetId: updated._id, metadata: { from: current.status, to: status, productsHidden: vis.hidden, productsChanged: vis.modified } });
+  void notify.toSeller({ userId: updated.ownerUserId, merchantId: updated._id, type: `store_${status}`, title: status === 'active' ? 'Your store is active again' : `Your store is ${status}`, body: reason || 'You can sell on FASTXHORIZON again.', link: '/seller', dedupeKey: `merchant:${updated._id}:${status}:${Date.now()}` });
+  return updated;
+}
+
 router.post('/merchants/:id/status', can(P.sellers), async (req, res, next) => {
   try {
     if (!valid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Seller not found.' });
@@ -506,13 +525,7 @@ router.post('/merchants/:id/status', can(P.sellers), async (req, res, next) => {
     if (!current) return res.status(404).json({ code: 'not_found', message: 'Seller not found.' });
     if (current.kind === 'official' || current.protected) return res.status(403).json({ code: 'official_store_protected', message: 'The FASTXHORIZON Official Store cannot be suspended, restricted or terminated.' });
     if (current.status === 'terminated') return res.status(409).json({ code: 'invalid_state', message: 'This seller account is closed.' });
-    const updated = await Merchant.findOneAndUpdate({ _id: current._id, kind: 'third_party' }, { $set: { status, statusReason: status === 'active' ? '' : reason } }, { new: true }).lean();
-    const appStatus = { active: 'approved', restricted: 'restricted', suspended: 'suspended', terminated: 'terminated' }[status];
-    if (updated.applicationId) await SellerApplication.updateOne({ _id: updated.applicationId }, { $set: { status: appStatus }, $push: { history: { action: `merchant_${status}`, fromStatus: current.status, toStatus: appStatus, actor: 'admin', actorId: req.admin._id, actorEmail: req.admin.email, publicNote: reason } } });
-    const vis = await visibility.syncMerchantVisibility(updated._id);
-    publicSellers.invalidate();
-    void audit.fromAdmin(req, 'merchant_status_changed', { merchantId: updated._id, targetType: 'Merchant', targetId: updated._id, metadata: { from: current.status, to: status, productsHidden: vis.hidden, productsChanged: vis.modified } });
-    void notify.toSeller({ userId: updated.ownerUserId, merchantId: updated._id, type: `store_${status}`, title: status === 'active' ? 'Your store is active again' : `Your store is ${status}`, body: reason || 'You can sell on FASTXHORIZON again.', link: '/seller', dedupeKey: `merchant:${updated._id}:${status}:${Date.now()}` });
+    const updated = await setMerchantStatus(req, current, status, reason);
     return res.json({ data: adminMerchantView(updated) });
   } catch (error) { return fail(res, error, next); }
 });
@@ -546,6 +559,102 @@ router.patch('/merchants/:id', can(P.sellers), async (req, res, next) => {
     void audit.fromAdmin(req, 'merchant_updated', { merchantId: current._id, targetType: 'Merchant', targetId: current._id, metadata: { fields: Object.keys(set), badgeFrom: current.badge, badgeTo: updated.badge } });
     return res.json({ data: adminMerchantView(updated) });
   } catch (error) { return fail(res, error, next); }
+});
+
+// =================================================================== reports of fake products
+async function reportView(report) {
+  const [merchant, user, confirmed] = await Promise.all([
+    Merchant.findById(report.merchantId).select('displayName slug status').lean(),
+    User.findById(report.userId).select('name email').lean(),
+    CounterfeitReport.countDocuments({ merchantId: report.merchantId, status: 'confirmed' }),
+  ]);
+  return {
+    id: String(report._id), status: report.status, productId: String(report.productId), productName: report.productName, details: report.details, bought: report.bought, photos: (report.photos || []).length,
+    decisionNote: report.decisionNote, decidedBy: report.decidedBy, decidedAt: report.decidedAt, createdAt: report.createdAt,
+    seller: merchant ? { id: String(merchant._id), name: merchant.displayName, status: merchant.status, confirmed } : null, customer: user ? { name: user.name, email: user.email } : null,
+  };
+}
+
+router.get('/fake-reports', can(P.read), async (req, res, next) => {
+  try {
+    const { page, pageSize, skip } = pageOf(req);
+    const filter = ['open', 'confirmed', 'rejected'].includes(req.query.status) ? { status: req.query.status } : {};
+    const [items, total] = await Promise.all([CounterfeitReport.find(filter).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean(), CounterfeitReport.countDocuments(filter)]);
+    return res.json({ data: await Promise.all(items.map(reportView)), meta: { ...meta(page, pageSize, total), steps: COUNTERFEIT_STEPS } });
+  } catch (error) { return next(error); }
+});
+
+router.get('/fake-reports/:id/photos/:index', can(P.sellers), async (req, res, next) => {
+  try {
+    const report = valid(req.params.id) ? await CounterfeitReport.findById(req.params.id).select('+photos.documentKey').lean() : null;
+    const photo = report?.photos?.[Number(req.params.index)];
+    if (!photo) return res.status(404).json({ code: 'not_found', message: 'Photo not found.' });
+    return documents.send(res, { storageKey: photo.documentKey, mimeType: photo.mimeType, originalName: photo.name });
+  } catch (error) { return next(error); }
+});
+
+/** Only confirmed reports count: 3 = warning, 5 = last warning, 7 = suspended. */
+router.post('/fake-reports/:id/decision', can(P.sellers), async (req, res, next) => {
+  try {
+    const status = { confirm: 'confirmed', reject: 'rejected' }[req.body?.decision];
+    const note = String(req.body?.note || '').trim().slice(0, 1000);
+    if (!valid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Report not found.' });
+    if (!status) return res.status(400).json({ code: 'validation_error', message: 'Choose confirm or reject.' });
+    if (note.length < 5) return res.status(400).json({ code: 'validation_error', message: 'Write what your check showed.' });
+    const report = await CounterfeitReport.findOneAndUpdate({ _id: req.params.id, status: 'open' }, { $set: { status, decisionNote: note, decidedBy: req.admin.email, decidedAt: new Date() } }, { new: true }).lean();
+    if (!report) return res.status(409).json({ code: 'invalid_state', message: 'This report is already decided.' });
+    void audit.fromAdmin(req, `fake_report_${status}`, { merchantId: report.merchantId, targetType: 'CounterfeitReport', targetId: report._id });
+    let result = '';
+    const merchant = status === 'confirmed' ? await Merchant.findOne({ _id: report.merchantId, kind: 'third_party' }).lean() : null;
+    if (merchant) {
+      await Product.updateOne({ _id: report.productId, merchantId: report.merchantId }, { $set: { approvalStatus: 'suspended', status: 'draft', approvalNote: 'Removed: confirmed as a fake product.' } });
+      const count = await CounterfeitReport.countDocuments({ merchantId: report.merchantId, status: 'confirmed' });
+      const { warning, lastWarning, suspension } = COUNTERFEIT_STEPS;
+      if (count >= suspension) {
+        result = 'suspended';
+        if (!['suspended', 'terminated'].includes(merchant.status)) await setMerchantStatus(req, merchant, 'suspended', `${count} confirmed reports of fake products. Your CNIC and business cannot be used for another seller account.`);
+      } else {
+        const [key, step] = count >= lastWarning ? ['last_warning', 'Last warning'] : count >= warning ? ['warning', 'Warning'] : ['counted', 'Product removed'];
+        result = key;
+        void notify.toSeller({ userId: merchant.ownerUserId, merchantId: merchant._id, type: 'fake_product', title: `${step}: fake product`, body: `"${report.productName.slice(0, 120)}" was confirmed as fake and removed. Confirmed reports: ${count}. At ${suspension} your account, CNIC and business are suspended.`, link: '/seller', dedupeKey: `fake:${report._id}` });
+      }
+    }
+    return res.json({ data: { ...(await reportView(report)), result } });
+  } catch (error) { return fail(res, error, next); }
+});
+
+// =================================================================== customer wallets
+/** Finds the customer by email or order number. */
+async function walletCustomer(text) {
+  const value = String(text || '').trim();
+  const fields = 'name email';
+  if (value.includes('@')) return { user: await User.findOne({ email: value.toLowerCase() }).select(fields).lean(), order: null };
+  const order = value ? await Order.findOne({ orderNumber: value.replace(/^#/, '').toUpperCase() }).select('orderNumber userId').lean() : null;
+  return { user: order?.userId ? await User.findById(order.userId).select(fields).lean() : null, order };
+}
+
+router.get('/wallets', can(P.finance), async (req, res, next) => {
+  try {
+    const { user, order } = await walletCustomer(req.query.customer);
+    if (!user) return res.status(404).json({ code: 'not_found', message: 'No customer account found for this email or order number.' });
+    return res.json({ data: { customer: { id: String(user._id), name: user.name, email: user.email }, orderNumber: order?.orderNumber || '', ...wallet.view(await Wallet.findOne({ userId: user._id }).lean(), { staff: true }) } });
+  } catch (error) { return next(error); }
+});
+
+router.post('/wallets/:userId/credit', can(P.finance), async (req, res, next) => {
+  try {
+    const note = String(req.body?.note || '').trim().slice(0, 300);
+    const eventId = String(req.body?.eventId || '');
+    if (!valid(req.params.userId) || !(await User.exists({ _id: req.params.userId }))) return res.status(404).json({ code: 'not_found', message: 'Customer not found.' });
+    if (note.length < 5) return res.status(400).json({ code: 'validation_error', message: 'Write the reason (at least 5 characters). The customer sees it.' });
+    if (!/^[\w-]{8,80}$/.test(eventId)) return res.status(400).json({ code: 'validation_error', message: 'Reload the page and try again.' });
+    const result = await wallet.credit(req.params.userId, Number(req.body?.amount), { key: `admin:${eventId}`, note, orderNumber: String(req.body?.orderNumber || '').slice(0, 40), by: req.admin.email });
+    if (result.changed) void audit.fromAdmin(req, 'wallet_credited', { targetType: 'User', targetId: req.params.userId, metadata: { amount: Number(req.body.amount), note } });
+    return res.json({ data: wallet.view(await Wallet.findOne({ userId: req.params.userId }).lean(), { staff: true }) });
+  } catch (error) {
+    if (error instanceof wallet.WalletError) return res.status(error.status).json({ code: error.code, message: error.message });
+    return next(error);
+  }
 });
 
 // =================================================================== product approval
@@ -702,8 +811,17 @@ router.post('/orders/:id/refund', can(P.finance), async (req, res, next) => {
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ code: 'validation_error', message: 'Enter the refund amount as a number, e.g. 1500.' });
     const amountMinor = toMinor(amount);
     const reference = String(req.body?.reference || '').trim().slice(0, 120);
+    const toWallet = req.body?.toWallet === true;
+    let customerId = null;
+    if (toWallet) {
+      const sub = await SellerOrder.findById(req.params.id).select('parentOrderId').lean();
+      customerId = sub ? (await Order.findById(sub.parentOrderId).select('userId').lean())?.userId : null;
+      if (!customerId) return res.status(409).json({ code: 'no_account', message: 'This customer has no account, so there is no wallet.' });
+      if (!Number.isInteger(amount)) return res.status(400).json({ code: 'validation_error', message: 'Wallet amounts are whole rupees.' });
+    }
     if (!reference) return res.status(400).json({ code: 'validation_error', message: 'Enter the refund reference (bank / wallet transaction).' });
     const result = await ledger.refundLine({ sellerOrderId: req.params.id, lineId: req.body.lineId, quantity: Number.parseInt(req.body?.quantity, 10) || 0, amountMinor, restock: req.body?.restock === true, refundKey: `${req.params.id}:${reference}`, actor: adminActor(req) });
+    if (toWallet) await wallet.credit(customerId, amount, { key: `refund:${req.params.id}:${reference}`, note: `Refund: ${reference}`, by: req.admin.email });
     void audit.fromAdmin(req, 'marketplace_refund', { targetType: 'SellerOrder', targetId: req.params.id, metadata: { lineId: req.body.lineId, amount: formatPkr(amountMinor), reference, ...result } });
     const order = await SellerOrder.findById(req.params.id).lean();
     return res.json({ data: { ...result, order: await adminSubOrderView(order) } });

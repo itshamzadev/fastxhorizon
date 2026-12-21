@@ -12,14 +12,22 @@ const CATEGORIES = ['Clothing & fashion', 'Jewellery & accessories', 'Beauty & p
 const BANKS = ['Allied Bank', 'Askari Bank', 'Bank Alfalah', 'Bank AL Habib', 'BankIslami', 'Dubai Islamic Bank', 'Faysal Bank', 'Habib Bank (HBL)', 'Habib Metropolitan Bank', 'JS Bank', 'MCB Bank', 'Meezan Bank', 'National Bank of Pakistan', 'Soneri Bank', 'Standard Chartered', 'Summit Bank', 'The Bank of Punjab', 'UBL', 'Other'];
 
 const READY_LIST = [
-  ['CNIC', 'Clear photos of the front and back of your CNIC.'],
+  ['CNIC number', 'The 13 digits on your CNIC.'],
+  ['Mobile number', 'A number our team can call to confirm your details.'],
+];
+
+// Needed before products can be listed; can be added after the account is created.
+const LATER_LIST = [
+  ['CNIC photos', 'Clear photos of the front and back.'],
   ['Address proof', 'An electricity bill or rent agreement.'],
   ['Shop photos', 'Only for shopkeepers: a photo of your shop with its signboard and a photo of you holding your CNIC.'],
-  ['Bank account', 'An account in your own or your business name, with its IBAN, plus a cheque, bank letter or statement as proof.'],
-  ['Mobile number', 'A number our team can call to confirm your details.'],
   ['Store details', 'A store name, a short description and, if you have one, a logo.'],
   ['Business papers', 'Only for registered businesses: NTN, registration certificate and authority letter where relevant.'],
+  ['Bank account', 'Only needed to withdraw your money. Add it whenever you like.'],
 ];
+
+// Steps that are not needed to create the account.
+const LATER_STEPS = new Set([3, 4, 5, 6]);
 
 /** 12345-1234567-1 as the seller types. */
 const formatCnic = value => {
@@ -91,6 +99,8 @@ export default function Onboarding() {
   const isBusiness = typeInfo && typeInfo.group !== 'individual';
   const isCompany = typeInfo?.group === 'company';
   const editable = app?.editable;
+  // Business, documents, store and bank can also be added after sending.
+  const canAdd = editable || app?.canAdd;
 
   const fail = (err, fallback) => {
     const e = apiError(err, fallback);
@@ -122,11 +132,11 @@ export default function Onboarding() {
           <h1 className="fx-h1">Open your store on FASTXHORIZON</h1>
           {!registrationOpen ? <Notice tone="info">Seller registration is not open yet.</Notice> : (
             <>
-              <p className="fx-lead">The application takes about 15 minutes. Your progress is saved after every step, so you can stop and finish later.</p>
+              <p className="fx-lead">Your account is created with your personal details. You can add the rest later; your products go on sale once our team has verified everything.</p>
               <ol className="fx-onb-start__steps">
-                <li><strong>Apply</strong><span>Tell us who you are, upload documents and add your payout bank account.</span></li>
-                <li><strong>Review</strong><span>Our team checks your application and may ask for more documents.</span></li>
-                <li><strong>Sell</strong><span>Once approved, add products. Each product is reviewed before it goes live.</span></li>
+                <li><strong>Create your account</strong><span>Tell us who you are and accept the seller agreements.</span></li>
+                <li><strong>Get verified</strong><span>Add your business, store and documents, now or later. Our team checks them.</span></li>
+                <li><strong>Sell</strong><span>Once verified, add products. Each product is reviewed before it goes live.</span></li>
               </ol>
               <p className="fx-small">Signed in as {me.user.email}. {meta.requireVerifiedEmail && !me.user.emailVerified && <strong>Please verify your email before you submit.</strong>}</p>
               {message && <Notice tone={message.tone}>{message.text}</Notice>}
@@ -136,8 +146,12 @@ export default function Onboarding() {
         </div>
         {registrationOpen && (
           <aside className="fx-onb-start__aside" aria-label="Before you start">
-            <h2>Keep these ready</h2>
-            <ul className="fx-onb-ready">{READY_LIST.map(([title, text]) => <li key={title}><CheckRoundedIcon /><div><strong>{title}</strong><span>{text}</span></div></li>)}</ul>
+            {[['To create your account', READY_LIST], ['Can be added later', LATER_LIST]].map(([heading, list]) => (
+              <React.Fragment key={heading}>
+                <h2 style={list === LATER_LIST ? { marginTop: 24 } : undefined}>{heading}</h2>
+                <ul className="fx-onb-ready">{list.map(([title, text]) => <li key={title}><CheckRoundedIcon /><div><strong>{title}</strong><span>{text}</span></div></li>)}</ul>
+              </React.Fragment>
+            ))}
             {commission !== undefined && (
               <div className="fx-onb-start__fees">
                 <div><span>Registration</span><strong>Free</strong></div>
@@ -174,7 +188,8 @@ export default function Onboarding() {
     [],
   ];
   const stepDone = missing.map(list => list.length === 0);
-  const readyToSubmit = stepDone.slice(0, 8).every(Boolean);
+  const readyToSubmit = stepDone.slice(0, 8).every((done, index) => done || LATER_STEPS.has(index));
+  const skip = canAdd ? <button type="button" className="fx-btn fx-btn--ghost" onClick={() => { setErrors({}); setMessage(null); setStep(st => st + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Add later</button> : null;
 
   const goBack = () => { setStep(st => Math.max(0, st - 1)); setErrors({}); setMessage(null); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const back = <button type="button" className="fx-btn fx-btn--ghost" onClick={goBack}>Back</button>;
@@ -252,14 +267,14 @@ export default function Onboarding() {
           <Field label="Social media links" error={errors.socialLinks} hint="One link per line (up to 5)."><textarea style={{ minHeight: 70 }} value={form.business.socialLinks} onChange={update('business', 'socialLinks')} /></Field>
           {isBusiness && <AddressFields value={form.business.address} onChange={address => setForm(f => ({ ...f, business: { ...f.business, address } }))} errors={errors} prefix="businessAddress" provinces={provinces} required />}
         </div>
-        {editable && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy} onClick={() => saveSection('business', { ...form.business, socialLinks: form.business.socialLinks.split('\n').map(s => s.trim()).filter(Boolean) })}>Save and continue</button></div>}
+        {canAdd && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy} onClick={() => saveSection('business', { ...form.business, socialLinks: form.business.socialLinks.split('\n').map(s => s.trim()).filter(Boolean) })}>Save and continue</button>{!stepDone[3] && skip}</div>}
       </div>
     ),
     // 4 Documents
     () => (
       <div className="fx-mp-panel">
         <h2>Documents</h2>
-        <p className="fx-small">JPG, PNG, WebP or PDF, up to {meta.maxDocumentMb} MB each. Documents are stored privately and are never shown on your public store.</p>
+        <p className="fx-small">JPG, PNG, WebP or PDF, up to {meta.maxDocumentMb} MB each. Documents are stored privately and are never shown on your public store. You can add them later, but products can be listed only after they are approved.</p>
         {form.sellerType && docs.some(d => d.required) && (() => {
           const required = docs.filter(d => d.required);
           const done = required.filter(d => d.satisfied).length;
@@ -273,7 +288,7 @@ export default function Onboarding() {
             </div>
             <div className="fx-mp-actions" style={{ marginTop: 0 }}>
               {doc.documentId && <button type="button" className="fx-btn fx-btn--ghost fx-btn--sm" onClick={() => sellerApi.openBlob(`documents/${doc.documentId}/file`).catch(() => setMessage({ tone: 'error', text: 'Could not open the file.' }))}>View</button>}
-              {['draft', 'documents_required'].includes(app.status) && doc.status !== 'approved' && (
+              {canAdd && doc.status !== 'approved' && (
                 <label className="fx-btn fx-btn--sm" style={{ cursor: 'pointer' }}>
                   {doc.documentId ? 'Replace' : 'Upload'}
                   <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) upload(doc.key, file); }} />
@@ -299,31 +314,31 @@ export default function Onboarding() {
             <label className={`fx-onb-upload fx-onb-upload--logo${errors.logo ? ' fx-onb-upload--error' : ''}`}>
               {form.store.logo ? <img src={optimizedMediaUrl(form.store.logo, 240)} alt="Store logo" /> : <span className="fx-onb-upload__empty">Logo</span>}
               <span className="fx-onb-upload__text"><strong>{form.store.logo ? 'Change logo' : 'Upload logo'}</strong><span>Square, at least 200 px. JPG, PNG or WebP.</span>{errors.logo && <em>{errors.logo}</em>}</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!editable || busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadStoreImage('logo', file); }} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!canAdd || busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadStoreImage('logo', file); }} />
             </label>
             <label className={`fx-onb-upload fx-onb-upload--banner${errors.banner ? ' fx-onb-upload--error' : ''}`}>
               {form.store.banner ? <img src={optimizedMediaUrl(form.store.banner, 960)} alt="Store banner" /> : <span className="fx-onb-upload__empty">Banner</span>}
               <span className="fx-onb-upload__text"><strong>{form.store.banner ? 'Change banner' : 'Upload banner'}</strong><span>Wide, at least 1000 px. Shown at the top of your store.</span>{errors.banner && <em>{errors.banner}</em>}</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!editable || busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadStoreImage('banner', file); }} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={!canAdd || busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) uploadStoreImage('banner', file); }} />
             </label>
           </div>
           <div className="fx-mp-field--wide fx-onb-subhead">
             <h3>Operating / pickup address</h3>
-            {editable && form.personal.address.line1 && <button type="button" className="fx-link-btn" onClick={() => setForm(f => ({ ...f, store: { ...f.store, operatingAddress: { ...(f.business.address?.line1 ? f.business.address : f.personal.address) } } }))}>Use my {form.business.address?.line1 ? 'business' : 'home'} address</button>}
+            {canAdd && form.personal.address.line1 && <button type="button" className="fx-link-btn" onClick={() => setForm(f => ({ ...f, store: { ...f.store, operatingAddress: { ...(f.business.address?.line1 ? f.business.address : f.personal.address) } } }))}>Use my {form.business.address?.line1 ? 'business' : 'home'} address</button>}
           </div>
           <AddressFields value={form.store.operatingAddress} onChange={operatingAddress => setForm(f => ({ ...f, store: { ...f.store, operatingAddress } }))} errors={errors} prefix="operatingAddress" provinces={provinces} required />
         </div>
         <p className="fx-small">The same address is used for returns and courier pickup. You can change them after approval.</p>
-        {editable && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy} onClick={() => saveSection('store', form.store)}>Save and continue</button></div>}
+        {canAdd && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy} onClick={() => saveSection('store', form.store)}>Save and continue</button>{!stepDone[5] && skip}</div>}
       </div>
     ),
     // 6 Bank
     () => (
       <div className="fx-mp-panel">
         <h2>Payout bank account</h2>
-        <p className="fx-small">The account must be in your own name{isBusiness ? ' or your business\'s registered name' : ''}. Upload a cheque, bank letter or statement as ownership evidence in the Documents step. We never ask for your online banking password.</p>
+        <p className="fx-small">Needed only to withdraw your money, so you can add it at any time. The account must be in your own name{isBusiness ? ' or your business\'s registered name' : ''}. Upload a cheque, bank letter or statement as ownership evidence in the Documents step. We never ask for your online banking password.</p>
         {app.bankAccount && <Notice tone={app.bankAccount.status === 'rejected' ? 'error' : 'info'}>Saved: {app.bankAccount.bankName} · {app.bankAccount.accountHolderName} · {app.bankAccount.accountNumberMasked} · <StatusPill status={app.bankAccount.status} />{app.bankAccount.reviewNote ? ` — ${app.bankAccount.reviewNote}` : ''}</Notice>}
-        {editable && (
+        {canAdd && (
           <>
             <div className="fx-mp-form">
               <Field label="Bank *" error={errors.bankName}><select value={form.bank.bankName} onChange={update('bank', 'bankName')}><option value="">Choose…</option>{BANKS.map(b => <option key={b}>{b}</option>)}</select></Field>
@@ -336,6 +351,7 @@ export default function Onboarding() {
             <div className="fx-mp-actions">
               {back}
               <button type="button" className="fx-btn" disabled={busy} onClick={() => run(() => sellerApi.post('application/bank', { ...form.bank, ownershipDocumentId: docs.find(d => d.key === 'bank_ownership')?.documentId || undefined }), 'Bank details saved.')}>{app.bankAccount ? 'Replace bank details' : 'Save and continue'}</button>
+              {!app.bankAccount && skip}
               {app.bankAccount && <button type="button" className="fx-btn fx-btn--ghost" onClick={() => setStep(7)}>Keep saved account</button>}
             </div>
           </>
@@ -347,7 +363,6 @@ export default function Onboarding() {
       <div className="fx-mp-panel">
         <h2>Seller agreements</h2>
         <p className="fx-small">Open each policy to read it, then tick it. {form.accepted?.size || 0} of {policies.length} ticked.</p>
-        {policies.some(p => !p.legallyReviewed) && <Notice tone="warning">Some wording is still a draft, pending final legal review.</Notice>}
         <ul className="fx-onb-policies">
           {policies.map(policy => {
             const checked = form.accepted?.has(policy.key) || false;
@@ -371,11 +386,11 @@ export default function Onboarding() {
     () => (
       <div className="fx-mp-panel">
         <h2>Review and submit</h2>
-        <p className="fx-small">{readyToSubmit ? 'Everything is in place. Check the summary, then submit your application.' : 'A few things are still missing. Complete them, then come back to submit.'}</p>
+        <p className="fx-small">{!editable ? 'This is what you have sent. Anything marked “later” can still be added.' : readyToSubmit ? 'Check the summary, then create your seller account. Anything marked “later” can be added afterwards.' : 'A few things are still missing. Complete them, then come back here.'}</p>
         <ul className="fx-onb-review">
           {STEPS.slice(0, 8).map((label, index) => (
-            <li key={label} className={stepDone[index] ? 'is-done' : 'is-missing'}>
-              <span className="fx-onb__num" aria-hidden="true">{stepDone[index] ? <CheckRoundedIcon /> : '!'}</span>
+            <li key={label} className={stepDone[index] ? 'is-done' : LATER_STEPS.has(index) ? '' : 'is-missing'}>
+              <span className="fx-onb__num" aria-hidden="true">{stepDone[index] ? <CheckRoundedIcon /> : LATER_STEPS.has(index) ? '–' : '!'}</span>
               <div>
                 <strong>{label}</strong>
                 <span>{stepDone[index] ? ({
@@ -386,13 +401,13 @@ export default function Onboarding() {
                   5: app.store?.name && `${app.store.name} · /store/${app.store.slug}`,
                   6: app.bankAccount && `${app.bankAccount.bankName} ${app.bankAccount.accountNumberMasked}`,
                   7: `${policies.length} policies accepted`,
-                }[index] || 'Done') : `Missing: ${missing[index].join(', ')}`}</span>
+                }[index] || 'Done') : `${index === 6 ? 'Later, to withdraw money' : LATER_STEPS.has(index) ? 'Later, before you can list products' : 'Missing'}: ${missing[index].join(', ')}`}</span>
               </div>
-              {editable && <button type="button" className="fx-link-btn" onClick={() => { setStep(index); setMessage(null); setErrors({}); }}>{stepDone[index] ? 'Edit' : 'Complete'}</button>}
+              {(editable || (canAdd && LATER_STEPS.has(index))) && <button type="button" className="fx-link-btn" onClick={() => { setStep(index); setMessage(null); setErrors({}); }}>{stepDone[index] ? 'Edit' : 'Complete'}</button>}
             </li>
           ))}
         </ul>
-        {editable && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy || !readyToSubmit} onClick={() => run(async () => { const r = await sellerApi.post('application/submit', {}); reload(); return r; }, 'Application submitted. We will notify you when it has been reviewed.', false)}>Submit application</button></div>}
+        {editable && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy || !readyToSubmit} onClick={() => run(async () => { const r = await sellerApi.post('application/submit', {}); reload(); return r; }, 'Seller account created. Add what is still missing, and we will notify you when everything is verified.', false)}>{app.submittedAt ? 'Send again' : 'Create seller account'}</button></div>}
       </div>
     ),
   ];
@@ -423,7 +438,8 @@ export default function Onboarding() {
         </nav>
         <div className="fx-onb__main">
           {app.publicMessage && <Notice tone={app.status === 'rejected' ? 'error' : 'warning'}>{app.publicMessage}</Notice>}
-          {!editable && app.status !== 'approved' && <Notice tone="info">{app.status === 'rejected' ? 'Your application was not approved.' : 'Your application is with our team. You can view it but not change it right now.'}</Notice>}
+          {!editable && app.status !== 'approved' && <Notice tone="info">{app.status === 'rejected' ? 'Your application was not approved.' : 'Your seller account is created and our team is checking it. You can list products once everything is verified.'}</Notice>}
+          {canAdd && !editable && app.stillNeeded?.length > 0 && <Notice tone="warning">Still needed before you can list products:<ul>{app.stillNeeded.map(item => <li key={item}>{item}</li>)}</ul></Notice>}
           {app.status === 'approved' && <Notice tone="success">Your store is approved. <button type="button" className="fx-link" style={{ background: 'none', border: 0, cursor: 'pointer', textDecoration: 'underline' }} onClick={reload}>Open the seller dashboard</button></Notice>}
           {!registrationOpen && editable && <Notice tone="warning">Seller registration is paused. Your draft is saved.</Notice>}
           {message && <Notice tone={message.tone}>{message.text}{message.problems?.length > 0 && <ul>{message.problems.map(p => <li key={p}>{p}</li>)}</ul>}</Notice>}

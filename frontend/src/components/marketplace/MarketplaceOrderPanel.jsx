@@ -50,7 +50,7 @@ export default function MarketplaceOrderPanel({ orderNumber }) {
           <p style={{ marginTop: 0 }}>
             <strong>{shipment.seller ? (shipment.seller.badge === 'official' ? 'FASTXHORIZON — Official Store' : shipment.seller.displayName) : 'Seller'}</strong>
             <SellerBadge badge={shipment.seller?.badge} compact /> · {shipment.number} · <StatusPill status={shipment.status} labels={SELLER_ORDER_STATUS} />
-            {shipment.deliveredAt && <span className="fx-small"> · delivered {formatDate(shipment.deliveredAt)}</span>}
+            {shipment.deliveredAt && <span className="fx-small"> · delivered {formatDate(shipment.deliveredAt)}{shipment.returnUntil && (shipment.canRequestReturn ? ` · return or exchange until ${formatDate(shipment.returnUntil)}` : '')}</span>}
           </p>
           {shipment.tracking.map(t => <p key={t.trackingNumber} className="fx-small">{t.courierName}: {t.trackingUrl ? <a href={t.trackingUrl} target="_blank" rel="noopener noreferrer">{t.trackingNumber}</a> : t.trackingNumber}</p>)}
           <ul style={{ margin: 0, paddingLeft: 18 }}>
@@ -76,8 +76,9 @@ export default function MarketplaceOrderPanel({ orderNumber }) {
           <div className="fx-mp-form">
             <Field label="Quantity"><input type="number" min={1} max={form.max} value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} /></Field>
             <Field label="Reason"><select value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))}><option value="">Choose…</option>{Object.entries(REASONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            {['size_issue', 'changed_mind'].includes(form.reason) && <div className="fx-mp-field--wide"><Notice>The product is fine, so only an exchange is possible. It must be unused, with its tags and packing, and you pay the courier. Write below what you want instead.</Notice></div>}
             <Field label="Details" wide><textarea value={form.details} onChange={e => setForm(f => ({ ...f, details: e.target.value }))} maxLength={1000} /></Field>
-            <Field label="Photos (up to 3)" wide><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => setForm(f => ({ ...f, photos: [...(e.target.files || [])].slice(0, 3) }))} /></Field>
+            <Field label="Photos (up to 3)" hint="Clear photos of the problem and the label help us decide faster." wide><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => setForm(f => ({ ...f, photos: [...(e.target.files || [])].slice(0, 3) }))} /></Field>
           </div>
           <div className="fx-mp-actions"><button type="button" className="fx-btn" disabled={busy || !form.reason} onClick={submit}>Submit return request</button><button type="button" className="fx-btn fx-btn--ghost" onClick={() => setForm(null)}>Cancel</button></div>
         </div>

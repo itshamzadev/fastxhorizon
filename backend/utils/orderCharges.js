@@ -9,7 +9,7 @@ const CHARGES = Object.freeze({
 
 /** What an order costs. Delivery is null until a payment method is known. */
 function chargesFor(subtotal, paymentMethod) {
-  const shipping = paymentMethod === 'cod' ? CHARGES.codDelivery : ['manual', 'automatic'].includes(paymentMethod) ? CHARGES.onlineDelivery : null;
+  const shipping = paymentMethod === 'cod' ? CHARGES.codDelivery : ['manual', 'automatic', 'wallet'].includes(paymentMethod) ? CHARGES.onlineDelivery : null;
   const tax = Math.round((subtotal * CHARGES.taxPercent) / 100);
   return { subtotal, shipping, tax, total: subtotal + tax + (shipping || 0) };
 }
@@ -21,7 +21,8 @@ function orderBreakdown(order) {
   const shipping = Number(order.shippingFee || 0);
   const tax = Number(order.taxAmount || 0);
   const total = Number(order.total || 0);
-  return { subtotal, shipping, tax, discount: Math.max(0, subtotal + shipping + tax - total), total };
+  const wallet = Number(order.walletAmount || 0);
+  return { subtotal, shipping, tax, wallet, discount: Math.max(0, subtotal + shipping + tax - wallet - total), total };
 }
 
 module.exports = { CHARGES, chargesFor, orderBreakdown };

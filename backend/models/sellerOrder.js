@@ -74,6 +74,9 @@ const SellerOrderSchema = new mongoose.Schema({
   sellerNetMinor: { type: Number, required: true },
   shippingChargeMinor: { type: Number, min: 0, default: 0 },
   shipments: { type: [ShipmentSchema], default: [] },
+  // The parcel must be with the courier by then (3 days after confirmation).
+  dispatchBy: { type: Date, default: null },
+  lateNoticeAt: { type: Date, default: null },
   deliveredAt: { type: Date, default: null },
   cancelledAt: { type: Date, default: null },
   cancelReason: { type: String, maxlength: 500, default: '' },

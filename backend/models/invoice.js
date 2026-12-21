@@ -24,6 +24,7 @@ const schema = new mongoose.Schema({
   discount: { type: Number, default: 0 },
   shipping: { type: Number, default: 0 },
   tax: { type: Number, default: 0 },
+  wallet: { type: Number, default: 0 },
   total: { type: Number, required: true },
   paymentStatus: { type: String, required: true },
   paymentMethod: { type: String, default: '' },

@@ -61,6 +61,7 @@ function orderViewUrl(order) {
 function paymentMethodLabel(order, methodName = '') {
   if (order.paymentMethod === 'cod') return 'Cash on delivery';
   if (order.paymentMethod === 'manual') return methodName || 'Bank / wallet transfer';
+  if (order.paymentMethod === 'wallet') return 'Wallet balance';
   return 'Online payment';
 }
 

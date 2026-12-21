@@ -60,12 +60,12 @@ export default function BecomeSeller() {
             <ol className="fx-sell-steps">
               <li>Create a customer account and verify your email.</li>
               <li>Choose your business structure and enter your personal and business details.</li>
-              <li>Upload the documents on your checklist (CNIC, address and bank proof; for registered businesses also the NTN and registration papers).</li>
-              <li>Add your store details and the bank account in your own or your business's name.</li>
+              <li>Create your seller account with your personal details and accept the seller agreements.</li>
+              <li>Add your store details and the documents on your checklist, now or later. Products can be listed once everything is verified. The bank account is only needed to withdraw money.</li>
               <li>Accept the seller agreement and submit. Our team reviews every application.</li>
               <li>Once approved, add products. Each product is reviewed before it appears in the shop.</li>
             </ol>
-            <p className="fx-small">Badges: “Verified Seller” is given after identity and bank checks. “Verified Registered Business” is given only after registration documents are checked. “Official Store” is reserved for FASTXHORIZON.</p>
+            <p className="fx-small">Badges: “Verified Seller” is given after the identity check. “Verified Registered Business” is given only after registration documents are checked. “Official Store” is reserved for FASTXHORIZON.</p>
           </section>
         </>
       )}

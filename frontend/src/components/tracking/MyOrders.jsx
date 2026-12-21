@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { apiClient } from '../../services/apiClient';
+import MarketplaceOrderPanel from '../marketplace/MarketplaceOrderPanel';
 import { ShipmentSummary, ShipmentHistory, formatWhen } from './ShipmentTimeline';
 
 const money = (value, currency = 'PKR') => `${currency} ${Number(value || 0).toLocaleString('en-PK')}`;
@@ -11,6 +12,7 @@ const money = (value, currency = 'PKR') => `${currency} ${Number(value || 0).toL
 export default function MyOrders() {
   const [state, setState] = useState({ status: 'loading', orders: [] });
   const [open, setOpen] = useState('');
+  const [sellers, setSellers] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -53,6 +55,8 @@ export default function MyOrders() {
               <ShipmentHistory shipment={order.shipment} />
             </div>
           )}
+          {order.marketplace && <div className="fx-my-orders__actions"><button type="button" className="fx-btn fx-btn--ghost fx-btn--sm" aria-expanded={sellers === order.orderNumber} onClick={() => setSellers(sellers === order.orderNumber ? '' : order.orderNumber)}>{sellers === order.orderNumber ? 'Hide sellers and returns' : 'Sellers and returns'}</button></div>}
+          {sellers === order.orderNumber && <MarketplaceOrderPanel orderNumber={order.orderNumber} />}
         </article>
       ))}
     </section>

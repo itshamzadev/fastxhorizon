@@ -1,116 +1,64 @@
-import * as React from 'react';
-import { Box, Chip, Container, Divider, LinearProgress, Paper, Stack, Typography } from '@mui/material';
-import ShieldIcon from '@mui/icons-material/Shield';
-import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
-import LockIcon from '@mui/icons-material/Lock';
-import SettingsBackupRestoreIcon from '@mui/icons-material/SettingsBackupRestore';
-import AnalyticsIcon from '@mui/icons-material/Analytics';
+import React from 'react';
+import PolicyPage from '../components/PolicyPage';
 
-const dataPractices = [
+const sections = [
   {
     title: 'What we collect',
-    body: 'Account details (name, email, password hash), shipping addresses, order history, and optional preferences when you opt into personalization.',
-    icon: <AnalyticsIcon color="primary" fontSize="large" />,
+    points: [
+      'Your name, email, phone number and delivery addresses.',
+      'Your orders, returns, reviews, wallet entries and messages to us.',
+      'The transaction ID and receipt you send for a bank or mobile wallet payment.',
+      'Pictures you upload, for example for a custom mug.',
+      'From sellers also their CNIC, documents, business details and bank account.',
+    ],
   },
   {
-    title: 'How we protect it',
-    body: 'All sensitive data is encrypted in transit and at rest. We partner with SOC 2 Type II certified providers and review access logs weekly.',
-    icon: <LockIcon color="primary" fontSize="large" />,
+    title: 'Why we need it',
+    text: ['To deliver your orders, confirm payments, answer you, handle returns and prevent fraud. We send offers only if you signed up for them, and each of those emails has an unsubscribe link.'],
   },
   {
-    title: 'Your controls',
-    body: 'Export or delete your account anytime from the profile dashboard. Marketing preferences can be adjusted at the bottom of every email.',
-    icon: <SettingsBackupRestoreIcon color="primary" fontSize="large" />,
+    title: 'How it is kept',
+    points: [
+      'Your password is stored only in a scrambled form (hashed) that we cannot read.',
+      'The CNIC and bank account numbers of sellers are stored encrypted.',
+      'Payment receipts and seller documents are private. Only authorised staff can open them.',
+    ],
+  },
+  {
+    title: 'Who receives it',
+    points: [
+      'The courier, and the independent seller of your product: your name, phone number and address, to deliver the order.',
+      'Companies that run our website and send our emails, as far as they need it for that work.',
+      'Authorities, if the law requires it.',
+    ],
+  },
+  {
+    title: 'We do not sell your data',
+    text: ['We never sell or rent your personal details.'],
+  },
+  {
+    title: 'Advertising tools',
+    text: ['We may use tools of Meta and TikTok to see which ads lead to visits and orders. The Meta tool starts only after you agree in the notice on our website.'],
+  },
+  {
+    title: 'Your choices',
+    points: [
+      'You can change your saved addresses in your account.',
+      'Write to us to see, correct or delete your data. We first check that the request is really from you, and answer within 30 days.',
+      'Records of orders and payments are kept for our accounts.',
+    ],
   },
 ];
 
-function Privacy() {
+export default function Privacy() {
   return (
-    <Container maxWidth="md" className="luxury-page luxury-policy" sx={{ py: { xs: 6, md: 10 } }}>
-      <Stack spacing={3} alignItems="center" textAlign="center" sx={{ mb: 4 }}>
-        <Chip label="Privacy Policy" color="primary" variant="outlined" />
-        <Typography variant="h3" fontWeight={700}>
-          Your trust is the most valuable tech we protect
-        </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 680 }}>
-          We collect only what we need to operate the FastXHorizon marketplace and support customer accounts. The details below outline how it
-          works.
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          Last updated: November 2, 2026
-        </Typography>
-      </Stack>
-
-      <Paper elevation={0} sx={{ p: { xs: 3, md: 5 }, borderRadius: 4 }}>
-        <Stack spacing={5}>
-          <Box>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} alignItems="center" justifyContent="space-between">
-              <Stack spacing={1} textAlign={{ xs: 'center', md: 'left' }}>
-                <Typography variant="h5" fontWeight={700}>
-                  Data lifecycle in plain English
-                </Typography>
-                <Typography variant="body1" color="text.secondary">
-                  From checkout to delivery alerts, our systems keep your information close and locked. We will never sell or rent your personal data.
-                </Typography>
-              </Stack>
-              <ShieldIcon color="primary" sx={{ fontSize: 52 }} />
-            </Stack>
-            <LinearProgress variant="determinate" value={100} sx={{ mt: 3, borderRadius: 2, height: 8 }} />
-          </Box>
-
-          <Divider />
-
-          <Stack spacing={4}>
-            {dataPractices.map(section => (
-              <Stack key={section.title} spacing={2} alignItems={{ xs: 'center', md: 'flex-start' }} textAlign={{ xs: 'center', md: 'left' }}>
-                {section.icon}
-                <Typography variant="h6" fontWeight={700}>
-                  {section.title}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {section.body}
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
-
-          <Divider />
-
-          <Stack spacing={2}>
-            <Typography variant="h5" fontWeight={700}>
-              Third-party services we rely on
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Service providers may process the minimum information required to operate configured marketplace features. We do not expose private account
-              information through public product APIs.
-            </Typography>
-          </Stack>
-
-          <Stack spacing={2}>
-            <Typography variant="h5" fontWeight={700}>
-              Requesting access or deletion
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Use the configured customer support channel with the subject “Data Request” and our team will validate your identity before fulfilling the request
-              within 30 days.
-            </Typography>
-          </Stack>
-
-          <Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">
-              Questions about this policy? Reach out through the Support Centre so we can help.
-            </Typography>
-            <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'center', md: 'flex-start' }}>
-              <VisibilityOffIcon color="primary" fontSize="small" />
-              <Typography variant="caption" color="text.secondary">
-                We routinely review this policy to keep it aligned with new regulations and features.
-              </Typography>
-            </Stack>
-          </Stack>
-        </Stack>
-      </Paper>
-    </Container>
+    <PolicyPage
+      eyebrow="Privacy Policy"
+      title="Privacy Policy"
+      lead="What we know about you, why we need it and what you can do about it."
+      updated="21 December 2026"
+      sections={sections}
+      helpMessage="Assalam o Alaikum, I have a question about my data."
+    />
   );
 }
-
-export default Privacy;

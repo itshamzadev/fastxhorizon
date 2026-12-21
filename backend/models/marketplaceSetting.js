@@ -18,9 +18,11 @@ const MarketplaceSettingSchema = new mongoose.Schema({
   },
   // Fixed marketplace commission for every third-party category: 1000 bps = 10 %.
   commissionBps: { type: Number, min: 0, max: 10000, default: 1000 },
-  // Days after verified delivery before earnings move to "available". No
-  // approved business policy exists yet, so this is a configurable default.
-  settlementHoldDays: { type: Number, min: 0, max: 90, default: 14 },
+  // Days after delivery before earnings move to "available": the same 7 days
+  // in which the customer can ask for a return (services/marketplace/policies.js).
+  settlementHoldDays: { type: Number, min: 0, max: 90, default: 7 },
+  // Which built-in agreements replaced the draft placeholders (0 = none yet).
+  policyRelease: { type: Number, default: 0 },
   minimumWithdrawalMinor: { type: Number, min: 0, default: 0 },
   // Seller applications can only be submitted from a verified email address.
   requireVerifiedEmailForSellers: { type: Boolean, default: true },
@@ -40,8 +42,7 @@ const MarketplaceSettingSchema = new mongoose.Schema({
     confirmedBy: { type: String, maxlength: 160, default: '' },
     confirmedAt: { type: Date, default: null },
   }],
-  // Policy texts (seller agreement etc.). Draft placeholders until approved
-  // by FASTXHORIZON's legal adviser; versions are recorded on acceptance.
+  // Policy texts (seller agreement etc.); versions are recorded on acceptance.
   policies: [{
     _id: false,
     key: { type: String, required: true, maxlength: 60 },

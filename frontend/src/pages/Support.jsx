@@ -15,7 +15,7 @@ import { CONTACT, hasContactChannel, whatsappLink } from '../utils/contact';
 
 const faqs = [
   { question: 'How are shipping details handled?', answer: 'We deliver across Pakistan. The delivery charge and tax are shown in your bag before you order, and delivery costs less when you pay online than with Cash on Delivery; no fixed delivery time is promised.' },
-  { question: 'What is your return policy?', answer: 'If clothing colour runs, fades, transfers or the fabric arrives damaged, contact support promptly with your order number and clear photos. Do not wash, wear, alter or send the item back before approval.' },
+  { question: 'What is your return policy?', answer: 'Ask within 7 days of delivery. A damaged, wrong or wrongly described product is returned and refunded; send your order number and clear photos. If the product is fine, only an exchange is possible, and it must come back unused with its tags and packing. The refund is sent within 3 working days after we have checked the product.' },
   { question: 'How does jewellery ordering work?', answer: 'Jewellery can be ordered right away. Our team confirms availability after you order; if a piece cannot be supplied, you receive a full refund.' },
   { question: 'Which payment options can I use?', answer: 'The payment options available at checkout are the ones currently accepted. If you pay by bank or mobile-wallet transfer, add your Transaction ID or a screenshot so our team can verify it.' },
   { question: 'Can I order an item that is sold out?', answer: 'Sold-out items cannot be ordered or requested. Please check back later or browse similar pieces in the same category.' },

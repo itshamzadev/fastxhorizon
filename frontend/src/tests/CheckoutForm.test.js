@@ -82,3 +82,49 @@ test('a problem with saving the address does not block the order', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(await screen.findByText('How would you like to pay?')).toBeInTheDocument();
 });
+
+describe('wallet', () => {
+  const start = async balance => {
+    stored = [home];
+    apiClient.get.mockImplementation(async url => ({ data: { data: url === 'payments/config' ? config : url === 'account/addresses' ? stored : url === 'marketplace/wallet' ? { balance, entries: [] } : [] } }));
+    apiClient.post.mockImplementation(async (url, body) => ({ data: { data: { subtotal: 5000, total: body.paymentMethod === 'cod' ? 5600 : 5400 } } }));
+    const onSubmit = jest.fn();
+    open({ onSubmit });
+    await screen.findByRole('radio', { name: /House 1/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText('How would you like to pay?');
+    return onSubmit;
+  };
+  const useIt = async () => fireEvent.click((await screen.findByTestId('use-wallet')).querySelector('input'));
+
+  test('without a balance there is no wallet option', async () => {
+    const onSubmit = await start(0);
+    expect(screen.queryByTestId('use-wallet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByTestId('cod-note');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'cod', useWallet: false })));
+  });
+
+  test('a small balance lowers the amount for the rider', async () => {
+    const onSubmit = await start(600);
+    await useIt();
+    await waitFor(() => expect(screen.getByTestId('payable')).toHaveTextContent('PKR 5,000'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByTestId('cod-amount')).toHaveTextContent('PKR 5,000');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'cod', useWallet: true, walletAmount: 600 })));
+  });
+
+  test('a balance that covers the order skips the other payment options', async () => {
+    const onSubmit = await start(5400);
+    await useIt();
+    expect(await screen.findByTestId('wallet-covers')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('payable')).toHaveTextContent('PKR 0'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Place order' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'wallet', useWallet: true, walletAmount: 5400 })));
+  });
+});

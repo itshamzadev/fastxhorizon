@@ -311,6 +311,8 @@ function sellerOrderView(order, { detail = false } = {}) {
     id: String(order._id), number: order.subOrderNumber, parentOrderNumber: order.parentOrderNumber, status: order.status, paymentMethod: order.paymentMethod, paymentVerified: order.paymentVerified,
     itemsGrossMinor: order.itemsGrossMinor, commissionMinor: order.commissionMinor, sellerNetMinor: order.sellerNetMinor, createdAt: order.createdAt, deliveredAt: order.deliveredAt,
     itemCount: order.lines.reduce((sum, line) => sum + line.quantity, 0), holdUntil: order.holdUntil, releasedAt: order.releasedAt,
+    // The parcel must be with the courier by this time.
+    dispatchBy: ['confirmed', 'processing', 'ready_to_dispatch'].includes(order.status) ? order.dispatchBy || null : null,
   };
   if (!detail) return view;
   return {

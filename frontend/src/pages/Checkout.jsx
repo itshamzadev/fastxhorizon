@@ -32,7 +32,8 @@ function Checkout({ cartItems = [], onOrderComplete }) {
   const navigate = useNavigate();
   const location = useLocation();
   const preferredPayment = location.state?.paymentMethod || '';
-  const [payment, setPayment] = useState({ paymentMethod: '', charges: null });
+  const [payment, setPayment] = useState({ paymentMethod: '', charges: null, wallet: 0 });
+  const [walletVersion, setWalletVersion] = useState(0);
   const [orderCreated, setOrderCreated] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -152,11 +153,12 @@ function Checkout({ cartItems = [], onOrderComplete }) {
         notify({ severity: 'info', message: 'Your order was adjusted to the available stock quantity.' });
       }
 
-      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, subtotal: data?.subtotal, shipping: data?.shipping, tax: data?.tax, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null } });
+      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, subtotal: data?.subtotal, shipping: data?.shipping, tax: data?.tax, wallet: data?.wallet, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null } });
     } catch (error) {
       console.error('Error creating order:', error);
       setLoading(false);
       if (error?.response?.status === 401) { askToSignInAgain(); return; }
+      if (error?.response?.data?.code === 'wallet_changed') setWalletVersion(version => version + 1);
       const message = error?.response?.data?.error || error?.response?.data?.message || (error?.response?.status === 413 ? 'Payment evidence is too large. Please use a smaller screenshot or enter the TID instead.' : error?.response?.status === 409 ? 'This order could not be confirmed because the selected item is no longer available. Please refresh your cart and try again.' : 'Something went wrong while placing your order.');
       setErrorMessage(message);
       notify({ severity: 'error', message });
@@ -254,7 +256,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
               {!signedIn && <CheckoutAccount notice={accountNotice} initialTab={accountNotice ? 'existing' : 'new'} onReady={handleSignedIn} />}
               {/* Kept mounted so that typed details survive an expired sign-in. */}
               <div hidden={!signedIn}>
-                <CheckoutForm onSubmit={handleSubmit} submitting={loading} cartItems={itemsToShow} account={account} onStepChange={setCheckoutStep} onPaymentChange={setPayment} preferredPayment={preferredPayment} visit={location.key || ''} />
+                <CheckoutForm onSubmit={handleSubmit} submitting={loading} cartItems={itemsToShow} account={account} onStepChange={setCheckoutStep} onPaymentChange={setPayment} preferredPayment={preferredPayment} walletVersion={walletVersion} visit={location.key || ''} />
               </div>
               <p className="fx-small" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '20px 0 0' }}><LockOutlinedIcon sx={{ fontSize: 16 }} />Your details are transmitted securely. Payment evidence is reviewed by our team.</p>
             </div>
@@ -275,7 +277,7 @@ function Checkout({ cartItems = [], onOrderComplete }) {
                 );
               })}
             </ul>
-            <OrderTotals subtotal={total} charges={payment.charges} paymentMethod={payment.paymentMethod} totalLabel="Total due" />
+            <OrderTotals subtotal={total} charges={payment.charges} paymentMethod={payment.paymentMethod} wallet={payment.wallet} totalLabel="Total due" />
             {confirmFirst && <p className="fx-summary__note">Jewellery availability is confirmed after you order. If an item cannot be supplied, you receive a full refund for it.</p>}
             <ul className="fx-assure fx-assure--plain">
               <li><LocalShippingOutlinedIcon /><span>Delivery across Pakistan</span></li>

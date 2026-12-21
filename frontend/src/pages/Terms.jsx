@@ -1,105 +1,68 @@
-import * as React from 'react';
-import { Box, Chip, Container, Divider, Grid, List, ListItem, ListItemIcon, ListItemText, Paper, Stack, Typography } from '@mui/material';
-import GavelIcon from '@mui/icons-material/Gavel';
-import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import AutorenewIcon from '@mui/icons-material/Autorenew';
-import PaymentsIcon from '@mui/icons-material/Payments';
-import SupportAgentIcon from '@mui/icons-material/SupportAgent';
+import React from 'react';
+import PolicyPage from '../components/PolicyPage';
 
-const termsSections = [
+const sections = [
   {
-    title: 'Using our platform',
-    copy: 'FASTXHORIZON (PRIVATE) LIMITED provides a multi-category e-commerce marketplace. By visiting the site you agree to engage respectfully, refrain from malicious activity, and submit accurate personal details. Accounts may be restricted when suspicious behaviour is detected to help keep the community safe.',
-    icon: <VerifiedUserIcon color="primary" fontSize="large" />,
+    title: 'Who sells',
+    text: ['Each product shows who sells it: the FASTXHORIZON Official Store or an independent seller. An independent seller is responsible for the product and its description. We check sellers and their products, and we help you if something goes wrong.'],
   },
   {
-    title: 'Orders, billing, and pricing',
-    copy: 'Checkout totals are confirmed at the point of order, including any applicable delivery charges. We may cancel or refund an order if a price, product availability or catalog error is identified. Promotions and bundles will show their eligibility conditions clearly.',
-    icon: <PaymentsIcon color="primary" fontSize="large" />,
+    title: 'Your account',
+    points: [
+      'You need an account to order. Give your correct name, phone number and address.',
+      'Keep your password to yourself, and tell us if someone else has used your account.',
+    ],
   },
   {
-    title: 'Shipping commitments',
-    copy: 'Shipping charges, fulfilment details and any applicable requirements are communicated for an order when ordering is available. Please verify your shipping address carefully.',
-    icon: <LocalShippingIcon color="primary" fontSize="large" />,
+    title: 'Orders and prices',
+    points: [
+      'The full amount, with delivery and tax, is shown before you place the order.',
+      'We may cancel an order if a product is not available or its price was clearly a mistake. Money you have already paid is then returned in full.',
+    ],
   },
   {
-    title: 'Returns and exchanges',
-    copy: 'Eligible products may be returned according to the Shipping & Returns Policy. Clothing may be returned if the colour fades, runs, transfers or the fabric is damaged on arrival, provided the item is reported promptly with clear photos and has not been washed, worn or altered. Size, preference or change-of-mind returns require the item to be unused with tags and original packaging. Hygiene, customised and clearly marked final-sale items may be excluded.',
-    icon: <AutorenewIcon color="primary" fontSize="large" />,
+    title: 'Payment',
+    points: [
+      'You can use the payment options shown at checkout.',
+      'For a bank or mobile wallet transfer, your order waits until our team has confirmed that the money arrived. Do not send a false transaction ID or receipt.',
+      'Never send money for a FASTXHORIZON order to an account that is not shown at checkout.',
+    ],
   },
   {
-    title: 'Support and escalation',
-    copy: 'Our concierge team loves solving tough problems. If an issue arises, contact us through the Support Centre so we can document the details and provide a resolution timeline. Emergencies impacting device safety will always receive priority routing.',
-    icon: <SupportAgentIcon color="primary" fontSize="large" />,
+    title: 'FASTXHORIZON Wallet',
+    text: ['Refunds and store credit can be added to your wallet. The balance is for paying orders on this website. It cannot be transferred to another customer.'],
+  },
+  {
+    title: 'Returns and refunds',
+    text: ['You have 7 days after delivery to ask for a return or exchange. The full rules are on the Shipping & Returns page.'],
+  },
+  {
+    title: 'Fake products',
+    text: ['Selling a copy as a real product is not allowed. You can report such a product on its page. We check every report, and a seller with 7 confirmed reports is suspended together with their CNIC and business.'],
+  },
+  {
+    title: 'Fair use',
+    points: [
+      'No fake orders, fake reviews or false reports.',
+      'Do not copy our photos or texts for your own business.',
+      'We may block an account that is misused.',
+    ],
+  },
+  {
+    title: 'Changes',
+    text: ['If these terms change, the new text and its date are shown here. An order keeps the terms that applied when you placed it.'],
   },
 ];
 
-function Terms() {
+export default function Terms() {
   return (
-    <Container maxWidth="md" className="luxury-page luxury-policy" sx={{ py: { xs: 6, md: 10 } }}>
-      <Stack spacing={3} alignItems="center" textAlign="center" sx={{ mb: 4 }}>
-        <Chip label="Terms of Service" color="primary" variant="outlined" />
-        <Typography variant="h3" fontWeight={700}>
-          The agreement that powers our partnership
-        </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 680 }}>
-          These terms explain how the FastXHorizon marketplace operates and how customer information, products and support interactions are handled.
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          Last updated: November 2, 2026
-        </Typography>
-      </Stack>
-
-      <Paper elevation={0} sx={{ pr: 4, pt: 1, borderRadius: 4 }}>
-        <Stack spacing={4}>
-          {termsSections.map(section => (
-            <Grid container spacing={3} key={section.title} alignItems="flex-start">
-              <Grid item xs={12} sm={2} display="flex" justifyContent="center">
-                {section.icon}
-              </Grid>
-              <Grid item xs={12} sm={10}>
-                <Typography variant="h5" fontWeight={700} gutterBottom>
-                  {section.title}
-                </Typography>
-                <Typography variant="body1" color="text.secondary">
-                  {section.copy}
-                </Typography>
-              </Grid>
-            </Grid>
-          ))}
-
-          <Divider />
-
-          <Box>
-            <Typography variant="h6" fontWeight={700} gutterBottom sx={{ pl: 4 }}>
-              Your responsibilities
-            </Typography>
-            <List dense sx={{ pl: 4, pb: 4 }}>
-              <ListItem disableGutters>
-                <ListItemIcon sx={{ minWidth: 32 }}>
-                  <GavelIcon color="primary" fontSize="small" />
-                </ListItemIcon>
-                <ListItemText primary="Provide accurate account and billing details so we can process your order correctly." />
-              </ListItem>
-              <ListItem disableGutters>
-                <ListItemIcon sx={{ minWidth: 32 }}>
-                  <GavelIcon color="primary" fontSize="small" />
-                </ListItemIcon>
-                <ListItemText primary="Respect intellectual property and only use site content for personal shopping." />
-              </ListItem>
-              <ListItem disableGutters>
-                <ListItemIcon sx={{ minWidth: 32 }}>
-                  <GavelIcon color="primary" fontSize="small" />
-                </ListItemIcon>
-                <ListItemText primary="Notify us quickly if you believe your account has been accessed without permission." />
-              </ListItem>
-            </List>
-          </Box>
-        </Stack>
-      </Paper>
-    </Container>
+    <PolicyPage
+      eyebrow="Terms of Service"
+      title="Terms of Service"
+      lead="The rules for shopping on FASTXHORIZON, in plain words. By placing an order you accept them."
+      updated="21 December 2026"
+      sections={sections}
+      helpMessage="Assalam o Alaikum, I have a question about your terms."
+    />
   );
 }
-
-export default Terms;
