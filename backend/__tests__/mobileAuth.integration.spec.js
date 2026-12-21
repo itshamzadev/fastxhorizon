@@ -92,6 +92,66 @@ suite('admin app sign-in', () => {
     expect((await scan(tag.first)).status).toBe(403);
   });
 
+  test('selling a scanned piece: stock, buyer, 5% commission, payout and cancelling', async () => {
+    const Product = require('../models/product'); const Unit = require('../models/productUnit'); const Sale = require('../models/offlineSale');
+    const shop = require('../services/shopSales');
+    const tag = require('../config/printed-tags.json').find((item) => item.pieces > 1 && item.variantId);
+    await Product.collection.insertOne({ _id: new mongoose.Types.ObjectId(tag.productId), name: 'Suit', sku: tag.sku, price: 3200, stock: 2, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK', status: 'active', variants: [{ _id: new mongoose.Types.ObjectId(tag.variantId), sku: tag.sku, price: 3200, stock: 2, inventoryMode: 'NUMERIC', enabled: true }] });
+    const { accessToken } = (await login({ mfaCode: mfaCode() })).body;
+    const auth = (r) => r.set('Authorization', `Bearer ${accessToken}`);
+    const sell = (number, body) => auth(request(app).post(`/api/mobile/units/${number}/sell`)).send(body);
+    const scan = async (number) => (await auth(request(app).get(`/api/mobile/units/${number}`))).body.data;
+    const stock = async () => (await Product.findById(tag.productId).lean()).stock;
+    const asmat = async () => (await shop.commissionSummary()).find((row) => row.id === 'asmat');
+
+    expect(await scan(tag.first)).toMatchObject({ canSell: true, sale: null, product: { stock: 2 }, salespeople: [{ name: 'Asmat' }, { name: 'Abdul Rehman' }] });
+    for (const price of [0, -1, '', 'abc', 10.5]) expect((await sell(tag.first, { price, eventId: 'bad' })).status).toBe(400);
+    expect((await sell(tag.first, { price: 3000, salesperson: 'someone', eventId: 'bad' })).status).toBe(400);
+    expect(await stock()).toBe(2);
+
+    const first = await sell(tag.first, { price: 3000, customerName: 'Ali', customerPhone: '0300', paymentMethod: 'Cash', salesperson: 'asmat', eventId: 'e1' });
+    expect(first.body.data).toMatchObject({ status: 'SOLD', canSell: false, product: { stock: 1 }, sale: { price: 3000, listPrice: 3200, commission: 150, customer: { name: 'Ali', paymentMethod: 'Cash' }, salesperson: { name: 'Asmat' } } });
+    // The same request again (lost reply) and a second sale of the same piece.
+    expect((await sell(tag.first, { price: 3000, eventId: 'e1' })).status).toBe(200);
+    expect((await sell(tag.first, { price: 2500, eventId: 'e2' })).body.code).toBe('unit_not_available');
+    expect(await stock()).toBe(1);
+
+    // Two phones sell the other piece at the same moment: one sale. No salesperson, no commission.
+    const both = await Promise.all(['e3', 'e4'].map((eventId) => sell(tag.first + 1, { price: 2900, eventId })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await stock()).toBe(0);
+    expect((await Product.findById(tag.productId).lean()).availabilityStatus).toBe('OUT_OF_STOCK');
+    expect(await Sale.countDocuments()).toBe(2);
+    expect(await asmat()).toMatchObject({ sales: 1, sold: 3000, earned: 150, paid: 0, balance: 150 });
+
+    // Payouts: never more than owed, once per request, also when sent together.
+    const actor = (await Admin.findOne())._id;
+    await expect(shop.recordPayout({ salesperson: 'asmat', amount: 151, eventId: 'p0' }, actor)).rejects.toThrow('Only Rs 150');
+    const payout = await shop.recordPayout({ salesperson: 'asmat', amount: 100, eventId: 'p1' }, actor);
+    await shop.recordPayout({ salesperson: 'asmat', amount: 100, eventId: 'p1' }, actor);
+    expect(await asmat()).toMatchObject({ paid: 100, balance: 50 });
+    await Promise.allSettled(['p2', 'p3'].map((eventId) => shop.recordPayout({ salesperson: 'asmat', amount: 50, eventId }, actor)));
+    expect((await asmat()).balance).toBeGreaterThanOrEqual(0);
+    await shop.cancelPayout(payout.id, 'typed twice', actor);
+    await expect(shop.cancelPayout(payout.id, 'again', actor)).rejects.toThrow('already cancelled');
+
+    // Choosing the salesperson later, then cancelling: commission, stock and piece return.
+    const other = await Sale.findOne({ unitNumber: tag.first + 1 });
+    expect(await shop.assignSalesperson(String(other._id), 'abdul-rehman')).toMatchObject({ commission: 145 });
+    await shop.cancelSale(String(other._id), 'returned', actor);
+    await expect(shop.cancelSale(String(other._id), 'again', actor)).rejects.toThrow('already cancelled');
+    expect((await shop.commissionSummary())[1]).toMatchObject({ sales: 0, earned: 0 });
+    expect(await scan(tag.first + 1)).toMatchObject({ status: 'AVAILABLE', canSell: true, sale: null, product: { stock: 1 } });
+    expect((await Unit.findById(tag.first)).status).toBe('SOLD');
+
+    // Sold on the website meanwhile: the piece stays unsold and nothing is recorded.
+    await Product.updateOne({ _id: tag.productId }, { $set: { stock: 0 } });
+    expect((await sell(tag.first + 1, { price: 3000, eventId: 'e5' })).body.code).toBe('insufficient_stock');
+    expect((await Unit.findById(tag.first + 1)).status).toBe('AVAILABLE');
+    await Admin.updateOne({}, { $set: { role: 'admin', permissions: ['products.read'] } });
+    expect((await sell(tag.first + 1, { price: 3000, eventId: 'e6' })).status).toBe(403);
+  });
+
   test('printed tag numbers never overlap', () => {
     const numbers = require('../config/printed-tags.json').flatMap((tag) => Array.from({ length: tag.pieces }, (_, i) => tag.first + i));
     expect(new Set(numbers).size).toBe(numbers.length);

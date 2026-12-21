@@ -57,3 +57,10 @@ test('deleting a method removes it and closes the gap in the order', async () =>
   expect(config.manualMethods.map((item) => [item.key, item.order])).toEqual([['ubl-bank', 0], ['jazzcash', 1]]);
   expect((await request(app).delete(`${base}/easypaisa`)).status).toBe(404);
 });
+
+test('a method saved before the account fields existed still opens in the admin panel', async () => {
+  PaymentConfiguration.findOneAndUpdate.mockImplementation(() => ({ lean: async () => ({ key: 'v1', manualMethods: [{ key: 'easypaisa', name: 'Easypaisa', enabled: true, instructions: 'Send here', order: 0, version: 1, fields: [] }] }) }));
+  const [method] = (await request(app).get('/api/admin/payments/config')).body.data.manualMethods;
+  expect(method).toMatchObject({ key: 'easypaisa', enabled: true, accountType: '', accountTitle: '', accountNumber: '', iban: '', detailsVerified: false });
+  expect(method.readinessProblems).toContain('Account title is required.');
+});

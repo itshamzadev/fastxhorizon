@@ -37,8 +37,12 @@ interface Props {
   onMove: (direction: -1 | 1) => void
 }
 
+// Methods saved before these fields existed come without them.
+const EMPTY = { accountType: '', bankName: '', accountTitle: '', accountNumber: '', mobileNumber: '', iban: '', instructions: '', verificationNote: '' } as const
+
 /** One payment method: account details, verification, logo and on/off. */
-export function MethodEditor({ method, index, count, onSaved, onDeleted, onMove }: Props) {
+export function MethodEditor({ method: saved, index, count, onSaved, onDeleted, onMove }: Props) {
+  const method: ManualMethod = { ...EMPTY, ...saved }
   const [draft, setDraft] = useState<ManualMethod>(method)
   const [verifyNow, setVerifyNow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -54,7 +58,7 @@ export function MethodEditor({ method, index, count, onSaved, onDeleted, onMove 
     try {
       const { data } = await apiClient.patch<{ data: ManualMethod }>(`/admin/payments/methods/${method.key}`, body)
       onSaved(data)
-      setDraft(data)
+      setDraft({ ...EMPTY, ...data })
       setVerifyNow(false)
       setMessage({ tone: 'success', text: success })
     } catch (error) {
@@ -103,7 +107,7 @@ export function MethodEditor({ method, index, count, onSaved, onDeleted, onMove 
 
   const applyQrResult = (data: ManualMethod, text: string) => {
     onSaved(data)
-    setDraft(data)
+    setDraft({ ...EMPTY, ...data })
     setVerifyNow(false)
     setMessage({ tone: 'success', text })
   }

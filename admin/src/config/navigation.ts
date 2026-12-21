@@ -77,6 +77,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Sales',
     items: [
       { label: 'Orders', to: '/dashboard/orders', icon: ShoppingCart },
+      { label: 'Shop Sales & Commission', to: '/dashboard/shop-sales', icon: Banknote },
       { label: 'Payments', to: '/dashboard/payments', icon: CreditCard },
       { label: 'Customers', to: '/dashboard/users', icon: Users },
     ],

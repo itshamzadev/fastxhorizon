@@ -6,6 +6,9 @@
  */
 const Product = require('../models/product');
 const ProductUnit = require('../models/productUnit');
+const OfflineSale = require('../models/offlineSale');
+const { availableQuantity, isUntracked } = require('./stockReservation');
+const { PAYMENT_METHODS, SALESPEOPLE, SaleError, recordSale, saleView } = require('./shopSales');
 const printedTags = require('../config/printed-tags.json');
 
 class UnitError extends Error {
@@ -14,14 +17,16 @@ class UnitError extends Error {
 
 const printedTag = (number) => printedTags.find((tag) => number >= tag.first && number < tag.first + tag.pieces) || null;
 
-function view(unit, product, variant) {
+function view(unit, product, variant, sale) {
   const item = variant || product;
-  const counted = item.inventoryMode === 'NUMERIC';
-  // With several options both the product and the option count limit a sale.
-  const shared = variant && product.variants.length > 1 && product.inventoryMode === 'NUMERIC';
   return {
     number: unit._id,
     status: unit.status,
+    sale: sale ? saleView(sale) : null,
+    // Choices for the sell form of the app.
+    canSell: ['AVAILABLE', 'RETURNED'].includes(unit.status) && !isUntracked(product) && availableQuantity(product, variant?._id) > 0,
+    salespeople: SALESPEOPLE,
+    paymentMethods: PAYMENT_METHODS,
     product: {
       id: String(product._id),
       name: product.name,
@@ -34,8 +39,8 @@ function view(unit, product, variant) {
       details: (product.specifications || []).map(({ label, value, unit }) => ({ label, value: [value, unit].filter(Boolean).join(' ') })),
       price: item.price,
       originalPrice: item.compareAtPrice > item.price ? item.compareAtPrice : null,
-      stock: counted ? (shared ? Math.min(item.stock, product.stock) : item.stock) : null,
-      availability: item.availabilityStatus,
+      stock: isUntracked(product) ? null : availableQuantity(product, variant?._id),
+      availability: product.availabilityStatus,
       onWebsite: product.status === 'active' && !product.merchantHidden && variant?.enabled !== false,
     },
   };
@@ -60,7 +65,21 @@ async function findUnit(number) {
       unit = await ProductUnit.findById(number).lean(); // scanned twice at the same moment
     }
   }
-  return view(unit, product, variant);
+  const sale = unit.status === 'SOLD' ? await OfflineSale.findOne({ unitNumber: number, cancelledAt: null }).sort({ createdAt: -1 }).lean() : null;
+  return view(unit, product, variant, sale);
 }
 
-module.exports = { UnitError, findUnit };
+/** Sell the scanned piece; answers with the piece as it is afterwards. */
+async function sellUnit(number, { price, customerName, customerPhone, paymentMethod, salesperson, notes, eventId }, adminId) {
+  if (!Number.isInteger(Number(price)) || Number(price) < 1) throw new SaleError(400, 'Enter the selling price in whole rupees.');
+  if (!eventId) throw new SaleError(400, 'The request id is missing. Scan the code again.');
+  await findUnit(number); // stores a printed tag that was never scanned before
+  const unit = await ProductUnit.findById(number).lean();
+  await recordSale({
+    productId: String(unit.productId), variantId: unit.variantId ? String(unit.variantId) : null, unitNumber: number, quantity: 1, sellingPrice: Number(price),
+    customer: { name: customerName, phone: customerPhone, paymentMethod: PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : '' }, salesperson, notes, eventId,
+  }, adminId);
+  return findUnit(number);
+}
+
+module.exports = { UnitError, findUnit, sellUnit };

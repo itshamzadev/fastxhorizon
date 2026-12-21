@@ -71,6 +71,7 @@ const EmailManagementPage = lazy(() => import('@/features/email/pages/EmailManag
 const DatabaseUpdatesPage = lazy(() => import('@/features/database/pages/DatabaseUpdatesPage').then((m) => ({ default: m.DatabaseUpdatesPage })))
 
 const mpPage = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => loader().then((m) => ({ default: m[name] })))
+const ShopSalesPage = mpPage(() => import('@/features/shop-sales/pages/ShopSalesPage'), 'ShopSalesPage')
 const CourierOverviewPage = mpPage(() => import('@/features/courier/pages/CourierOverviewPage'), 'CourierOverviewPage')
 const CourierShipmentsPage = mpPage(() => import('@/features/courier/pages/ShipmentsPage'), 'ShipmentsPage')
 const CourierShipmentDetailPage = mpPage(() => import('@/features/courier/pages/ShipmentsPage'), 'ShipmentDetailPage')
@@ -250,6 +251,11 @@ export const router = createBrowserRouter([
             path: 'inventory',
             element: <Suspense fallback={<PageFallback />}><InventoryPage /></Suspense>,
             handle: { crumb: 'Inventory & Arrangements' },
+          },
+          {
+            path: 'shop-sales',
+            element: <Suspense fallback={<PageFallback />}><ShopSalesPage /></Suspense>,
+            handle: { crumb: 'Shop Sales & Commission' },
           },
           {
             path: 'messages',
