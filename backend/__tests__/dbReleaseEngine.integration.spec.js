@@ -437,6 +437,47 @@ run('Database Update Manager (isolated MongoDB)', () => {
     expect(again.ops.filter((entry) => entry.soldOut)).toHaveLength(0);
   });
 
+  test('stock count and SKU rename: full job, then rollback restores both', async () => {
+    const { generateRelease } = require('../database/releaseGenerator');
+    const { startRollback } = require('../database/rollbackManager');
+    const variantId = new ObjectId();
+    const products = db().collection('products');
+    await products.updateOne({ sku: 'FXH-A' }, { $set: { variants: [{ _id: variantId, key: 'red', sku: 'FXH-A-RED', price: 1000, stock: 2, inventoryMode: 'NUMERIC', availabilityStatus: 'IN_STOCK' }] } });
+    // Local catalog: SKU renamed, stock counted, price changed, FXH-S unchanged.
+    const local = mongoose.connection.client.db(`${TEST_DB}_local`);
+    await local.dropDatabase();
+    try {
+      await local.collection('products').insertMany((await products.find({ sku: { $in: ['FXH-A', 'FXH-B'] } }).toArray()).map((doc) => (doc.sku === 'FXH-A'
+        ? { ...doc, sku: 'FXH-SH-A', price: 900, stock: 51, variants: [{ ...doc.variants[0], sku: 'FXH-SH-A-RED', stock: 0, availabilityStatus: 'OUT_OF_STOCK' }] } : { ...doc, stock: 9 })));
+      const options = { local, baseline: db(), type: 'incremental', version: '1.1.0', sequence: 2, dependencies: [], description: 'Count and rename (test)', localMediaDir: dirs.media, productionMediaDir: path.join(dirs.media, 'products'), baselineLabel: 'test' };
+      await expect(generateRelease({ ...options, renameSkus: true, stockCountSkus: ['FXH-NOPE'] })).rejects.toThrow(/FXH-NOPE/);
+      const { release } = await generateRelease({ ...options, renameSkus: true, stockCountSkus: ['FXH-SH-A'] });
+      expect(release.operations.skuRenames).toEqual([{ sku: 'FXH-A', to: 'FXH-SH-A', variants: [{ from: 'FXH-A-RED', to: 'FXH-SH-A-RED' }] }]);
+      expect(release.operations.stockCounts).toEqual([{ sku: 'FXH-A', changes: { stock: { from: 50, to: 51 } }, variants: [] }]);
+      expect(release.operations.soldOut).toEqual([{ sku: 'FXH-A', product: false, variants: ['FXH-A-RED'] }]);
+      release.operations.indexes = [];
+      release.baseline.snapshotAt = new Date().toISOString();
+      writeRelease('1.1.0-catalog-update', release);
+
+      const before = await products.findOne({ sku: 'FXH-A' });
+      const actor = { id: String(new ObjectId()), email: 'test@test.local' };
+      const applied = await waitForJob((await startApply({ releaseId: release.releaseId, actor }))._id);
+      expect(applied.error || '').toBe('');
+      expect(applied.result.verification.problems).toEqual([]);
+      const after = await products.findOne({ _id: before._id });
+      expect(after).toMatchObject({ sku: 'FXH-SH-A', price: 900, stock: 51 });
+      expect(after.variants[0]).toMatchObject({ sku: 'FXH-SH-A-RED', stock: 0, availabilityStatus: 'OUT_OF_STOCK' });
+      expect((await products.findOne({ sku: 'FXH-B' })).stock).toBe(8); // not counted, not touched
+
+      const rolledBack = await waitForJob((await startRollback({ actor }))._id);
+      expect(rolledBack.result).toMatchObject({ conflicts: 0 });
+      const restored = await products.findOne({ _id: before._id });
+      expect({ ...restored, updatedAt: null }).toEqual({ ...before, updatedAt: null });
+    } finally {
+      await local.dropDatabase();
+    }
+  }, 60_000);
+
   test('a tampered release file is refused', async () => {
     const release = initialRelease();
     const file = path.join(dirs.releases, '1.0.0-initial-catalog-sync', 'release.json');

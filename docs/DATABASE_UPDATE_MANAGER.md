@@ -45,11 +45,15 @@ API: `/api/admin/system/database/*` (`routes/databaseAdmin.js`).
 | Type | Purpose | Inventory |
 |---|---|---|
 | `INITIAL_CATALOG_SYNC` | One-time alignment of production with the approved local catalog. Only one may ever be applied. | Proposed changes apply **only** where production still holds the snapshot value **and** no order has been placed for that item since the snapshot. Anything else is a conflict the admin must approve explicitly (proposed value = current + local delta, never below 0). Always a conflict, even when production is unchanged: items in an **open order** of any age (placed, not delivered/cancelled: their stock is a live reservation), and every **inventoryMode** change (it changes what customers are told). An availability change that depends on a mode change follows that mode change and cannot be approved on its own. |
-| `INCREMENTAL_UPDATE` | Every later update: new products, content and price changes, new categories/brands/media. | **Never** raises or copies `stock`, `availabilityStatus`, `inventoryMode` or `allowArrangeOnRequest` on existing products or variants. Enforced in the backend; not configurable. The one exception is the explicit **sold-out list** (below). |
+| `INCREMENTAL_UPDATE` | Every later update: new products, content and price changes, new categories/brands/media. | **Never** raises or copies `stock`, `availabilityStatus`, `inventoryMode` or `allowArrangeOnRequest` on existing products or variants. Enforced in the backend; not configurable. The exceptions are the explicit **sold-out list** and **stock count** (below). |
 
 New products and new variants receive their opening stock from the release (recorded as an inventory transaction).
 
 **Sold-out list** (`operations.soldOut`, incremental only). Items marked sold out locally can be carried to production: for each listed product and variant with numeric inventory, production stock is set to **0** and availability to `OUT_OF_STOCK` (compare-and-set, recorded as an inventory transaction "Marked sold out"). Stock is never raised, so units sold in production are never restored; items already at 0 are in sync; supplier-based items and SKUs missing in production are skipped. Generate one with `--sold-out=SKU1,SKU2` (only items whose local numeric stock is 0 are listed) and, for a release with nothing else in it, `--sold-out-only`.
+
+**Stock count** (`operations.stockCounts`, incremental only). The result of a physical count, for the SKUs named with `--stock-count=SKU1,SKU2`. Applied only where production still holds the value the release was generated from and nothing was ordered since. Otherwise the whole item (product or variant) is one conflict that needs approval; the approved stock keeps every unit sold. Items counted at 0 go to the sold-out list. Moving an item to supplier-based (no stock limit) always applies.
+
+**SKU renames** (`operations.skuRenames`, incremental only, `--rename-skus`). Products are matched by document id; the other parts of the release use the old SKU. Renames of a product and its variants are one atomic write and run last. A new SKU that another product already uses is skipped. Orders keep the SKU they were placed with. Rollback restores the old SKUs.
 
 ## 3. Safety guarantees
 

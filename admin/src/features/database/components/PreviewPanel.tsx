@@ -25,6 +25,8 @@ const SUMMARY_LABELS: Array<[string, string]> = [
   ['indexChanges', 'Schema / index changes'],
   ['inventoryAdjustments', 'Initial inventory adjustments'],
   ['soldOutChanges', 'Marked sold out (stock → 0)'],
+  ['stockCountChanges', 'Stock count corrections'],
+  ['skuRenames', 'SKU renames'],
   ['protectedStockFields', 'Existing stock protected'],
   ['duplicates', 'Duplicates detected'],
   ['unresolvedConflicts', 'Conflicts needing review'],
@@ -69,7 +71,7 @@ export function PreviewPanel({ preview, approvals, onToggleApproval }: PreviewPa
   const tabs: Array<{ value: Tab; label: string }> = [
     { value: 'summary', label: 'Summary' },
     { value: 'products', label: `New products (${plan.details.newProducts.length})` },
-    { value: 'updates', label: `Updates (${plan.details.priceChanges.length + plan.details.descriptionChanges.length + plan.details.imageChanges.length})` },
+    { value: 'updates', label: `Updates (${plan.details.priceChanges.length + plan.details.descriptionChanges.length + plan.details.imageChanges.length + (plan.details.skuRenames?.length || 0)})` },
     { value: 'inventory', label: `Inventory (${plan.details.inventory.length})` },
     { value: 'conflicts', label: `Conflicts (${plan.conflicts.length})` },
     { value: 'skipped', label: `Duplicates & skipped (${plan.duplicates.length + plan.skipped.length})` },
@@ -130,6 +132,7 @@ export function PreviewPanel({ preview, approvals, onToggleApproval }: PreviewPa
           <TableRoot caption="Updates to existing products">
             <THead><Tr><Th>Product</Th><Th>Field</Th><Th>Current</Th><Th>New</Th></Tr></THead>
             <TBody>
+              {(plan.details.skuRenames || []).map((row) => <Tr key={`r-${row.sku}`}><Td className="db-mono">{row.sku}</Td><Td>SKU</Td><Td>{row.sku}</Td><Td>{row.to}</Td></Tr>)}
               {plan.details.priceChanges.map((row) => <Tr key={`p-${row.sku}-${row.variantSku}-${row.field}`}><Td className="db-mono">{target(row)}</Td><Td>{row.field}</Td><Td>{show(row.from)}</Td><Td>{show(row.to)}</Td></Tr>)}
               {plan.details.descriptionChanges.map((row) => <Tr key={`d-${row.sku}-${row.field}`}><Td className="db-mono">{row.sku}</Td><Td>{row.field}</Td><Td colSpan={2}>Text updated</Td></Tr>)}
               {plan.details.imageChanges.map((row) => <Tr key={`i-${row.sku}-${row.field}`}><Td className="db-mono">{row.sku}</Td><Td>{row.field}</Td><Td colSpan={2}>Image reference updated</Td></Tr>)}
@@ -141,7 +144,7 @@ export function PreviewPanel({ preview, approvals, onToggleApproval }: PreviewPa
           <>
             <p className="db-note">{plan.type === 'INITIAL_CATALOG_SYNC'
               ? 'One-time initial synchronization: a local value is applied only where production still has the snapshot value and nothing was sold since. Anything else is a conflict and needs your approval.'
-              : 'Incremental releases never raise or copy existing stock. The only stock change allowed is the release\'s sold-out list, which sets numeric stock to 0 and availability to Out of stock. Other inventory values are ignored (see Protected stock).'}</p>
+              : 'Incremental releases never raise or copy existing stock. Two exceptions, listed below: the release\'s sold-out list (stock to 0) and its hand-counted stock, which is applied only where production still has the old value and nothing was sold since. Other inventory values are ignored (see Protected stock).'}</p>
             <TableRoot caption="Inventory adjustments">
               <THead><Tr><Th>Product</Th><Th>Field</Th><Th>Snapshot</Th><Th>Local</Th><Th>Production now</Th><Th>Result</Th></Tr></THead>
               <TBody>

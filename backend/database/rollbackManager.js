@@ -22,7 +22,7 @@ const { ROLLBACK_STEPS } = require('./constants');
 const { sameValue } = require('./canonical');
 const { createBackup, verifyBackupRecord } = require('./backupManager');
 const { acquireLock, releaseLock } = require('./lockManager');
-const { JobContext, makeSteps } = require('./migrationRunner');
+const { JobContext, makeSteps, renameSkus } = require('./migrationRunner');
 
 const NOT_REVERTED = {
   media_copy: 'Image files are kept; unused files are harmless and may be referenced elsewhere.',
@@ -67,6 +67,7 @@ async function previewRollback() {
 }
 
 function describeRevert(entry) {
+  if (entry.kind === 'sku_rename') return `Restore SKU ${entry.before.sku} (now ${entry.after.sku})`;
   if (entry.kind === 'product_create') return `Archive ${entry.target.sku} (not deleted)`;
   if (entry.kind === 'variant_create') return `Disable variant ${entry.target.variantSku}`;
   if (entry.kind === 'category_create') return `Deactivate category ${entry.target.path}`;
@@ -75,9 +76,11 @@ function describeRevert(entry) {
 
 async function readCurrent(entry) {
   const t = entry.target || {};
-  if (['product_update', 'inventory_adjust', 'variant_update', 'variant_create', 'product_create'].includes(entry.kind)) {
-    const product = await db().collection('products').findOne({ sku: t.sku });
+  if (['product_update', 'inventory_adjust', 'variant_update', 'variant_create', 'product_create', 'sku_rename'].includes(entry.kind)) {
+    // By id where known: the same release may have renamed the SKU.
+    const product = await db().collection('products').findOne(t.productId ? { _id: new mongoose.mongo.ObjectId(t.productId) } : { sku: t.sku });
     if (!product) return { missing: true };
+    if (entry.kind === 'sku_rename') return { doc: product, value: product.sku };
     if (entry.kind === 'variant_create' || (t.variantId && ['inventory_adjust', 'variant_update'].includes(entry.kind))) {
       const variant = (product.variants || []).find((item) => (t.variantId ? String(item._id) === String(t.variantId) : item.sku === t.variantSku));
       if (!variant) return { missing: true };
@@ -102,7 +105,7 @@ async function currentMatches(entry) {
   const current = await readCurrent(entry);
   if (current.missing) return { ok: false, reason: 'Record no longer exists.' };
   const field = entry.field || (entry.kind === 'product_create' ? 'status' : 'active');
-  const expected = entry.kind === 'variant_create' ? true : entry.after;
+  const expected = entry.kind === 'sku_rename' ? entry.after.sku : entry.kind === 'variant_create' ? true : entry.after;
   if (entry.kind === 'variant_create' && current.value === false) return { ok: false, reason: 'Variant already disabled.' };
   if (!sameValue(field, current.value, expected)) return { ok: false, reason: `Changed after the release (now ${JSON.stringify(current.value ?? null)}); left as is.` };
   return { ok: true, current };
@@ -115,6 +118,10 @@ async function revertEntry(entry, release, now) {
   const t = entry.target;
   const products = db().collection('products');
 
+  if (entry.kind === 'sku_rename') {
+    const outcome = await renameSkus(products, doc, entry.after, entry.before, {}, now);
+    return outcome === 'applied' ? 'reverted' : outcome;
+  }
   if (entry.kind === 'product_create') {
     const result = await products.updateOne({ _id: doc._id, status: value }, { $set: { status: 'archived', updatedAt: now } });
     return result.modifiedCount === 1 ? 'reverted' : 'Changed during rollback.';

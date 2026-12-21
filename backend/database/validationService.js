@@ -149,6 +149,49 @@ function validateRelease(release, { mediaDir = null } = {}) {
     }
   }
 
+  // Stock count: explicit result of a physical count (see planner.js).
+  const counts = ops.stockCounts || [];
+  if (!Array.isArray(counts)) err('operations.stockCounts must be an array.');
+  else {
+    if (counts.length && release.type !== RELEASE_TYPES.INCREMENTAL_UPDATE) err('A stock count is only allowed in an incremental release.');
+    const seen = new Set();
+    for (const entry of counts) {
+      const sku = String(entry?.sku || '');
+      if (!sku) { err('A stock count entry has no SKU.'); continue; }
+      if (seen.has(sku)) err(`Duplicate stock count SKU ${sku}.`);
+      seen.add(sku);
+      for (const row of [entry, ...(entry.variants || [])]) {
+        if (!row.sku) err(`${sku}: stock count variant without SKU.`);
+        for (const [field, change] of Object.entries(row.changes || {})) {
+          if (!isInventoryField(field)) err(`${row.sku}: ${field} is not a stock field.`);
+          if (field === 'stock' && !(Number.isInteger(change?.to) && change.to >= 0)) err(`${row.sku}: counted stock must be a whole number of zero or more.`);
+        }
+      }
+    }
+  }
+
+  const renames = ops.skuRenames || [];
+  if (!Array.isArray(renames)) err('operations.skuRenames must be an array.');
+  else {
+    if (renames.length && release.type !== RELEASE_TYPES.INCREMENTAL_UPDATE) err('SKU renames are only allowed in an incremental release.');
+    const from = new Set();
+    const to = new Set();
+    const variantTo = new Set();
+    for (const entry of renames) {
+      if (typeof entry?.sku !== 'string' || !entry.sku || typeof entry.to !== 'string' || !entry.to) { err('A SKU rename needs the old and the new SKU.'); continue; }
+      if (from.has(entry.sku)) err(`${entry.sku} is renamed twice.`);
+      if (to.has(entry.to) || (ops.products || []).some((product) => product.mode === 'create' && product.sku === entry.to)) err(`New SKU ${entry.to} is used twice.`);
+      from.add(entry.sku);
+      to.add(entry.to);
+      for (const row of entry.variants || []) {
+        if (!row?.from || !row?.to) err(`${entry.sku}: variant rename needs the old and the new SKU.`);
+        else if (variantTo.has(row.to)) err(`New variant SKU ${row.to} is used twice.`);
+        else variantTo.add(row.to);
+      }
+    }
+    for (const sku of to) if (from.has(sku) && renames.find((entry) => entry.sku === sku).to !== sku) err(`${sku} is both an old and a new SKU; rename in two releases.`);
+  }
+
   const paths = new Set();
   for (const entry of ops.categories || []) {
     const categoryPath = String(entry.path || '');

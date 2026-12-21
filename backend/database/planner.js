@@ -34,7 +34,7 @@ function emptyPlan(release) {
     skipped: [],
     protected: [],
     inSync: 0,
-    details: { newProducts: [], updatedProducts: [], newVariants: [], newCategories: [], newBrands: [], priceChanges: [], descriptionChanges: [], imageChanges: [], inventory: [], media: [], indexes: [] },
+    details: { skuRenames: [], newProducts: [], updatedProducts: [], newVariants: [], newCategories: [], newBrands: [], priceChanges: [], descriptionChanges: [], imageChanges: [], inventory: [], media: [], indexes: [] },
   };
 }
 
@@ -49,6 +49,13 @@ function buildPlan(release, state, options = {}) {
   const approvals = new Set(options.approvals || []);
   const ops = release.operations || {};
   const initial = release.type === RELEASE_TYPES.INITIAL_CATALOG_SYNC;
+
+  // SKU renames are written last, so every other change still finds the old
+  // SKU. When an interrupted run is resumed, renamed products are found too.
+  const renamedTo = new Map((ops.skuRenames || []).map((entry) => [entry.sku, entry.to]));
+  const variantRenamedTo = new Map((ops.skuRenames || []).flatMap((entry) => (entry.variants || []).map((variant) => [variant.from, variant.to])));
+  const findProduct = (sku) => state.productsBySku?.get(sku) || state.productsBySku?.get(renamedTo.get(sku)) || null;
+  const findVariant = (product, sku) => (product.variants || []).find((item) => item.sku === sku) || (product.variants || []).find((item) => variantRenamedTo.has(sku) && item.sku === variantRenamedTo.get(sku));
 
   const addOp = (op) => plan.ops.push(op);
   const addConflict = (entry) => plan.conflicts.push({ ...entry, approved: approvals.has(entry.opId) });
@@ -117,7 +124,7 @@ function buildPlan(release, state, options = {}) {
 
   for (const entry of ops.products || []) {
     const sku = String(entry.sku);
-    const existing = state.productsBySku?.get(sku) || null;
+    const existing = findProduct(sku);
 
     if (entry.mode === 'create') {
       const doc = fromEjson(entry.doc);
@@ -152,7 +159,7 @@ function buildPlan(release, state, options = {}) {
 
     if (entry.mode !== 'update') continue;
     if (!existing) { plan.skipped.push({ kind: 'product', sku, reason: 'Product not found in production; updates are never turned into new products.' }); continue; }
-    const ref = { sku, productId: String(existing._id) };
+    const ref = { sku: existing.sku, productId: String(existing._id) };
     let touched = false;
 
     for (const [field, change] of Object.entries(entry.changes || {})) {
@@ -200,10 +207,9 @@ function buildPlan(release, state, options = {}) {
     }
 
     // Variants.
-    const productionVariants = existing.variants || [];
     for (const variantEntry of entry.variants || []) {
       const variantSku = String(variantEntry.sku);
-      const current = productionVariants.find((variant) => variant.sku === variantSku);
+      const current = findVariant(existing, variantSku);
       if (variantEntry.mode === 'create') {
         const doc = fromEjson(variantEntry.doc);
         if (current) {
@@ -262,13 +268,13 @@ function buildPlan(release, state, options = {}) {
   // in production since can be restored. Supplier-based items are skipped.
   for (const entry of ops.soldOut || []) {
     const sku = String(entry.sku);
-    const existing = state.productsBySku?.get(sku) || null;
+    const existing = findProduct(sku);
     if (!existing) { plan.skipped.push({ kind: 'sold_out', sku, reason: 'Product not found in production.' }); continue; }
-    const ref = { sku, productId: String(existing._id) };
+    const ref = { sku: existing.sku, productId: String(existing._id) };
     const targets = [];
     if (entry.product) targets.push({ item: existing, ref, opBase: `soldout:${sku}`, label: sku });
     for (const variantSku of entry.variants || []) {
-      const variant = (existing.variants || []).find((item) => item.sku === variantSku);
+      const variant = findVariant(existing, variantSku);
       if (!variant) { plan.skipped.push({ kind: 'sold_out', sku, variantSku, reason: 'Variant not found in production.' }); continue; }
       targets.push({ item: variant, ref: { ...ref, variantId: String(variant._id), variantSku }, opBase: `soldout:${sku}:${variantSku}`, label: variantSku });
     }
@@ -288,6 +294,27 @@ function buildPlan(release, state, options = {}) {
         plan.details.inventory.push({ opId, ...target.ref, field, from: current, to: after, current, decision: 'apply', target: after, reason: 'Marked sold out' });
       }
     }
+  }
+
+  // ----------------------------------------------------------- stock count
+  // Explicit, opt-in result of a physical count. Applied only where production
+  // still holds the value the release was generated from and nothing was sold
+  // since; otherwise the whole item is one conflict that needs approval, and
+  // the approved stock keeps every unit sold. Moving an item to supplier-based
+  // (no stock limit) does not depend on the stock, so it always applies.
+  for (const entry of ops.stockCounts || []) {
+    const sku = String(entry.sku);
+    const existing = findProduct(sku);
+    if (!existing) { plan.skipped.push({ kind: 'stock_count', sku, reason: 'Product not found in production.' }); continue; }
+    const ref = { sku: existing.sku, productId: String(existing._id) };
+    const targets = [];
+    if (entry.changes && Object.keys(entry.changes).length) targets.push({ item: existing, ref, changes: entry.changes, opBase: `stockcount:${sku}`, soldKey: String(existing._id) });
+    for (const row of entry.variants || []) {
+      const variant = findVariant(existing, row.sku);
+      if (!variant) { plan.skipped.push({ kind: 'stock_count', sku, variantSku: row.sku, reason: 'Variant not found in production.' }); continue; }
+      targets.push({ item: variant, ref: { ...ref, variantId: String(variant._id), variantSku: row.sku }, changes: row.changes, opBase: `stockcount:${sku}:${row.sku}`, soldKey: `${existing._id}:${variant._id}` });
+    }
+    for (const target of targets) planStockCount({ plan, addOp, addConflict, approvals, state, ...target });
   }
 
   // -------------------------------------------------------------- settings
@@ -314,8 +341,58 @@ function buildPlan(release, state, options = {}) {
     if (missing.length) plan.details.indexes.push({ model: item.model, missing });
   }
 
+  // --------------------------------------------------------- SKU renames
+  for (const entry of ops.skuRenames || []) {
+    const existing = findProduct(entry.sku);
+    const skip = (reason) => plan.skipped.push({ kind: 'sku_rename', sku: entry.sku, reason });
+    if (!existing) { skip('Product not found in production.'); continue; }
+    const owner = state.productsBySku.get(entry.to);
+    if (owner && owner !== existing) { skip(`SKU ${entry.to} is already used by another product.`); continue; }
+    const variants = [];
+    let blocked = '';
+    for (const row of entry.variants || []) {
+      const variant = findVariant(existing, row.from);
+      if (!variant) { blocked = `Variant ${row.from} not found in production.`; break; }
+      const variantOwner = state.variantSkuOwner?.get(row.to);
+      if (variantOwner && variantOwner !== existing.sku) { blocked = `Variant SKU ${row.to} is already used by another product.`; break; }
+      if (variant.sku !== row.to) variants.push({ id: String(variant._id), from: variant.sku, to: row.to });
+    }
+    if (blocked) { skip(blocked); continue; }
+    if (existing.sku === entry.to && !variants.length) { plan.inSync += 1; continue; }
+    const side = (sku, key) => ({ sku, variants: Object.fromEntries(variants.map((variant) => [variant.id, variant[key]])) });
+    addOp({ opId: `rename:${entry.sku}`, kind: 'sku_rename', step: 'inventory', sku: existing.sku, productId: String(existing._id), field: 'sku', before: side(existing.sku, 'from'), after: side(entry.to, 'to'), label: `${entry.sku} SKU` });
+    plan.details.skuRenames.push({ sku: existing.sku, to: entry.to, variants: variants.length });
+  }
+
   plan.summary = summarize(plan);
   return plan;
+}
+
+function planStockCount({ plan, addOp, addConflict, approvals, state, item, ref, changes, opBase, soldKey }) {
+  const rows = Object.entries(changes).map(([field, change]) => ({ field, from: fromEjson(change.from), to: fromEjson(change.to), current: item[field] ?? null }));
+  if (rows.every((row) => sameValue(row.field, row.current, row.to))) { plan.inSync += 1; return; }
+  const unlimited = rows.some((row) => row.field === 'inventoryMode' && row.to === 'SUPPLIER_BASED');
+  const sold = rows.some((row) => row.field === 'stock') ? state.soldSinceSnapshot?.get(soldKey) || 0 : 0;
+  const unchanged = rows.every((row) => sameValue(row.field, row.current, row.from));
+  const label = ref.variantSku || ref.sku;
+  if (!unlimited && (!unchanged || sold)) {
+    const stock = rows.find((row) => row.field === 'stock');
+    if (stock) stock.to = Math.max(0, (Number(stock.current) || 0) + (Number(stock.to) || 0) - (Number(stock.from) || 0));
+    const availability = rows.find((row) => row.field === 'availabilityStatus');
+    if (stock && stock.to === 0) {
+      if (availability) availability.to = 'OUT_OF_STOCK';
+      else rows.push({ field: 'availabilityStatus', from: item.availabilityStatus ?? null, to: 'OUT_OF_STOCK', current: item.availabilityStatus ?? null });
+    }
+    const values = (key) => Object.fromEntries(rows.map((row) => [row.field, row[key]]));
+    addConflict({ opId: opBase, kind: 'inventory', ...ref, field: 'stock count', from: values('from'), to: values('to'), current: values('current'), proposed: values('to'), rule: sold ? 'sold_since_snapshot' : 'changed_since_snapshot', label, reason: sold ? `${sold} unit(s) ordered in production since the stock count.` : 'Production stock was changed after the release was generated.', requiresApproval: true });
+    if (!approvals.has(opBase)) return;
+  }
+  for (const { field, from, to, current } of rows) {
+    if (sameValue(field, current, to)) continue;
+    const opId = `${opBase}:${field}`;
+    addOp({ opId, kind: 'inventory_adjust', step: 'inventory', ...ref, field, before: current, after: to, label: `${label} ${field}`, stockCount: true });
+    plan.details.inventory.push({ opId, ...ref, field, from, to, current, decision: 'apply', target: to, reason: 'Stock count' });
+  }
 }
 
 /** Three-way merge of one content field. Returns true when an op was added. */
@@ -372,8 +449,10 @@ function summarize(plan) {
     imageReferenceUpdates: plan.details.imageChanges.length,
     indexChanges: plan.details.indexes.reduce((sum, item) => sum + item.missing.length, 0),
     settingChanges: count('setting_update'),
-    inventoryAdjustments: plan.ops.filter((op) => op.kind === 'inventory_adjust' && !op.soldOut).length,
+    inventoryAdjustments: plan.ops.filter((op) => op.kind === 'inventory_adjust' && !op.soldOut && !op.stockCount).length,
     soldOutChanges: plan.ops.filter((op) => op.soldOut).length,
+    stockCountChanges: plan.ops.filter((op) => op.stockCount).length,
+    skuRenames: count('sku_rename'),
     protectedStockFields: plan.protected.length,
     duplicates: plan.duplicates.length,
     conflicts: plan.conflicts.length,

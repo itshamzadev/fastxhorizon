@@ -120,6 +120,7 @@ export interface PlanPreview {
       newVariants: Array<{ sku: string; variantSku: string; price: number; stock: number }>
       newCategories: Array<{ path: string; name: string }>
       newBrands: string[]
+      skuRenames?: Array<{ sku: string; to: string; variants: number }>
       priceChanges: Array<{ sku: string; variantSku?: string; field: string; from: unknown; to: unknown }>
       descriptionChanges: Array<{ sku: string; field: string }>
       imageChanges: Array<{ sku: string; field: string }>

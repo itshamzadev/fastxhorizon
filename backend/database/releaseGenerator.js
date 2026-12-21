@@ -35,6 +35,9 @@ function isTestProduct(product) {
   return TEST_PATTERN.test(String(product.sku || '')) || tags.includes('demo') || tags.includes('test product') || /local-demo/i.test(String(product.supplierKey || ''));
 }
 
+const isNumeric = (item) => (item.inventoryMode || 'NUMERIC') === 'NUMERIC';
+const isSoldOut = (item) => isNumeric(item) && (Number(item.stock) || 0) === 0;
+
 function stripPrivate(doc) {
   const out = { ...doc };
   for (const field of PRODUCT_PRIVATE_FIELDS) delete out[field];
@@ -77,6 +80,9 @@ function diffFields(local, base, fields) {
  * @param {string[]} [input.excludeSkus]
  * @param {string[]} [input.soldOutSkus]  products to mark sold out in production (incremental only);
  *   the product and each variant whose local numeric stock is 0 are listed
+ * @param {string[]} [input.stockCountSkus]  products counted by hand (incremental only): their local stock,
+ *   availability and inventory mode are packaged; items at 0 go to the sold-out list
+ * @param {boolean} [input.renameSkus]  match products by document id and package changed SKUs as renames
  * @param {boolean} [input.soldOutOnly]  package only the sold-out list, no catalog changes
  */
 async function generateRelease(input) {
@@ -84,6 +90,8 @@ async function generateRelease(input) {
   const initial = type === RELEASE_TYPES.INITIAL_CATALOG_SYNC;
   const soldOutSkus = [...new Set(input.soldOutSkus || [])];
   if (initial && soldOutSkus.length) throw new Error('A sold-out list is only allowed in an incremental release.');
+  const countSkus = new Set(input.stockCountSkus || []);
+  if (initial && (countSkus.size || input.renameSkus)) throw new Error('Stock counts and SKU renames are only allowed in an incremental release.');
   if (input.soldOutOnly && !soldOutSkus.length) throw new Error('--sold-out-only needs --sold-out=SKU1,SKU2.');
   const slug = initial ? 'initial-catalog-sync' : (input.soldOutOnly ? 'sold-out-update' : 'catalog-update');
   const releaseId = `fxh-db-${input.version}-${slug}`;
@@ -94,14 +102,26 @@ async function generateRelease(input) {
   const baseProducts = await input.baseline.collection('products').find({}).toArray();
   const baseBySku = new Map(baseProducts.filter((p) => p.sku).map((p) => [p.sku, p]));
   const localSkus = new Set(localProducts.map((p) => p.sku).filter(Boolean));
-  report.productsOnlyInProduction = baseProducts.filter((p) => p.sku && !localSkus.has(p.sku)).map((p) => p.sku);
+  const baseById = new Map(baseProducts.map((p) => [String(p._id), p]));
+  /** Production product of a local one: same SKU, or same document with an old SKU. */
+  const baseOf = (product) => {
+    const sameSku = baseBySku.get(product.sku);
+    if (sameSku || !input.renameSkus) return sameSku;
+    const sameId = baseById.get(String(product._id));
+    return sameId?.sku && !localSkus.has(sameId.sku) ? sameId : undefined;
+  };
+  const matched = new Set(localProducts.filter((p) => p.sku).map((p) => baseOf(p)?.sku).filter(Boolean));
+  report.productsOnlyInProduction = baseProducts.filter((p) => p.sku && !matched.has(p.sku)).map((p) => p.sku);
 
   const products = [];
   const inventoryProposals = [];
+  const skuRenames = [];
+  const stockCounts = [];
+  const soldOut = [];
   for (const product of localProducts) {
     if (!product.sku) { report.productsWithoutSku.push(String(product._id)); continue; }
     if (exclude.has(product.sku) || isTestProduct(product)) { report.excludedTestProducts.push(product.sku); continue; }
-    const base = baseBySku.get(product.sku);
+    const base = baseOf(product);
     if (!base) {
       if (product.status === 'archived') { report.excludedTestProducts.push(`${product.sku} (archived locally)`); continue; }
       products.push({ sku: product.sku, mode: 'create', doc: plain(stripPrivate(product)) });
@@ -109,7 +129,11 @@ async function generateRelease(input) {
     }
     if (String(base._id) !== String(product._id)) report.baselineConflicts.push({ sku: product.sku, reason: 'Local and production use different document ids for this SKU; matched by SKU.' });
 
-    const entry = { sku: product.sku, mode: 'update', changes: diffFields(product, base, PRODUCT_CONTENT_FIELDS) };
+    const counted = countSkus.delete(product.sku);
+    const count = { sku: base.sku, changes: {}, variants: [] };
+    const zero = { sku: base.sku, product: false, variants: [] };
+    const renamedVariants = [];
+    const entry = { sku: base.sku, mode: 'update', changes: diffFields(product, base, PRODUCT_CONTENT_FIELDS) };
     for (const field of Object.keys({ ...product, ...base })) {
       if (IGNORED_FIELDS.has(field) || PRODUCT_CONTENT_FIELDS.includes(field) || PROTECTED_INVENTORY_FIELDS.includes(field) || field === 'variants') continue;
       if (!sameValue(field, product[field], base[field])) report.ignoredDifferences[field] = (report.ignoredDifferences[field] || 0) + 1;
@@ -117,6 +141,7 @@ async function generateRelease(input) {
     const inventory = diffFields(product, base, PROTECTED_INVENTORY_FIELDS);
     if (Object.keys(inventory).length) {
       if (initial) { entry.inventory = inventory; inventoryProposals.push({ sku: product.sku, ...Object.fromEntries(Object.entries(inventory).map(([k, v]) => [k, `${JSON.stringify(v.from)} -> ${JSON.stringify(v.to)}`])) }); }
+      else if (counted) { if (isSoldOut(product)) zero.product = true; else count.changes = inventory; }
       else report.protectedInventoryDifferences.push({ sku: product.sku, fields: Object.keys(inventory) });
     }
 
@@ -131,28 +156,38 @@ async function generateRelease(input) {
       }
       const changes = diffFields(variant, match, VARIANT_CONTENT_FIELDS);
       const variantInventory = diffFields(variant, match, PROTECTED_INVENTORY_FIELDS);
-      const variantEntry = { sku: variant.sku || match.sku, mode: 'update', changes };
+      if (match.sku && variant.sku && match.sku !== variant.sku) {
+        if (!input.renameSkus) throw new Error(`Variant SKU ${match.sku} was changed to ${variant.sku}. Add --rename-skus.`);
+        renamedVariants.push({ from: match.sku, to: variant.sku });
+      }
+      const variantEntry = { sku: match.sku || variant.sku, mode: 'update', changes };
       if (Object.keys(variantInventory).length) {
         if (initial) { variantEntry.inventory = variantInventory; inventoryProposals.push({ sku: product.sku, variantSku: variantEntry.sku, ...Object.fromEntries(Object.entries(variantInventory).map(([k, v]) => [k, `${JSON.stringify(v.from)} -> ${JSON.stringify(v.to)}`])) }); }
+        else if (counted) { if (isSoldOut(variant)) zero.variants.push(variantEntry.sku); else count.variants.push({ sku: variantEntry.sku, changes: variantInventory }); }
         else report.protectedInventoryDifferences.push({ sku: product.sku, variantSku: variantEntry.sku, fields: Object.keys(variantInventory) });
       }
       if (Object.keys(changes).length || variantEntry.inventory) variants.push(variantEntry);
     }
+    if (base.sku !== product.sku || renamedVariants.length) skuRenames.push({ sku: base.sku, to: product.sku, variants: renamedVariants });
+    if (Object.keys(count.changes).length || count.variants.length) stockCounts.push(count);
+    if (zero.product || zero.variants.length) soldOut.push(zero);
     if (variants.length) entry.variants = variants;
     if (Object.keys(entry.changes).length || entry.inventory || entry.variants) products.push(entry);
   }
 
+  if (countSkus.size) throw new Error(`Stock count SKUs not found on both sides: ${[...countSkus].join(', ')}`);
+
   // Sold-out list: only what is really sold out locally (numeric stock 0).
-  const soldOut = [];
-  const isNumeric = (item) => (item.inventoryMode || 'NUMERIC') === 'NUMERIC';
   for (const sku of soldOutSkus) {
     const product = localProducts.find((item) => item.sku === sku);
+    if (product && soldOut.some((entry) => entry.sku === (baseOf(product)?.sku || sku))) throw new Error(`${sku} is in both the stock count and the sold-out list.`);
     if (!product) throw new Error(`Sold-out SKU ${sku} does not exist in the local catalog.`);
     const productSoldOut = isNumeric(product) && (Number(product.stock) || 0) === 0;
     const variants = (product.variants || []).filter((variant) => variant.sku && isNumeric(variant) && (Number(variant.stock) || 0) === 0).map((variant) => variant.sku);
     if (!productSoldOut && !variants.length) throw new Error(`Sold-out SKU ${sku} has no numeric stock at 0 locally. Mark it sold out locally first.`);
-    soldOut.push({ sku, product: productSoldOut, variants });
+    soldOut.push({ sku: baseOf(product)?.sku || sku, product: productSoldOut, variants: variants.map((variantSku) => skuRenames.flatMap((entry) => entry.variants).find((row) => row.to === variantSku)?.from || variantSku) });
   }
+  if (input.soldOutOnly && (skuRenames.length || stockCounts.length)) throw new Error('--sold-out-only cannot be combined with a stock count or SKU renames.');
   if (input.soldOutOnly) products.length = 0;
 
   // Categories.
@@ -239,6 +274,8 @@ async function generateRelease(input) {
     settingChanges: settings.length,
     counterUpdates: counters.length,
     soldOutItems: soldOut.reduce((sum, entry) => sum + (entry.product ? 1 : 0) + entry.variants.length, 0),
+    stockCountItems: stockCounts.reduce((sum, entry) => sum + (Object.keys(entry.changes).length ? 1 : 0) + entry.variants.length, 0),
+    skuRenames: skuRenames.length,
     baselineConflicts: report.baselineConflicts.length,
     protectedCollections: PROTECTED_COLLECTIONS,
   };
@@ -255,7 +292,7 @@ async function generateRelease(input) {
     baseline: { label: input.baselineLabel, snapshotAt: snapshotAt ? snapshotAt.toISOString() : null, products: baseProducts.length, categories: baseCategories.length },
     validationRules: { requireVerifiedBackup: true, requireMediaForActivation: true, stockPolicy: initial ? 'initial-three-way' : 'protect-existing' },
     media,
-    operations: { categories, products, settings, counters, indexes: input.soldOutOnly ? [] : Object.keys(INDEX_MODELS).map((model) => ({ model })), ...(soldOut.length ? { soldOut } : {}) },
+    operations: { categories, products, settings, counters, indexes: input.soldOutOnly ? [] : Object.keys(INDEX_MODELS).map((model) => ({ model })), ...(soldOut.length ? { soldOut } : {}), ...(stockCounts.length ? { stockCounts } : {}), ...(skuRenames.length ? { skuRenames } : {}) },
     summary,
   };
   release.checksum = { algorithm: 'sha256', payload: releaseChecksum(release) };
@@ -287,7 +324,9 @@ function summaryMarkdown({ release, report, inventoryProposals }) {
     `| Inventory differences protected (not applied) | ${s.protectedInventoryDifferences} |`,
     `| Storefront setting changes | ${s.settingChanges} |`,
     `| SKU counter raises | ${s.counterUpdates} |`,
-    `| Marked sold out (products + variants) | ${s.soldOutItems || 0} |`, '',
+    `| Marked sold out (products + variants) | ${s.soldOutItems || 0} |`,
+    `| Stock count corrections (products + variants) | ${s.stockCountItems || 0} |`,
+    `| SKU renames | ${s.skuRenames || 0} |`, '',
     '## Protected collections (never read or written)', '', s.protectedCollections.map((c) => `\`${c}\``).join(', '), '',
     '## Not included', '',
     `- Products only in production (never deleted): ${report.productsOnlyInProduction.length}`,
@@ -302,6 +341,19 @@ function summaryMarkdown({ release, report, inventoryProposals }) {
   if (soldOut.length) {
     lines.push('## Marked sold out', '', 'Numeric stock is set to 0 and availability to OUT_OF_STOCK in production. Stock is never raised.', '', '| SKU | Product | Variants |', '|---|---|---|');
     for (const entry of soldOut) lines.push(`| ${entry.sku} | ${entry.product ? 'yes' : 'no'} | ${entry.variants.join(', ') || '-'} |`);
+    lines.push('');
+  }
+  const counts = release.operations.stockCounts || [];
+  if (counts.length) {
+    const text = (changes) => Object.entries(changes).map(([field, change]) => `${field}: ${JSON.stringify(change.from)} -> ${JSON.stringify(change.to)}`).join('; ');
+    lines.push('## Stock count', '', 'Applied where production still has the old value and nothing was sold since; otherwise the item needs approval.', '', '| SKU | Changes |', '|---|---|');
+    for (const entry of counts) for (const row of [entry, ...entry.variants]) if (Object.keys(row.changes).length) lines.push(`| ${row.sku} | ${text(row.changes)} |`);
+    lines.push('');
+  }
+  const renames = release.operations.skuRenames || [];
+  if (renames.length) {
+    lines.push('## SKU renames', '', '| Old SKU | New SKU | Variants |', '|---|---|---|');
+    for (const entry of renames) lines.push(`| ${entry.sku} | ${entry.to} | ${entry.variants.length} |`);
     lines.push('');
   }
   if (inventoryProposals.length) {

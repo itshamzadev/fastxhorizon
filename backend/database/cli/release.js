@@ -14,6 +14,8 @@
  *   --description="..."       change summary
  *   --exclude-skus=A,B        SKUs to leave out
  *   --sold-out=A,B            mark these SKUs sold out in production (only items at numeric stock 0 locally)
+ *   --stock-count=A,B         carry the counted local stock of these SKUs (needs approval where production changed)
+ *   --rename-skus             match products by document id and carry changed SKUs
  *   --sold-out-only           package only the sold-out list, no catalog changes
  *   --dry-run                 print the summary without writing files
  */
@@ -61,6 +63,8 @@ async function main() {
       baselineLabel: arg('baseline-label', `local restore ${baselineDb}`),
       excludeSkus: String(arg('exclude-skus', '')).split(',').map((s) => s.trim()).filter(Boolean),
       soldOutSkus: String(arg('sold-out', '')).split(',').map((s) => s.trim()).filter(Boolean),
+      stockCountSkus: String(arg('stock-count', '')).split(',').map((s) => s.trim()).filter(Boolean),
+      renameSkus: Boolean(arg('rename-skus')),
       soldOutOnly: Boolean(arg('sold-out-only')),
     });
     console.log(summaryMarkdown(result));

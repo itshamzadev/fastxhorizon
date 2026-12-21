@@ -313,3 +313,65 @@ describe('Sold-out list in an incremental release', () => {
     expect(validateRelease(makeRelease('INITIAL_CATALOG_SYNC', { soldOut: [{ sku: 'FXH-1', product: true, variants: [] }] })).errors.join(' ')).toMatch(/only allowed in an incremental/);
   });
 });
+
+describe('Stock count and SKU renames in an incremental release', () => {
+  const count = { sku: 'FXH-1', changes: { stock: { from: 5, to: 7 } }, variants: [{ sku: 'FXH-1-RED', changes: { stock: { from: 3, to: 4 } } }] };
+  const counted = (plan) => plan.ops.filter((op) => op.stockCount).map((op) => [op.variantSku || op.sku, op.field, op.after]);
+
+  test('a count applies where production is unchanged', () => {
+    const plan = buildPlan(makeRelease('INCREMENTAL_UPDATE', { stockCounts: [count] }), stateFor([productionProduct()]));
+    expect(counted(plan)).toEqual([['FXH-1', 'stock', 7], ['FXH-1-RED', 'stock', 4]]);
+    expect(plan.conflicts).toHaveLength(0);
+    expect(plan.summary.stockCountChanges).toBe(2);
+  });
+
+  test('a changed or sold item needs approval, and approval keeps the units sold', () => {
+    const existing = productionProduct({ stock: 4 });
+    const state = stateFor([existing], { soldSinceSnapshot: new Map([[String(existing._id), 1]]) });
+    const release = makeRelease('INCREMENTAL_UPDATE', { stockCounts: [{ ...count, variants: [] }] });
+    const plan = buildPlan(release, state);
+    expect(counted(plan)).toEqual([]);
+    expect(plan.conflicts).toEqual([expect.objectContaining({ opId: 'stockcount:FXH-1', rule: 'sold_since_snapshot', requiresApproval: true, approved: false })]);
+    expect(counted(buildPlan(release, state, { approvals: ['stockcount:FXH-1'] }))).toEqual([['FXH-1', 'stock', 6]]);
+  });
+
+  test('a count that ends at 0 after sales is sold out, not in stock', () => {
+    const existing = productionProduct({ stock: 0, availabilityStatus: 'OUT_OF_STOCK' });
+    const release = makeRelease('INCREMENTAL_UPDATE', { stockCounts: [{ sku: 'FXH-1', changes: { stock: { from: 2, to: 1 }, availabilityStatus: { from: 'OUT_OF_STOCK', to: 'IN_STOCK' } }, variants: [] }] });
+    expect(counted(buildPlan(release, stateFor([existing]), { approvals: ['stockcount:FXH-1'] }))).toEqual([]);
+  });
+
+  test('moving an item to supplier-based applies whatever the stock is now', () => {
+    const changes = { inventoryMode: { from: 'NUMERIC', to: 'SUPPLIER_BASED' }, availabilityStatus: { from: 'IN_STOCK', to: 'AVAILABLE_TO_ORDER' } };
+    const existing = productionProduct({ stock: 0, availabilityStatus: 'OUT_OF_STOCK' });
+    const plan = buildPlan(makeRelease('INCREMENTAL_UPDATE', { stockCounts: [{ sku: 'FXH-1', changes, variants: [] }] }), stateFor([existing]));
+    expect(counted(plan)).toEqual([['FXH-1', 'inventoryMode', 'SUPPLIER_BASED'], ['FXH-1', 'availabilityStatus', 'AVAILABLE_TO_ORDER']]);
+  });
+
+  test('renames run last, are found again after a resume, and never take a used SKU', () => {
+    const existing = productionProduct();
+    const rename = { sku: 'FXH-1', to: 'FXH-SH-1', variants: [{ from: 'FXH-1-RED', to: 'FXH-SH-1-RED' }] };
+    const release = makeRelease('INCREMENTAL_UPDATE', { products: [{ sku: 'FXH-1', mode: 'update', changes: { price: { from: 1000, to: 900 } } }], skuRenames: [rename], stockCounts: [count] });
+    const plan = buildPlan(release, stateFor([existing]));
+    expect(plan.ops[plan.ops.length - 1]).toMatchObject({ kind: 'sku_rename', before: { sku: 'FXH-1' }, after: { sku: 'FXH-SH-1', variants: { [String(existing.variants[0]._id)]: 'FXH-SH-1-RED' } } });
+
+    const renamed = { ...existing, sku: 'FXH-SH-1', price: 900, stock: 7, variants: [{ ...existing.variants[0], sku: 'FXH-SH-1-RED', stock: 4 }] };
+    const resumed = buildPlan(release, stateFor([renamed]));
+    expect(resumed.ops).toEqual([]);
+    expect(resumed.skipped).toEqual([]);
+
+    const other = productionProduct({ sku: 'FXH-SH-1', slug: 'other', variants: [] });
+    const clash = buildPlan(release, stateFor([existing, other]));
+    expect(clash.ops.some((op) => op.kind === 'sku_rename')).toBe(false);
+    expect(clash.skipped).toEqual([expect.objectContaining({ kind: 'sku_rename', reason: expect.stringMatching(/already used/) })]);
+  });
+
+  test('validation rejects bad counts, reused SKUs and initial releases', () => {
+    const errors = (type, operations) => validateRelease(makeRelease(type, operations)).errors.join(' ');
+    expect(errors('INCREMENTAL_UPDATE', { stockCounts: [count], skuRenames: [{ sku: 'A', to: 'B', variants: [] }] })).toBe('');
+    expect(errors('INCREMENTAL_UPDATE', { stockCounts: [{ sku: 'A', changes: { stock: { from: 1, to: -1 } } }] })).toMatch(/whole number/);
+    expect(errors('INCREMENTAL_UPDATE', { stockCounts: [{ sku: 'A', changes: { price: { from: 1, to: 2 } } }] })).toMatch(/not a stock field/);
+    expect(errors('INCREMENTAL_UPDATE', { skuRenames: [{ sku: 'A', to: 'C' }, { sku: 'B', to: 'C' }] })).toMatch(/used twice/);
+    expect(errors('INITIAL_CATALOG_SYNC', { stockCounts: [count], skuRenames: [{ sku: 'A', to: 'B' }] })).toMatch(/only allowed in an incremental/);
+  });
+});

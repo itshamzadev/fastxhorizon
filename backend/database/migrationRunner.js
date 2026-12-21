@@ -19,6 +19,7 @@
  * journal update are committed together.
  */
 const mongoose = require('mongoose');
+const { ObjectId } = mongoose.mongo;
 const DatabaseJob = require('../models/databaseJob');
 const DatabaseJournal = require('../models/databaseJournal');
 const DatabaseRelease = require('../models/databaseRelease');
@@ -35,7 +36,7 @@ const { acquireLock, heartbeatLock, releaseLock } = require('./lockManager');
 
 const COLLECTION_BY_KIND = {
   product_update: 'products', inventory_adjust: 'products', variant_update: 'products', variant_create: 'products',
-  product_create: 'products', category_create: 'categories', category_update: 'categories',
+  sku_rename: 'products', product_create: 'products', category_create: 'categories', category_update: 'categories',
 };
 
 function db() {
@@ -422,6 +423,12 @@ async function performOp(op, { release, item, session }) {
       return 'applied';
     }
 
+    case 'sku_rename': {
+      const doc = await products.findOne({ _id: new ObjectId(op.productId) }, options);
+      if (!doc) return 'Product no longer exists.';
+      return renameSkus(products, doc, op.before, op.after, options, now);
+    }
+
     case 'variant_create': {
       const variant = fromEjson(op.doc);
       const result = await products.updateOne({ sku: op.sku, 'variants.sku': { $ne: op.variantSku } }, { $push: { variants: variant }, $set: { updatedAt: now } }, options);
@@ -464,6 +471,29 @@ async function performOp(op, { release, item, session }) {
   }
 }
 
+/**
+ * Change the SKU of a product and its variants in one atomic write, only
+ * while they still hold the expected SKUs. Used by apply and by rollback.
+ */
+async function renameSkus(products, doc, before, after, options, now) {
+  const variants = doc.variants || [];
+  const targets = Object.keys(after.variants || {}).map((id) => ({ id, index: variants.findIndex((variant) => String(variant._id) === id) }));
+  if (targets.some((target) => target.index < 0)) return 'Variant no longer exists.';
+  const holds = (side) => doc.sku === side.sku && targets.every((target) => variants[target.index].sku === side.variants[target.id]);
+  if (holds(after)) return 'already';
+  if (!holds(before)) return 'SKU changed in production since the preview.';
+  if (await products.findOne({ _id: { $ne: doc._id }, $or: [{ sku: after.sku }, { 'variants.sku': { $in: Object.values(after.variants || {}) } }] }, options)) return `SKU ${after.sku} is already used by another product.`;
+  const guard = { _id: doc._id, sku: before.sku };
+  const set = { sku: after.sku, updatedAt: now };
+  for (const { id, index } of targets) {
+    guard[`variants.${index}._id`] = variants[index]._id;
+    guard[`variants.${index}.sku`] = before.variants[id];
+    set[`variants.${index}.sku`] = after.variants[id];
+  }
+  const result = await products.updateOne(guard, { $set: set }, options);
+  return result.modifiedCount === 1 ? 'applied' : 'Changed in production during the update.';
+}
+
 async function adjustVariantInventory(op, { release, session, now }) {
   const options = session ? { session } : {};
   const products = db().collection('products');
@@ -487,7 +517,7 @@ async function recordStockAdjustment(op, release, before, after, variantId, sess
   const stockAfter = Math.max(0, Number(after) || 0);
   await db().collection('inventorytransactions').updateOne(
     { eventId },
-    { $setOnInsert: { eventId, productId: id, variantId, type: 'ADJUSTMENT', quantity: stockAfter - stockBefore, stockBefore, stockAfter, referenceId: release.releaseId, reason: op.soldOut ? `Marked sold out: database release ${release.version}` : `Initial catalog synchronization ${release.version}`, metadata: { releaseId: release.releaseId, opId: op.opId }, actorId: null, createdAt: now, updatedAt: now } },
+    { $setOnInsert: { eventId, productId: id, variantId, type: 'ADJUSTMENT', quantity: stockAfter - stockBefore, stockBefore, stockAfter, referenceId: release.releaseId, reason: op.soldOut ? `Marked sold out: database release ${release.version}` : op.stockCount ? `Stock count: database release ${release.version}` : `Initial catalog synchronization ${release.version}`, metadata: { releaseId: release.releaseId, opId: op.opId }, actorId: null, createdAt: now, updatedAt: now } },
     { upsert: true, ...(session ? { session } : {}) },
   );
 }
@@ -503,8 +533,11 @@ async function verifyRelease(plan) {
   const missing = missingImages(createdDocs);
   if (missing.length) problems.push(`Missing product images: ${missing.slice(0, 10).join(', ')}`);
   for (const op of plan.ops.filter((entry) => entry.kind === 'product_update')) {
-    const doc = await products.findOne({ sku: op.sku }, { projection: { [op.field]: 1 } });
+    const doc = await products.findOne({ _id: new ObjectId(op.productId) }, { projection: { [op.field]: 1 } });
     if (!doc || !sameValue(op.field, doc[op.field], op.after)) problems.push(`${op.sku} ${op.field} does not have the expected value.`);
+  }
+  for (const op of plan.ops.filter((entry) => entry.kind === 'sku_rename')) {
+    if (!(await products.findOne({ _id: new ObjectId(op.productId), sku: op.after.sku }, { projection: { _id: 1 } }))) problems.push(`${op.sku} was not renamed to ${op.after.sku}.`);
   }
   for (const op of plan.ops.filter((entry) => entry.kind === 'category_create')) {
     if (!(await db().collection('categories').findOne({ path: op.path }))) problems.push(`Category ${op.path} not found.`);
@@ -512,4 +545,4 @@ async function verifyRelease(plan) {
   return { checkedProducts: createdDocs.length, problems };
 }
 
-module.exports = { JobContext, checkApplyAllowed, executeOp, makeSteps, runApplyJob, startApply, transactionsSupported, verifyRelease };
+module.exports = { JobContext, checkApplyAllowed, executeOp, makeSteps, renameSkus, runApplyJob, startApply, transactionsSupported, verifyRelease };
