@@ -56,4 +56,17 @@ describe('Search API', () => {
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'An error occurred during the search.' });
   });
+
+  it('returns the SKU, stock and enabled options that product cards show', async () => {
+    const lean = jest.fn().mockResolvedValue([{ _id: '1', name: 'Suit', price: 10, sku: 'FXH-FXH-0001', stock: 4, variantsEnabled: true, variants: [{ _id: 'v1', stock: 3, costPrice: 5 }, { _id: 'v2', stock: 1, enabled: false }] }]);
+    const select = jest.fn(() => ({ lean }));
+    Product.find.mockReturnValue({ select });
+
+    const res = await request(app).get('/api/search?q=suit');
+
+    expect(select.mock.calls[0][0].split(' ')).toEqual(expect.arrayContaining(['sku', 'stock', 'variants']));
+    expect(res.body.products[0]).toMatchObject({ sku: 'FXH-FXH-0001', stock: 4, variants: [{ id: 'v1', stock: 3 }] });
+    expect(res.body.products[0].variants).toHaveLength(1);
+    expect(res.body.products[0].variants[0]).not.toHaveProperty('costPrice');
+  });
 });

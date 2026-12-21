@@ -10,6 +10,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { formatPrice } from '../utils/currency';
 import { responsiveMediaProps, resolveMediaUrl } from '../utils/media';
 import { getValidDiscount } from '../utils/pricing';
+import { stockSummaryText } from '../utils/stockSummary';
 import { CopyButton } from './CopyButton';
 import { CardSeller } from './marketplace/SellerBits';
 import { availabilityLabel, isOrderable, isPackshot, productImage } from '../utils/catalog';
@@ -30,6 +31,7 @@ export default function ProductCard({ product, addToCart, priority = false }) {
   const ratingValue = reviewCount > 0 && Number.isFinite(Number(product?.rating)) ? Math.min(5, Math.max(0, Number(product.rating))) : 0;
   const inStock = isOrderable(product);
   const status = availabilityLabel(product);
+  const stockText = stockSummaryText(product);
   const imageValue = productImage(product);
   const imageSource = resolveMediaUrl(imageValue);
   const imageProps = responsiveMediaProps(imageValue, priority ? 480 : 320);
@@ -94,6 +96,7 @@ export default function ProductCard({ product, addToCart, priority = false }) {
         <div className="fx-card__meta">
           <span className={`fx-status fx-status--${status.tone}`}>{status.text}</span>
         </div>
+        {stockText && <span className="fx-card__stock">{stockText}</span>}
         {product?.sku && <div className="fx-card__sku"><span>SKU <code>{product.sku}</code></span><CopyButton value={product.sku} label={`SKU ${product.sku}`} title="Copy SKU" /></div>}
       </div>
     </article>

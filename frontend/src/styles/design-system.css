@@ -313,6 +313,7 @@ main.fx-main { min-height: 60vh; }
 .fx-card__quick button:hover { background: var(--fx-ink); color: var(--fx-on-ink); }
 .fx-card__quick button:disabled { cursor: default; color: var(--fx-subtle); background: rgba(255, 255, 255, .9); }
 .fx-card__body { padding: 14px 2px 0; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fx-card__stock { font-size: 12px; font-weight: 600; color: var(--fx-ink); }
 .fx-card__sku { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 11.5px; color: var(--fx-muted); cursor: default; }
 .fx-card__sku code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; color: var(--fx-ink); overflow-wrap: anywhere; user-select: all; }
 .fx-card__sku .fx-copy { padding: 3px 9px; font-size: 11px; }

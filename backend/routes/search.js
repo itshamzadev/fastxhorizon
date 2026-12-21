@@ -5,11 +5,12 @@ const publicSellers = require('../services/marketplace/publicSellers');
 router.use(publicSellers.storeFilterMiddleware);
 const Product = require('../models/product');
 const { categoryPathCondition } = require('../services/categoryTree');
+const { publicVariants } = require('../utils/publicVariants');
 const { publicCompareAtPrice } = require('../utils/referencePrice');
 
 const MAX_QUERY_LENGTH = 100;
 const MAX_PAGE_SIZE = 24;
-const PUBLIC_FIELDS = 'name description shortDescription category subcategory categoryPath categoryKeys productType tags slug image images price compareAtPrice currency brand storeName stock inventoryMode availabilityStatus allowArrangeOnRequest customDesign rating numReviews createdAt specifications attributes physicalConfiguration digitalConfiguration supplierName sourceFormat supplierKey compareAtPriceVerified merchantId';
+const PUBLIC_FIELDS = 'name sku variantsEnabled variants description shortDescription category subcategory categoryPath categoryKeys productType tags slug image images price compareAtPrice currency brand storeName stock inventoryMode availabilityStatus allowArrangeOnRequest customDesign rating numReviews createdAt specifications attributes physicalConfiguration digitalConfiguration supplierName sourceFormat supplierKey compareAtPriceVerified merchantId';
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normalizeQuery = value => String(value || '').trim().slice(0, MAX_QUERY_LENGTH);
 const searchableFields = ['name', 'description', 'shortDescription', 'category', 'subcategory', 'categoryPath', 'productType', 'tags', 'brand'];
@@ -37,6 +38,10 @@ const publicProduct = product => ({
   brand: product.brand || '',
   storeName: publicSellers.sellerFor(product).name,
   seller: publicSellers.sellerFor(product),
+  sku: product.sku || null,
+  // Cards need the options: such a product opens its page to choose one.
+  variantsEnabled: Boolean(product.variantsEnabled),
+  variants: publicVariants(product),
   stock: product.stock,
   inventoryMode: product.inventoryMode,
   availabilityStatus: product.availabilityStatus,
