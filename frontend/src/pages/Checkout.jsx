@@ -9,14 +9,17 @@ import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import CheckoutForm from '../components/CheckoutForm';
 import { useNotifier } from '../context/NotificationProvider';
 import { apiClient, withRetry } from '../services/apiClient';
+import { EmptyState } from '../components/ui';
 import { formatPrice } from '../utils/currency';
 import { optimizedMediaUrl } from '../utils/media';
 import { trackCartEvent } from '../analytics/tiktokEvents';
 import { identifyTikTokCustomer } from '../analytics/tiktokPixel';
 import { hasMetaConsent } from '../analytics/metaPixel';
 import { trackMetaCart } from '../analytics/metaEvents';
-import { isAvailabilityBased, isSupplierBased } from '../utils/catalog';
+import { isAvailabilityBased, isLineOrderable, isSupplierBased } from '../utils/catalog';
 import { getCustomerToken } from '../services/wishlist';
+import CheckoutAccount from '../components/CheckoutAccount';
+import { endSession } from '../services/customerSession';
 import { designLabel } from '../components/CustomDesignPicker';
 
 const STEPS = ['Delivery details', 'Payment type', 'Payment method', 'Review & place order'];
@@ -41,7 +44,31 @@ function Checkout({ cartItems = [], onOrderComplete }) {
     fresh.forEach(key => seenKeysRef.current.add(key));
     setSelectedItems(prev => new Set([...prev, ...fresh]));
   }, [cartItems]);
-  const guest = !getCustomerToken();
+  // Orders need an account. Signed-out customers register or sign in right here.
+  const [signedIn, setSignedIn] = useState(() => Boolean(getCustomerToken()));
+  const [account, setAccount] = useState(null);
+  const [accountNotice, setAccountNotice] = useState('');
+  const askToSignInAgain = () => {
+    endSession();
+    setAccount(null);
+    setAccountNotice('Your sign-in has expired. Please sign in again to place your order.');
+    setSignedIn(false);
+  };
+  const handleSignedIn = ({ created }) => {
+    setAccountNotice('');
+    setErrorMessage('');
+    setSignedIn(true);
+    notify({ severity: 'success', message: created ? 'Account created. Please add your delivery details.' : 'Welcome back! You can continue with your order.' });
+  };
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    let active = true;
+    apiClient.get('auth/me')
+      .then(({ data }) => { if (active) setAccount(data?.data || null); })
+      // Only an expired sign-in matters here; otherwise the details are typed by hand.
+      .catch(error => { if (active && error?.response?.status === 401) askToSignInAgain(); });
+    return () => { active = false; };
+  }, [signedIn]);
 
   const handleSubmit = async formData => {
     if (!selectedItems.size) {
@@ -51,6 +78,11 @@ function Checkout({ cartItems = [], onOrderComplete }) {
     const itemsToPurchase = cartItems.filter(item => { const id = keyOf(item); return id && selectedItems.has(id); });
     if (!itemsToPurchase.length) {
       notify({ severity: 'warning', message: 'Selected items are unavailable. Please refresh your cart.' });
+      return;
+    }
+
+    if (itemsToPurchase.some(item => !isLineOrderable(item))) {
+      notify({ severity: 'warning', message: 'An item in this order is sold out. Remove it from your bag to continue.' });
       return;
     }
 
@@ -113,17 +145,19 @@ function Checkout({ cartItems = [], onOrderComplete }) {
         notify({ severity: 'info', message: 'Your order was adjusted to the available stock quantity.' });
       }
 
-      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null, guest } });
+      navigate('/order-success', { state: { orderNumber: data?.orderNumber, email: normalizedEmail, items: data?.items, total: data?.total, paymentMethod: formData.paymentMethod, paymentSubmissionState: data?.paymentSubmissionState || null } });
     } catch (error) {
       console.error('Error creating order:', error);
       setLoading(false);
-      const message = error?.response?.status === 401 ? 'Your sign-in has expired. Please sign in again, or sign out to check out as a guest.' : error?.response?.data?.error || error?.response?.data?.message || (error?.response?.status === 413 ? 'Payment evidence is too large. Please use a smaller screenshot or enter the TID instead.' : error?.response?.status === 409 ? 'This order could not be confirmed because the selected item is no longer available. Please refresh your cart and try again.' : 'Something went wrong while placing your order.');
+      if (error?.response?.status === 401) { askToSignInAgain(); return; }
+      const message = error?.response?.data?.error || error?.response?.data?.message || (error?.response?.status === 413 ? 'Payment evidence is too large. Please use a smaller screenshot or enter the TID instead.' : error?.response?.status === 409 ? 'This order could not be confirmed because the selected item is no longer available. Please refresh your cart and try again.' : 'Something went wrong while placing your order.');
       setErrorMessage(message);
       notify({ severity: 'error', message });
     }
   };
 
   const itemsToShow = cartItems.filter(item => { const id = keyOf(item); return id && selectedItems.has(id); });
+  const soldOut = itemsToShow.filter(item => !isLineOrderable(item));
   const total = itemsToShow.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0);
   const confirmFirst = itemsToShow.some(item => !item.customDesign?.enabled && (isAvailabilityBased(item.selectedVariant || item) || isSupplierBased(item.selectedVariant || item)));
   React.useEffect(() => {
@@ -142,6 +176,15 @@ function Checkout({ cartItems = [], onOrderComplete }) {
   const toggleAll = () => {
     setSelectedItems(prev => (prev.size === cartItems.length ? new Set() : new Set(cartItems.map(keyOf).filter(Boolean))));
   };
+
+  if (!cartItems.length && !orderCreated) {
+    return (
+      <div className="fx-container fx-page">
+        <EmptyState icon={<ShoppingBagOutlinedIcon />} title="Your bag is empty" text="Add a piece you love to your bag, then come back to check out."
+          actions={<RouterLink to="/shop" className="fx-btn">Start shopping</RouterLink>} />
+      </div>
+    );
+  }
 
   return (
     <div className="fx-container fx-page">
@@ -200,8 +243,12 @@ function Checkout({ cartItems = [], onOrderComplete }) {
             <div className="fx-panel">
               {loading && <CircularProgress size={22} sx={{ mb: 2, color: 'var(--fx-ink)' }} />}
               {errorMessage && <Alert severity="error" sx={{ mb: 3 }}>{errorMessage}</Alert>}
-              {guest && <div className="fx-note" style={{ marginBottom: 20 }} data-testid="guest-checkout-note">You are checking out as a guest. <RouterLink to="/login?returnTo=%2Fcheckout">Sign in</RouterLink> to keep this order in your account. Guests can track the order with the order number and phone number.</div>}
-              <CheckoutForm onSubmit={handleSubmit} submitting={loading} cartItems={itemsToShow} onStepChange={setCheckoutStep} />
+              {soldOut.length > 0 && <Alert severity="warning" sx={{ mb: 3 }} data-testid="checkout-sold-out">Sold out: {soldOut.map(item => item.name).join(', ')}. <RouterLink to="/cart">Remove it from your bag</RouterLink> to continue.</Alert>}
+              {!signedIn && <CheckoutAccount notice={accountNotice} initialTab={accountNotice ? 'existing' : 'new'} onReady={handleSignedIn} />}
+              {/* Kept mounted so that typed details survive an expired sign-in. */}
+              <div hidden={!signedIn}>
+                <CheckoutForm onSubmit={handleSubmit} submitting={loading} cartItems={itemsToShow} account={account} onStepChange={setCheckoutStep} />
+              </div>
               <p className="fx-small" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '20px 0 0' }}><LockOutlinedIcon sx={{ fontSize: 16 }} />Your details are transmitted securely. Payment evidence is reviewed by our team.</p>
             </div>
           </section>

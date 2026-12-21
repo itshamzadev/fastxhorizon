@@ -1,10 +1,11 @@
 require('dotenv').config();
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const Product = require('../models/product');
 const Category = require('../models/category');
-const customerAuth = require('../middleware/auth');
 const categoryTree = require('../services/categoryTree');
+const { publicVariants } = require('../utils/publicVariants');
 const { publicCompareAtPrice } = require('../utils/referencePrice');
 const { PUBLIC_MERCHANT_CONDITION } = require('../services/marketplace/visibility');
 const publicSellers = require('../services/marketplace/publicSellers');
@@ -24,6 +25,7 @@ const toIdString = value => {
 const FALLBACK_POOL_LIMIT = 150;
 const RANDOM_PRODUCTS_MAX_LIMIT = 24;
 const RANDOM_SHUFFLE_MAX_PRODUCTS = 5000;
+const { productImages } = require('../utils/productImages');
 const PUBLIC_PAGE_MAX_LIMIT = 24;
 const RANDOM_SEED_MAX_LENGTH = 80;
 
@@ -39,7 +41,7 @@ const publicFlexibleFields = product => ({
   digitalConfiguration: product.productType === 'DIGITAL' && product.digitalConfiguration ? { deliveryType: product.digitalConfiguration.deliveryType, version: product.digitalConfiguration.version, releaseNotes: product.digitalConfiguration.releaseNotes, supportedPlatforms: product.digitalConfiguration.supportedPlatforms, systemRequirements: product.digitalConfiguration.systemRequirements, licenseType: product.digitalConfiguration.licenseType, downloadLimit: product.digitalConfiguration.downloadLimit, accessDurationDays: product.digitalConfiguration.accessDurationDays, updatePolicy: product.digitalConfiguration.updatePolicy, instructions: product.digitalConfiguration.instructions, documentationUrl: product.digitalConfiguration.documentationUrl } : null,
 });
 const publicImages = product => {
-  const values = Array.isArray(product.images) ? product.images : (product.image ? [product.image] : []);
+  const values = productImages(product);
   const supplierImport = /yourmart|arto/i.test(`${product.supplierName || ''} ${product.sourceFormat || ''} ${product.supplierKey || ''}`);
   return supplierImport ? values.filter((value) => !/^https?:\/\//i.test(String(value || ''))) : values;
 };
@@ -107,7 +109,7 @@ const normalizeProduct = product => ({
   imageAlt: product.imageAlt || '',
   variantsEnabled: Boolean(product.variantsEnabled),
   variantAttributes: Array.isArray(product.variantAttributes) ? product.variantAttributes : [],
-  variants: Array.isArray(product.variants) ? product.variants.filter(variant => variant.enabled !== false).map(variant => ({ id: variant._id, key: variant.key, sku: variant.sku || null, options: variant.options || {}, price: variant.price, compareAtPrice: publicCompareAtPrice(product, variant.compareAtPrice), images: variant.images || [], inventoryMode: variant.inventoryMode, stock: variant.stock, availabilityStatus: variant.availabilityStatus })) : [],
+  variants: publicVariants(product),
   brand: product.brand,
   fabricMaterial: product.fabricMaterial || '',
   stock: product.stock,
@@ -282,9 +284,7 @@ const computeSimilarityScore = (base, candidate) => {
 const buildCandidatePool = async (excludeIds, filter = {}) => {
   const excludedArray = Array.from(excludeIds);
   const primary = await Product.find({
-    _id: { $nin: excludedArray },
-    ...filter,
-    ...PUBLIC_MERCHANT_CONDITION,
+    $and: [{ _id: { $nin: excludedArray } }, filter, PUBLIC_PRODUCT_MATCH()],
   })
     .limit(FALLBACK_POOL_LIMIT)
     .lean();
@@ -294,7 +294,7 @@ const buildCandidatePool = async (excludeIds, filter = {}) => {
   }
 
   const primaryIds = new Set([...excludedArray, ...primary.map(doc => String(doc._id))]);
-  const supplemental = await Product.find({ _id: { $nin: Array.from(primaryIds) }, ...PUBLIC_MERCHANT_CONDITION })
+  const supplemental = await Product.find({ $and: [{ _id: { $nin: Array.from(primaryIds) } }, PUBLIC_PRODUCT_MATCH()] })
     .limit(FALLBACK_POOL_LIMIT)
     .lean();
 
@@ -307,7 +307,7 @@ const buildCandidatePool = async (excludeIds, filter = {}) => {
 
 const fetchBackupProducts = async (excludeIds, limit) => {
   const excludedArray = Array.from(excludeIds);
-  const candidates = await Product.find({ _id: { $nin: excludedArray }, ...PUBLIC_MERCHANT_CONDITION })
+  const candidates = await Product.find({ $and: [{ _id: { $nin: excludedArray } }, PUBLIC_PRODUCT_MATCH()] })
     .sort(RANK_SORT)
     .limit(limit)
     .lean();
@@ -316,7 +316,7 @@ const fetchBackupProducts = async (excludeIds, limit) => {
     return candidates;
   }
 
-  return Product.find(PUBLIC_MERCHANT_CONDITION).sort(RANK_SORT).limit(limit).lean();
+  return Product.find(PUBLIC_PRODUCT_MATCH()).sort(RANK_SORT).limit(limit).lean();
 };
 
 const fallbackSimilarProducts = async (product, limit = 5) => {
@@ -400,7 +400,7 @@ const loadNormalizedProductsByIds = async ids => {
   const uniqueIds = Array.from(new Set(ids.map(toIdString))).filter(Boolean);
   if (!uniqueIds.length) return [];
 
-  const docs = await Product.find({ _id: { $in: uniqueIds }, ...PUBLIC_MERCHANT_CONDITION }).lean();
+  const docs = await Product.find({ $and: [{ _id: { $in: uniqueIds } }, PUBLIC_PRODUCT_MATCH()] }).lean();
   const docMap = new Map(docs.map(doc => [doc._id.toString(), doc]));
 
   return uniqueIds
@@ -730,6 +730,7 @@ router.get('/random', async (req, res) => {
  */
 router.get('/:id/similar', async (req, res) => {
   try {
+    if (mongoose.connection.readyState === 1 && !mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Product not found' });
     const prod = await Product.findById(req.params.id).lean();
     if (!prod) {
       return res.status(404).json({ message: 'Product not found' });
@@ -788,7 +789,7 @@ router.post('/recommendations', async (req, res) => {
       return res.status(400).json({ message: 'Request body must have a non-empty array of ids' });
     }
 
-    const docs = await Product.find({ _id: { $in: ids }, ...PUBLIC_MERCHANT_CONDITION }).lean();
+    const docs = await Product.find({ $and: [{ _id: { $in: ids } }, PUBLIC_PRODUCT_MATCH()] }).lean();
     if (docs.length === 0) {
       return res.status(400).json({ message: 'No products found for provided ids' });
     }
@@ -830,6 +831,8 @@ router.post('/recommendations', async (req, res) => {
  */
 router.get('/:id', async (req, res) => {
   try {
+    // A broken link is simply a product that does not exist.
+    if (mongoose.connection.readyState === 1 && !mongoose.isValidObjectId(req.params.id)) return res.status(404).send('Product not found');
     const product = await Product.findById(req.params.id);
     if (!product || product.status !== 'active' || product.merchantHidden === true || (product.approvalStatus && product.approvalStatus !== 'published') || !(Number(product.price) > 0) || !((typeof product.image === 'string' && product.image) || (Array.isArray(product.images) && product.images.length))) {
       return res.status(404).send('Product not found');
@@ -910,8 +913,9 @@ router.get('/category/:category', async (req, res) => {
  *         description: Product not found
  */
 // Legacy compatibility endpoint: customer-facing review writes use /api/reviews.
-// Keep old test fixtures working, but never expose this unauthenticated in a real server.
-router.put('/:id/rating', (req, res, next) => process.env.NODE_ENV === 'test' ? next() : customerAuth(req, res, next), async (req, res) => {
+// Outside the test fixtures it is closed: it accepted any number from any
+// account, any number of times, without a moderated review.
+router.put('/:id/rating', (req, res, next) => (process.env.NODE_ENV === 'test' ? next() : res.status(410).json({ message: 'Please submit a review on the product page.' })), async (req, res) => {
   try {
     const { rating } = req.body;
     const product = await Product.findById(req.params.id);

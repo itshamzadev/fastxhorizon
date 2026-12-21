@@ -1,4 +1,5 @@
 const express = require('express');
+const { escapeRegex } = require('../utils/escapeRegex');
 const fs = require('fs');
 const path = require('path');
 const ArrangementRequest = require('../models/arrangementRequest');
@@ -22,7 +23,7 @@ router.get('/', async (req, res, next) => {
     if (req.query.stage) { const statuses = statusesForStage(req.query.stage); if (!statuses) return res.status(400).json({ message: 'Unknown stage.' }); filter.status = filter.status && !statuses.includes(filter.status) ? '__none__' : (filter.status || { $in: statuses }); }
     if (req.query.paymentStatus) filter['payment.state'] = String(req.query.paymentStatus);
     if (req.query.from || req.query.to) filter.createdAt = { ...(req.query.from ? { $gte: new Date(req.query.from) } : {}), ...(req.query.to ? { $lte: new Date(`${req.query.to}T23:59:59.999Z`) } : {}) };
-    if (req.query.search) { const search = String(req.query.search).trim().slice(0, 80); filter.$or = [{ requestNumber: { $regex: search, $options: 'i' } }, { 'customer.name': { $regex: search, $options: 'i' } }, { 'customer.phone': { $regex: search, $options: 'i' } }]; }
+    if (req.query.search) { const search = escapeRegex(String(req.query.search).trim().slice(0, 80)); filter.$or = [{ requestNumber: { $regex: search, $options: 'i' } }, { 'customer.name': { $regex: search, $options: 'i' } }, { 'customer.phone': { $regex: search, $options: 'i' } }]; }
     const items = await ArrangementRequest.find(filter).populate('productId', 'name sku image images price').sort({ createdAt: -1 }).limit(200).lean();
     const stageCounts = await ArrangementRequest.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
     const stages = Object.fromEntries(Object.keys(STAGES).map(stage => [stage, 0]));

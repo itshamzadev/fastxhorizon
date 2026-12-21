@@ -21,6 +21,19 @@ class ProductRuleError extends Error {
   constructor(message, status = 400, fields = undefined) { super(message); this.status = status; this.fields = fields; }
 }
 
+/** Number from client input; blank or missing values are NaN, never 0. */
+const inputNumber = (value) => (value === null || value === undefined || String(value).trim() === '' ? NaN : Number(value));
+
+/** True when a submitted value is what the product already has (only submitted keys are compared). */
+function sameValue(next, current) {
+  const blank = (value) => value === null || value === undefined || value === '';
+  if (blank(next) || blank(current)) return blank(next) && blank(current);
+  if (next instanceof mongoose.Types.ObjectId || current instanceof mongoose.Types.ObjectId) return String(next) === String(current);
+  if (Array.isArray(next)) return Array.isArray(current) && next.length === current.length && next.every((value, index) => sameValue(value, current[index]));
+  if (typeof next === 'object') return typeof current === 'object' && Object.keys(next).every((key) => sameValue(next[key], current[key]));
+  return next === current;
+}
+
 const sellerImage = (value) => typeof value === 'string' && /^\/media\/products\/[a-f0-9]{64}\.webp$/.test(value);
 
 function slugify(value) {
@@ -69,8 +82,9 @@ async function sanitize(body, helpers, { partial = false, current = null } = {})
     out.image = images[0] || '';
   }
   if (has('price') || !partial) {
-    const price = Number(input.price);
-    if (!Number.isFinite(price) || price <= 0 || price > 10_000_000 || Math.round(price * 100) !== price * 100) errors.price = 'Enter a price in PKR (up to 2 decimals).';
+    const price = inputNumber(input.price);
+    // Tolerance: 19.99 * 100 is 1998.9999999999998 in floating point.
+    if (!Number.isFinite(price) || price <= 0 || price > 10_000_000 || Math.abs(Math.round(price * 100) - price * 100) > 1e-6) errors.price = 'Enter a price in PKR (up to 2 decimals).';
     out.price = price;
   }
   if (has('compareAtPrice')) {
@@ -85,7 +99,7 @@ async function sanitize(body, helpers, { partial = false, current = null } = {})
     out.inventoryMode = input.inventoryMode;
   }
   if (has('stock') || !partial) {
-    const stock = Number(input.stock ?? 0);
+    const stock = has('stock') ? inputNumber(input.stock) : 0;
     if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) errors.stock = 'Stock must be a whole number.';
     out.stock = stock;
     out.availabilityStatus = stock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK';
@@ -97,8 +111,10 @@ async function sanitize(body, helpers, { partial = false, current = null } = {})
   for (const key of ['specifications', 'attributes']) if (has(key)) out[key] = input[key];
   if (has('physicalConfiguration')) {
     const pc = input.physicalConfiguration || {};
+    const weight = inputNumber(pc.weight);
+    if (String(pc.weight ?? '').trim() !== '' && !(Number.isFinite(weight) && weight > 0)) errors.weight = 'Weight must be a number, e.g. 500. Choose g or kg separately.';
     out.physicalConfiguration = {
-      weight: pc.weight === null || pc.weight === '' || pc.weight === undefined ? null : Number(pc.weight), weightUnit: ['g', 'kg'].includes(pc.weightUnit) ? pc.weightUnit : 'g',
+      weight: Number.isFinite(weight) ? weight : null, weightUnit: ['g', 'kg'].includes(pc.weightUnit) ? pc.weightUnit : 'g',
       dimensions: { length: pc.dimensions?.length ? Number(pc.dimensions.length) : null, width: pc.dimensions?.width ? Number(pc.dimensions.width) : null, height: pc.dimensions?.height ? Number(pc.dimensions.height) : null, unit: ['mm', 'cm', 'in'].includes(pc.dimensions?.unit) ? pc.dimensions.unit : 'cm' },
       warranty: String(pc.warranty || '').trim().slice(0, 200), condition: ['new', 'used', 'refurbished'].includes(pc.condition) ? pc.condition : 'new',
       shippingInfo: String(pc.shippingInfo || '').trim().slice(0, 500), returnEligible: pc.returnEligible !== false,
@@ -154,9 +170,17 @@ async function createDraft({ merchant, body, helpers, actor }) {
 async function applyEdit({ product, merchant, body, helpers, actor }) {
   if (['archived', 'suspended'].includes(product.approvalStatus)) throw new ProductRuleError('This product cannot be edited.', 409);
   const fields = await sanitize(body, helpers, { partial: true, current: product });
-  const changed = Object.keys(fields);
-  if (!changed.length) return { product, revision: false };
   if (fields.variants) fields.variants = fields.variants.map((variant, index) => ({ ...variant, sku: variant.sku && String(variant.sku).startsWith(product.sku) ? variant.sku : `${product.sku}-V${index + 1}` }));
+
+  // The editor always submits the whole form: keep only what really changed.
+  const live = product.toObject();
+  const unchanged = Object.keys(fields).filter((key) => sameValue(fields[key], live[key]));
+  for (const key of unchanged) delete fields[key];
+  const pending = { ...(live.pendingRevision?.fields || {}) };
+  const reverted = unchanged.filter((key) => Object.prototype.hasOwnProperty.call(pending, key));
+  for (const key of reverted) delete pending[key];
+  const changed = Object.keys(fields);
+  if (!changed.length && !reverted.length) return { product, revision: false };
 
   if (EDITABLE_DIRECT.has(product.approvalStatus)) {
     const updated = await Product.findOneAndUpdate({ _id: product._id, merchantId: merchant._id }, { $set: { ...fields, updatedAt: new Date() } }, { new: true, runValidators: true });
@@ -174,12 +198,12 @@ async function applyEdit({ product, merchant, body, helpers, actor }) {
     else review[key] = value;
   }
   const update = { $set: { ...direct, updatedAt: new Date() } };
-  if (Object.keys(review).length) {
-    const existing = await Product.findById(product._id).select('+pendingRevision').lean();
-    update.$set.pendingRevision = { ...(existing?.pendingRevision?.fields || {}), ...review };
-    update.$set.pendingRevision = { fields: update.$set.pendingRevision, submittedAt: new Date(), submittedBy: actor.email || '' };
+  // A field set back to its live value no longer needs review.
+  const nextPending = { ...pending, ...review };
+  if (Object.keys(nextPending).length && (Object.keys(review).length || reverted.length)) {
+    update.$set.pendingRevision = { fields: nextPending, submittedAt: new Date(), submittedBy: actor.email || '' };
     update.$set.submittedForReviewAt = new Date();
-  }
+  } else if (reverted.length) update.$unset = { pendingRevision: 1 };
   const updated = await Product.findOneAndUpdate({ _id: product._id, merchantId: merchant._id }, update, { new: true, runValidators: true });
   await logEvent({ product, merchantId: merchant._id, action: Object.keys(review).length ? 'revision_submitted' : 'edited_live', from: product.approvalStatus, to: product.approvalStatus, actor, changedFields: changed });
   return { product: updated, revision: Object.keys(review).length > 0 };
@@ -196,4 +220,4 @@ function reviewProblems(product) {
   return problems;
 }
 
-module.exports = { CONTENT_FIELDS, PRICE_FIELDS, INVENTORY_FIELDS, SELLER_FIELDS, ProductRuleError, sanitize, createDraft, applyEdit, reviewProblems, logEvent, nextSku, sellerImage, slugify };
+module.exports = { CONTENT_FIELDS, PRICE_FIELDS, INVENTORY_FIELDS, SELLER_FIELDS, ProductRuleError, inputNumber, sameValue, sanitize, createDraft, applyEdit, reviewProblems, logEvent, nextSku, sellerImage, slugify };

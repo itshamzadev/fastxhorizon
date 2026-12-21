@@ -126,7 +126,9 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
         </ul>
       </nav>
-      <div>
+      <div
+        class="fx-footer__company"
+      >
         <nav
           aria-label="Company"
         >

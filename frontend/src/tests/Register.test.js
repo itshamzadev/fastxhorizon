@@ -114,6 +114,20 @@ describe('<Register />', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
   });
 
+  it.each([
+    ['?returnTo=%2Fseller%2Fonboarding', '/seller/onboarding'],
+    ['?returnTo=%2F%5Cevil.example', '/'],
+    ['?returnTo=https%3A%2F%2Fevil.example', '/'],
+  ])('after registering with %s opens %s', async (search, target) => {
+    apiClient.post.mockResolvedValueOnce({ data: { token: 'tok123' } });
+    render(<MemoryRouter initialEntries={[`/register${search}`]}><Register /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText(/name/i, { selector: 'input' }), { target: { value: 'Bob' } });
+    fireEvent.change(screen.getByLabelText(/email/i, { selector: 'input' }), { target: { value: 'b@c.com' } });
+    screen.getAllByLabelText(/password/i, { selector: 'input' }).forEach(input => fireEvent.change(input, { target: { value: 'pw' } }));
+    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(target, { replace: true }));
+  });
+
   it('renders concatenated validation errors from server', async () => {
     apiClient.post.mockRejectedValueOnce({
       response: { data: { errors: [{ msg: 'Err1' }, { msg: 'Err2' }] } },

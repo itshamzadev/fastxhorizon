@@ -4,6 +4,7 @@ const LedgerEntry = require('../../models/ledgerEntry');
 const SellerOrder = require('../../models/sellerOrder');
 const Merchant = require('../../models/merchant');
 const Product = require('../../models/product');
+const { releaseLine } = require('../stockReservation');
 const { commissionOf, proportional, assertMinor } = require('./money');
 const { getSettings, isEnabled } = require('./settings');
 
@@ -209,8 +210,7 @@ async function restockLine(sellerOrderId, lineId, quantity) {
     { $inc: { 'lines.$.restockedQuantity': allowed } },
   );
   if (!guarded.modifiedCount) return 0;
-  await Product.updateOne({ _id: line.productId }, { $inc: { stock: allowed }, $set: { updatedAt: new Date() } });
-  await Product.updateOne({ _id: line.productId, stock: { $gt: 0 }, inventoryMode: { $nin: ['AVAILABILITY_BASED', 'AVAILABILITY', 'SUPPLIER_BASED'] } }, { $set: { availabilityStatus: 'IN_STOCK' } });
+  await releaseLine({ productId: line.productId, variantId: line.variantId, quantity: allowed, variantTracked: line.variantStockReserved === true });
   return allowed;
 }
 

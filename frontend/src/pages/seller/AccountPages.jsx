@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import Rating from '@mui/material/Rating';
 import { sellerApi, apiError, formatDate, formatDateTime } from '../../services/marketplace';
 import { Field, Notice, StatusPill, SellerBadge } from '../../components/marketplace/SellerBits';
@@ -146,7 +146,10 @@ export function Reviews() {
 
 export function Support() {
   const tickets = useLoad(() => sellerApi.get('tickets'), []);
-  const [openId, setOpenId] = React.useState(null);
+  // The open ticket is in the address, so notification links lead straight to it.
+  const { ticketId: openId = null } = useParams();
+  const navigate = useNavigate();
+  const setOpenId = id => { setReply({ message: '', file: null }); navigate(id ? `/seller/support/${id}` : '/seller/support'); };
   const ticket = useLoad(() => (openId ? sellerApi.get(`tickets/${openId}`).then(r => r.data) : Promise.resolve(null)), [openId]);
   const [draft, setDraft] = React.useState({ category: '', subject: '', message: '', file: null });
   const [reply, setReply] = React.useState({ message: '', file: null });
@@ -168,6 +171,7 @@ export function Support() {
     <>
       <PageHead title="Seller support" />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {openId && ticket.error && <Notice tone="error">{ticket.error}</Notice>}
       {openId && ticket.data ? (
         <section className="fx-mp-panel">
           <h2>{ticket.data.number}: {ticket.data.subject}</h2>
@@ -177,7 +181,7 @@ export function Support() {
               <div key={m.id} className={`fx-mp-msg${m.authorType === 'admin' ? ' fx-mp-msg--admin' : ''}`}>
                 <small>{m.authorType === 'admin' ? 'FASTXHORIZON support' : m.authorName} · {formatDateTime(m.at)}</small>
                 <div style={{ whiteSpace: 'pre-line' }}>{m.body}</div>
-                {m.attachments.map(a => <button key={a.index} type="button" className="fx-btn fx-btn--ghost fx-btn--sm" style={{ marginTop: 6 }} onClick={() => sellerApi.openBlob(`tickets/${openId}/messages/${m.id}/attachments/${a.index}`)}>{a.name}</button>)}
+                {m.attachments.map(a => <button key={a.index} type="button" className="fx-btn fx-btn--ghost fx-btn--sm" style={{ marginTop: 6 }} onClick={() => sellerApi.openBlob(`tickets/${openId}/messages/${m.id}/attachments/${a.index}`).catch(() => setMessage({ tone: 'error', text: 'Could not open the attachment.' }))}>{a.name}</button>)}
               </div>
             ))}
           </div>

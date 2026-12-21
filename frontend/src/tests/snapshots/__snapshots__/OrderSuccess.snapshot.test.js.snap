@@ -39,6 +39,14 @@ exports[`OrderSuccess snapshot matches the rendered markup 1`] = `
       >
         Thank you for your purchase. Your order has been received. The next status updates will be shared through your account.
       </p>
+      <span
+        class="fx-success__ref"
+      >
+        Order number 
+        <strong>
+          #FE-1
+        </strong>
+      </span>
       <div
         class="fx-summary fx-success__next"
       >
@@ -85,6 +93,12 @@ exports[`OrderSuccess snapshot matches the rendered markup 1`] = `
           href="/shop"
         >
           Continue shopping
+        </a>
+        <a
+          class="fx-btn fx-btn--ghost"
+          href="/track-order"
+        >
+          Track this order
         </a>
         <a
           class="fx-btn fx-btn--ghost"

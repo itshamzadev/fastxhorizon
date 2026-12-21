@@ -10,7 +10,7 @@ export default function BecomeSeller() {
   const info = useMarketplaceInfo();
   const signedIn = Boolean(getCustomerToken());
   const open = Boolean(info?.marketplaceEnabled && info?.sellerRegistrationEnabled);
-  const startPath = signedIn ? '/seller/onboarding' : '/register';
+  const startPath = signedIn ? '/seller/onboarding' : '/register?returnTo=%2Fseller%2Fonboarding';
 
   return (
     <div className="fx-container fx-page">

@@ -28,7 +28,7 @@ export default function StorePage({ addToCart }) {
 
   React.useEffect(() => {
     let alive = true;
-    setState('loading'); setStore(null); setReviews(null); setTab('products'); setCategory('');
+    setState('loading'); setStore(null); setReviews(null); setTab('products'); setCategory(''); setPage(1); setProducts([]);
     apiClient.get(`marketplace/stores/${encodeURIComponent(slug)}`)
       .then(response => { if (alive) { setStore(response.data.data); setState('ready'); } })
       .catch(error => { if (alive) setState(error?.response?.status === 404 ? 'missing' : 'error'); });

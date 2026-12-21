@@ -144,7 +144,7 @@ function Footer() {
           <h2>Customer care</h2>
           <ul>{careLinks.map(link => <li key={link.to}><RouterLink to={link.to}>{link.label}</RouterLink></li>)}</ul>
         </nav>
-        <div>
+        <div className="fx-footer__company">
           <nav aria-label="Company">
             <h2>Company</h2>
             <ul>{companyLinks.map(link => <li key={link.to}><RouterLink to={link.to}>{link.label}</RouterLink></li>)}{sellerSignupOpen && <li><RouterLink to="/sell">Become a Seller</RouterLink></li>}</ul>

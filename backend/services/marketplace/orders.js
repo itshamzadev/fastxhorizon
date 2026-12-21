@@ -60,8 +60,9 @@ async function snapshotLines(orderItems, productMap, cart) {
  * Creates one SellerOrder per merchant for a marketplace order. Idempotent:
  * (parentOrderId, merchantId) is unique, so a retry never duplicates.
  */
-async function createSubOrders(order, { reservedProductIds = new Set() } = {}) {
+async function createSubOrders(order, { reservedLines = [] } = {}) {
   if (!order.marketplace) return [];
+  const reservationOf = (item) => reservedLines.find((line) => line.tracked && String(line.productId) === String(item.productId) && String(line.variantId || '') === String(item.variantId || ''));
   const groups = new Map();
   for (const item of order.items) {
     const key = String(item.merchantId);
@@ -76,7 +77,7 @@ async function createSubOrders(order, { reservedProductIds = new Set() } = {}) {
     const lines = group.items.map((item) => ({
       productId: item.productId, variantId: item.variantId || null, variantOptions: item.variantOptions || null, name: item.name, sku: item.sku || '', image: item.image || '',
       quantity: item.quantity, unitPriceMinor: toMinor(item.price), grossMinor: item.grossMinor, commissionBps: item.commissionBps, commissionMinor: item.commissionMinor,
-      sellerNetMinor: item.grossMinor - item.commissionMinor, stockReserved: reservedProductIds.has(String(item.productId)),
+      sellerNetMinor: item.grossMinor - item.commissionMinor, stockReserved: Boolean(reservationOf(item)), variantStockReserved: reservationOf(item)?.variantTracked === true,
     }));
     const itemsGrossMinor = lines.reduce((sum, line) => sum + line.grossMinor, 0);
     const commissionMinor = lines.reduce((sum, line) => sum + line.commissionMinor, 0);

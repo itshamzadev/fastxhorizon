@@ -283,8 +283,8 @@ main.fx-main { min-height: 60vh; }
 }
 @media (max-width: 559px) {
   .fx-footer__assure li { padding: 16px 10px; font-size: 12px; gap: 8px; }
-  .fx-footer__main { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
-  .fx-footer__news { grid-column: 1 / -1; }
+  .fx-footer__main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+  .fx-footer__company { grid-column: 1 / -1; }
 }
 
 /* ============================================== product grid & card */
@@ -415,6 +415,7 @@ main.fx-main { min-height: 60vh; }
 .fx-spot__feature { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: 420px; padding: clamp(24px, 3vw, 40px); overflow: hidden; border-radius: var(--fx-radius-lg); background: var(--fx-ink); color: #FFFFFF; text-decoration: none; isolation: isolate; }
 .fx-spot__feature img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transition: transform .9s var(--fx-ease); }
 .fx-spot__feature::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(15, 12, 10, .05) 30%, rgba(15, 12, 10, .78) 100%); }
+.fx-spot__feature .fx-btn { align-self: flex-start; max-width: 100%; white-space: normal; text-align: center; line-height: 1.35; }
 .fx-spot__feature:hover img { transform: scale(1.04); }
 .fx-spot__feature .fx-eyebrow { color: #E9D3AE; }
 .fx-spot__feature h3 { margin: 8px 0 10px; font: 500 clamp(2rem, 3.4vw, 3rem)/1.04 var(--fx-serif); }
@@ -641,6 +642,8 @@ a.fx-line__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 .fx-line__opts { font-size: 13px; color: var(--fx-muted); }
 .fx-line__sku { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--fx-subtle); letter-spacing: .02em; }
 .fx-line__note { font-size: 12.5px; color: var(--fx-accent-text); }
+.fx-line__qty { justify-self: start; margin-top: 4px; }
+.fx-line__qty button { min-height: 36px; }
 .fx-line__side { display: grid; justify-items: end; gap: 8px; }
 .fx-line__price { font-weight: 700; color: var(--fx-ink); white-space: nowrap; }
 .fx-line__remove { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--fx-muted); font: 600 12px var(--fx-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

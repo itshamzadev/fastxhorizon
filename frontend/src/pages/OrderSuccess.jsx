@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
+import { EmptyState } from '../components/ui';
 import { formatPrice } from '../utils/currency';
 import { CONTACT } from '../utils/contact';
 import { designLabel } from '../components/CustomDesignPicker';
@@ -24,19 +26,29 @@ function OrderSuccess() {
   const whatsappDesigns = items.filter(item => item.customDesign?.method === 'whatsapp');
   const whatsappText = encodeURIComponent(`Assalam o Alaikum, here is my design for order #${orderNumber || ''} (${whatsappDesigns.map(item => `${item.name} × ${item.quantity}`).join(', ')}).`);
 
+  // Opened directly, without any order: never claim that one was placed.
+  if (!orderNumber) {
+    return (
+      <div className="fx-container fx-page">
+        <EmptyState icon={<ShoppingBagOutlinedIcon />} title="No recent order" text="There is no order to show here. If you placed one, you can track it with your order number."
+          actions={<><RouterLink to="/track-order" className="fx-btn">Track an order</RouterLink><RouterLink to="/shop" className="fx-btn fx-btn--ghost">Continue shopping</RouterLink></>} />
+      </div>
+    );
+  }
+
   return (
     <div className="fx-container fx-page">
       <div className="fx-success">
         <span className="fx-success__icon"><CheckCircleOutlineIcon /></span>
         <span className="fx-eyebrow">Order received</span>
         <h1 className="fx-h1">Order Successful!</h1>
-        <p className="fx-lead" style={{ textAlign: 'center' }}>Thank you for your purchase. Your order has been received. {stateMeta.guest ? 'Keep your order number: you can track the order any time with it and your phone number.' : 'The next status updates will be shared through your account.'}</p>
+        <p className="fx-lead" style={{ textAlign: 'center' }}>Thank you for your purchase. Your order has been received. The next status updates will be shared through your account.</p>
         {orderNumber && <span className="fx-success__ref">Order number <strong>#{orderNumber}</strong></span>}
         {orderNumber && email && <span className="fx-small">Placed with {email}</span>}
         {stateMeta.paymentSubmissionState === 'PENDING_VERIFICATION' && (
           <div className="fx-note" style={{ maxWidth: 560, textAlign: 'center' }} data-testid="payment-pending-note">
             <span className="fx-paystatus fx-paystatus--wait">Payment pending verification</span>
-            <p style={{ margin: '8px 0 0' }}>We have your transaction ID and receipt. Our team confirms the payment once it is received in our account. {stateMeta.guest ? <>You can check the status on <RouterLink to="/track-order">Track order</RouterLink> with your order number and phone number.</> : <>You can check the status, or resubmit proof if asked, from <RouterLink to="/account">your account</RouterLink>.</>}</p>
+            <p style={{ margin: '8px 0 0' }}>We have your transaction ID and receipt. Our team confirms the payment once it is received in our account. You can check the status, or resubmit proof if asked, from <RouterLink to="/account">your account</RouterLink>.</p>
           </div>
         )}
 

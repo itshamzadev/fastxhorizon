@@ -1,0 +1,1046 @@
+[
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea844"
+  },
+  "name": "Beauty & Personal Care",
+  "slug": "beauty-personal-care",
+  "parentSlug": null,
+  "parentId": null,
+  "path": "beauty-personal-care",
+  "ancestors": [],
+  "level": 0,
+  "sortOrder": 40,
+  "filters": [
+   {
+    "key": "brand",
+    "label": "Brand",
+    "source": "brand"
+   },
+   {
+    "key": "collection",
+    "label": "Collection",
+    "source": "specification"
+   },
+   {
+    "key": "skin_type",
+    "label": "Skin type",
+    "source": "specification"
+   }
+  ],
+  "description": "Skin care, hair care and personal care essentials.",
+  "image": "/media/products/4f2fc034d351106e88d572f286aae4273ac752bb422796a83be6c50c26d7bb3d.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.203Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.203Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea853"
+  },
+  "name": "Hair Care",
+  "slug": "hair-care",
+  "parentSlug": "beauty-personal-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea844"
+  },
+  "path": "beauty-personal-care/hair-care",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   }
+  ],
+  "level": 1,
+  "sortOrder": 20,
+  "description": "Hair care products.",
+  "image": "/media/products/1cbddbb34e894cd1e457c592249ccad285e47a63643913bf4e228437c0972912.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.226Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.226Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea856"
+  },
+  "name": "Hair Serums",
+  "slug": "hair-serums",
+  "parentSlug": "beauty-personal-care/hair-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea853"
+  },
+  "path": "beauty-personal-care/hair-care/hair-serums",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   },
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea853"
+    },
+    "name": "Hair Care",
+    "slug": "hair-care",
+    "path": "beauty-personal-care/hair-care"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 10,
+  "description": "Hair serums.",
+  "image": "/media/products/1cbddbb34e894cd1e457c592249ccad285e47a63643913bf4e228437c0972912.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.228Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.228Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea859"
+  },
+  "name": "Intimate Care",
+  "slug": "intimate-care",
+  "parentSlug": "beauty-personal-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea844"
+  },
+  "path": "beauty-personal-care/intimate-care",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   }
+  ],
+  "level": 1,
+  "sortOrder": 30,
+  "description": "Feminine personal care.",
+  "image": "/media/products/52afa4c77e68b328ff4b38f1c6ddd1cecc0d7a065e82f67dfc968c822b1bb1df.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.230Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.230Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea847"
+  },
+  "name": "Skin Care",
+  "slug": "skin-care",
+  "parentSlug": "beauty-personal-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea844"
+  },
+  "path": "beauty-personal-care/skin-care",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   }
+  ],
+  "level": 1,
+  "sortOrder": 10,
+  "description": "Face serums, toners and masks.",
+  "image": "/media/products/94923dc09065b9a89e3447bfd2846a2d95a21c999c17ddff80ed3154161e2164.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.211Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.211Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea850"
+  },
+  "name": "Face Masks",
+  "slug": "face-masks",
+  "parentSlug": "beauty-personal-care/skin-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea847"
+  },
+  "path": "beauty-personal-care/skin-care/face-masks",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   },
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea847"
+    },
+    "name": "Skin Care",
+    "slug": "skin-care",
+    "path": "beauty-personal-care/skin-care"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 30,
+  "description": "Facial masks for a dedicated skincare routine.",
+  "image": "/media/products/ea5da9ec01549458013adeb9b19ea89b41ddc179381c3ce2930a4380c0febb94.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.222Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.222Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea84a"
+  },
+  "name": "Face Serums",
+  "slug": "face-serums",
+  "parentSlug": "beauty-personal-care/skin-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea847"
+  },
+  "path": "beauty-personal-care/skin-care/face-serums",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   },
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea847"
+    },
+    "name": "Skin Care",
+    "slug": "skin-care",
+    "path": "beauty-personal-care/skin-care"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 10,
+  "description": "Facial serums for everyday skincare routines.",
+  "image": "/media/products/8eeede5ca168dde1d2ac64d21550dd46dc4c9283ce3abe874c4248b6fa4836bb.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.214Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.214Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b13ffd043a859bae16ea84d"
+  },
+  "name": "Face Toners",
+  "slug": "face-toners",
+  "parentSlug": "beauty-personal-care/skin-care",
+  "parentId": {
+   "$oid": "6b13ffd043a859bae16ea847"
+  },
+  "path": "beauty-personal-care/skin-care/face-toners",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea844"
+    },
+    "name": "Beauty & Personal Care",
+    "slug": "beauty-personal-care",
+    "path": "beauty-personal-care"
+   },
+   {
+    "_id": {
+     "$oid": "6b13ffd043a859bae16ea847"
+    },
+    "name": "Skin Care",
+    "slug": "skin-care",
+    "path": "beauty-personal-care/skin-care"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 20,
+  "description": "Facial toners to follow cleansing.",
+  "image": "/media/products/029e2fe1e1c30a0fa3e6fa3d8d72bb0e9f6ca40e894223ac1bb159f1bc0a2f05.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-05T12:13:04.216Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-05T12:13:04.216Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6aeca0a64090e9a0e8476607"
+  },
+  "name": "Clothing",
+  "slug": "clothing",
+  "parentSlug": null,
+  "description": "Clothing collections available from FASTXHORIZON.",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-05T15:28:38.283Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-22T11:32:13.780Z"
+  },
+  "__v": 0,
+  "ancestors": [],
+  "filters": [
+   {
+    "key": "brand",
+    "label": "Brand",
+    "source": "brand"
+   },
+   {
+    "key": "fabric",
+    "label": "Fabric",
+    "source": "specification"
+   },
+   {
+    "key": "colour",
+    "label": "Colour",
+    "source": "specification"
+   }
+  ],
+  "level": 0,
+  "parentId": null,
+  "path": "clothing",
+  "sortOrder": 10
+ },
+ {
+  "_id": {
+   "$oid": "11803796ac0b11ba461cffa3"
+  },
+  "name": "Women",
+  "slug": "women",
+  "parentSlug": "clothing",
+  "parentId": {
+   "$oid": "6aeca0a64090e9a0e8476607"
+  },
+  "path": "clothing/women",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6aeca0a64090e9a0e8476607"
+    },
+    "name": "Clothing",
+    "slug": "clothing",
+    "path": "clothing"
+   }
+  ],
+  "level": 1,
+  "sortOrder": 10,
+  "description": "Women's clothing.",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-21T13:18:34.642Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.642Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "ab055be7bf4e333ae4c97c06"
+  },
+  "name": "Suits",
+  "slug": "suits",
+  "parentSlug": "clothing/women",
+  "parentId": {
+   "$oid": "11803796ac0b11ba461cffa3"
+  },
+  "path": "clothing/women/suits",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6aeca0a64090e9a0e8476607"
+    },
+    "name": "Clothing",
+    "slug": "clothing",
+    "path": "clothing"
+   },
+   {
+    "_id": {
+     "$oid": "11803796ac0b11ba461cffa3"
+    },
+    "name": "Women",
+    "slug": "women",
+    "path": "clothing/women"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 10,
+  "filters": [
+   {
+    "key": "pieces",
+    "label": "Pieces",
+    "source": "specification"
+   },
+   {
+    "key": "stitching",
+    "label": "Stitching",
+    "source": "specification"
+   }
+  ],
+  "description": "Women's suits – shirt with dupatta or shawl, and trouser where included.",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-21T13:18:34.655Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.655Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "eeb20a930e78f58e389d0762"
+  },
+  "name": "Unstitched Suits",
+  "slug": "unstitched-suits",
+  "parentSlug": "clothing/women/suits",
+  "parentId": {
+   "$oid": "ab055be7bf4e333ae4c97c06"
+  },
+  "path": "clothing/women/suits/unstitched-suits",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6aeca0a64090e9a0e8476607"
+    },
+    "name": "Clothing",
+    "slug": "clothing",
+    "path": "clothing"
+   },
+   {
+    "_id": {
+     "$oid": "11803796ac0b11ba461cffa3"
+    },
+    "name": "Women",
+    "slug": "women",
+    "path": "clothing/women"
+   },
+   {
+    "_id": {
+     "$oid": "ab055be7bf4e333ae4c97c06"
+    },
+    "name": "Suits",
+    "slug": "suits",
+    "path": "clothing/women/suits"
+   }
+  ],
+  "level": 3,
+  "sortOrder": 10,
+  "description": "Unstitched suit fabric for tailoring. Stitching is not included.",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-21T13:18:34.662Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.662Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "name": "Jewellery",
+  "slug": "jewellery",
+  "parentSlug": null,
+  "description": "Fashion jewellery: rings, earrings, necklaces, bracelets, bangles and sets.",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.979Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.639Z"
+  },
+  "__v": 0,
+  "ancestors": [],
+  "filters": [
+   {
+    "key": "finish",
+    "label": "Finish",
+    "source": "specification"
+   }
+  ],
+  "level": 0,
+  "parentId": null,
+  "path": "jewellery",
+  "sortOrder": 20
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb9595"
+  },
+  "name": "Bangles",
+  "slug": "bangles",
+  "parentSlug": "jewellery",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.993Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.650Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "path": "jewellery/bangles",
+  "sortOrder": 50
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb958c"
+  },
+  "name": "Bracelets",
+  "slug": "bracelets",
+  "parentSlug": "jewellery",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.990Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.648Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "path": "jewellery/bracelets",
+  "sortOrder": 40
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb9592"
+  },
+  "name": "Earrings",
+  "slug": "earrings",
+  "parentSlug": "jewellery",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.992Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.645Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "path": "jewellery/earrings",
+  "sortOrder": 20
+ },
+ {
+  "_id": {
+   "$oid": "df693acc40d8ebe285ecd7f5"
+  },
+  "name": "Drop & Dangle Earrings",
+  "slug": "drop-earrings",
+  "parentSlug": "jewellery/earrings",
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb9592"
+  },
+  "path": "jewellery/earrings/drop-earrings",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   },
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb9592"
+    },
+    "name": "Earrings",
+    "slug": "earrings",
+    "path": "jewellery/earrings"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 30,
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-21T13:18:34.659Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.659Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "578b89344c2812fd45471ae4"
+  },
+  "name": "Hoop Earrings",
+  "slug": "hoop-earrings",
+  "parentSlug": "jewellery/earrings",
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb9592"
+  },
+  "path": "jewellery/earrings/hoop-earrings",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   },
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb9592"
+    },
+    "name": "Earrings",
+    "slug": "earrings",
+    "path": "jewellery/earrings"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 20,
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-21T13:18:34.658Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.658Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "d6325221cb88112972f807a4"
+  },
+  "name": "Stud Earrings",
+  "slug": "stud-earrings",
+  "parentSlug": "jewellery/earrings",
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb9592"
+  },
+  "path": "jewellery/earrings/stud-earrings",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   },
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb9592"
+    },
+    "name": "Earrings",
+    "slug": "earrings",
+    "path": "jewellery/earrings"
+   }
+  ],
+  "level": 2,
+  "sortOrder": 10,
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-11-21T13:18:34.656Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.656Z"
+  }
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb9586"
+  },
+  "name": "Jewellery Sets",
+  "slug": "jewellery-sets",
+  "parentSlug": "jewellery",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.986Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.652Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "path": "jewellery/jewellery-sets",
+  "sortOrder": 60
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb9589"
+  },
+  "name": "Bridal Sets",
+  "slug": "bridal-sets",
+  "parentSlug": "jewellery/jewellery-sets",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.988Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.660Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   },
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb9586"
+    },
+    "name": "Jewellery Sets",
+    "slug": "jewellery-sets",
+    "path": "jewellery/jewellery-sets"
+   }
+  ],
+  "level": 2,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb9586"
+  },
+  "path": "jewellery/jewellery-sets/bridal-sets",
+  "sortOrder": 10
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb9598"
+  },
+  "name": "Necklace & Bracelet Sets",
+  "slug": "necklace-bracelet-sets",
+  "parentSlug": "jewellery/jewellery-sets",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.995Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.661Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   },
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb9586"
+    },
+    "name": "Jewellery Sets",
+    "slug": "jewellery-sets",
+    "path": "jewellery/jewellery-sets"
+   }
+  ],
+  "level": 2,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb9586"
+  },
+  "path": "jewellery/jewellery-sets/necklace-bracelet-sets",
+  "sortOrder": 20
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb958f"
+  },
+  "name": "Necklaces",
+  "slug": "necklaces",
+  "parentSlug": "jewellery",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.991Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.646Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "path": "jewellery/necklaces",
+  "sortOrder": 30
+ },
+ {
+  "_id": {
+   "$oid": "6ae5ecffbe2548830ceb9582"
+  },
+  "name": "Rings",
+  "slug": "rings",
+  "parentSlug": "jewellery",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T13:28:31.984Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.644Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae5ecffbe2548830ceb957d"
+    },
+    "name": "Jewellery",
+    "slug": "jewellery",
+    "path": "jewellery"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae5ecffbe2548830ceb957d"
+  },
+  "path": "jewellery/rings",
+  "sortOrder": 10
+ },
+ {
+  "_id": {
+   "$oid": "6b23fdeadfbd7119932cf159"
+  },
+  "name": "Personalized Gifts",
+  "slug": "personalized-gifts",
+  "parentSlug": null,
+  "parentId": null,
+  "path": "personalized-gifts",
+  "ancestors": [],
+  "level": 0,
+  "sortOrder": 50,
+  "description": "Gifts printed with your own photo, name, logo or design.",
+  "image": "/media/products/74392c35c44a57787fd335b62bcf417028fcfa91d5a8a91f28773f4edbe5935c.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-17T15:21:14.320Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-17T15:21:14.320Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6b23fdeadfbd7119932cf15c"
+  },
+  "name": "Custom Mugs",
+  "slug": "custom-mugs",
+  "parentSlug": "personalized-gifts",
+  "parentId": {
+   "$oid": "6b23fdeadfbd7119932cf159"
+  },
+  "path": "personalized-gifts/custom-mugs",
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6b23fdeadfbd7119932cf159"
+    },
+    "name": "Personalized Gifts",
+    "slug": "personalized-gifts",
+    "path": "personalized-gifts"
+   }
+  ],
+  "level": 1,
+  "sortOrder": 10,
+  "description": "Mugs printed with your own design.",
+  "image": "/media/products/74392c35c44a57787fd335b62bcf417028fcfa91d5a8a91f28773f4edbe5935c.webp",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-12-17T15:21:14.359Z"
+  },
+  "updatedAt": {
+   "$date": "2026-12-17T15:21:14.359Z"
+  },
+  "__v": 0
+ },
+ {
+  "_id": {
+   "$oid": "6ae60730e7cc26ba80b607d0"
+  },
+  "name": "Watches",
+  "slug": "watches",
+  "parentSlug": null,
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T15:20:16.734Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.640Z"
+  },
+  "__v": 0,
+  "ancestors": [],
+  "filters": [
+   {
+    "key": "finish",
+    "label": "Finish",
+    "source": "specification"
+   }
+  ],
+  "level": 0,
+  "parentId": null,
+  "path": "watches",
+  "sortOrder": 30
+ },
+ {
+  "_id": {
+   "$oid": "6ae60730e7cc26ba80b607d3"
+  },
+  "name": "Women's Watches",
+  "slug": "women-s-watches",
+  "parentSlug": "watches",
+  "description": "",
+  "image": "",
+  "active": true,
+  "createdAt": {
+   "$date": "2026-10-31T15:20:16.743Z"
+  },
+  "updatedAt": {
+   "$date": "2026-11-21T13:18:34.653Z"
+  },
+  "__v": 0,
+  "ancestors": [
+   {
+    "_id": {
+     "$oid": "6ae60730e7cc26ba80b607d0"
+    },
+    "name": "Watches",
+    "slug": "watches",
+    "path": "watches"
+   }
+  ],
+  "level": 1,
+  "parentId": {
+   "$oid": "6ae60730e7cc26ba80b607d0"
+  },
+  "path": "watches/women-s-watches",
+  "sortOrder": 10
+ }
+]

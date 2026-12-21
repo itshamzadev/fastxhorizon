@@ -51,6 +51,24 @@ export default function SellerPortal() {
     sellerApi.get('notifications').then(r => setUnread(r.unread || 0)).catch(() => {});
   }, [me, location.pathname]);
 
+  // On phones the menu is one scrolling row: keep the open page's tab in view.
+  const navRef = React.useRef(null);
+  React.useEffect(() => {
+    let alive = true;
+    const showActive = () => {
+      const nav = navRef.current;
+      const active = nav?.querySelector('a.active');
+      if (!alive || !active) return;
+      const box = nav.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left < box.left || tab.right > box.right) nav.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+    };
+    showActive();
+    // Web fonts and the unread count make the tabs wider after the first paint.
+    document.fonts?.ready.then(showActive);
+    return () => { alive = false; };
+  }, [me, location.pathname, unread]);
+
   if (error) return <div className="fx-container fx-page"><EmptyState icon={<StorefrontOutlinedIcon />} title="Seller portal unavailable" text={error} actions={<button type="button" className="fx-btn" onClick={reload}>Try again</button>} /></div>;
   if (!me) return <div className="fx-container fx-page"><div className="fx-route-loading" role="progressbar" aria-label="Loading seller portal" /></div>;
 
@@ -65,7 +83,7 @@ export default function SellerPortal() {
         <div className="fx-container">
           <Routes>
             <Route path="onboarding" element={<Onboarding />} />
-            {me.application && <Route path="support" element={<div className="fx-page"><Support /></div>} />}
+            {me.application && ['support', 'support/:ticketId'].map(path => <Route key={path} path={path} element={<div className="fx-page"><Support /></div>} />)}
             <Route path="*" element={<Navigate to="/seller/onboarding" replace />} />
           </Routes>
         </div>
@@ -77,7 +95,7 @@ export default function SellerPortal() {
   return (
     <SellerContext.Provider value={value}>
       <div className="fx-container fx-seller">
-        <nav className="fx-seller__nav" aria-label="Seller portal">
+        <nav ref={navRef} className="fx-seller__nav" aria-label="Seller portal">
           <div className="fx-seller__store">
             {store.logo ? <img className="fx-seller__logo" src={optimizedMediaUrl(store.logo, 96)} alt="" /> : <span className="fx-seller__logo fx-seller__logo--empty" aria-hidden="true">{String(store.displayName || '?').charAt(0)}</span>}
             <div className="fx-seller__store-text">
@@ -113,6 +131,10 @@ export default function SellerPortal() {
             <Route path="documents" element={<Documents />} />
             <Route path="notifications" element={<Notifications onRead={() => setUnread(0)} />} />
             <Route path="support" element={<Support />} />
+            <Route path="support/:ticketId" element={<Support />} />
+            {/* Older notifications link to these addresses. */}
+            <Route path="bank-accounts" element={<Navigate to="/seller/finance" replace />} />
+            <Route path="withdrawals" element={<Navigate to="/seller/finance" replace />} />
             <Route path="onboarding" element={<Navigate to="/seller" replace />} />
             <Route path="*" element={<Navigate to="/seller" replace />} />
           </Routes>

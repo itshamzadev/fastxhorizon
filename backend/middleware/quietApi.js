@@ -39,7 +39,9 @@ function noIndex(req, res, next) {
 
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
-  const status = Number(err?.status || err?.statusCode) || 500;
+  // A malformed id or field value is the caller's mistake, not a server fault.
+  const invalidInput = ['CastError', 'ValidationError', 'BSONError'].includes(err?.name);
+  const status = Number(err?.status || err?.statusCode) || (invalidInput ? 400 : 500);
   if (status >= 500) console.error('Unhandled request error:', err?.message || err);
   if (res.headersSent) return res.end();
   const code = status >= 400 && status < 600 ? status : 500;

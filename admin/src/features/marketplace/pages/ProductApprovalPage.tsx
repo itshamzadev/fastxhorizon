@@ -33,9 +33,9 @@ function ProductReview({ id, onDone }: { id: string; onDone: () => void }) {
         {(p.images?.length ? p.images : [p.image]).filter(Boolean).map((src: string) => <a key={src} href={resolveMediaUrl(src)} target="_blank" rel="noreferrer"><img src={resolveMediaUrl(src)} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--border)' }} /></a>)}
       </div>
       <dl className="text-sm" style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 6 }}>
-        <dt>Category</dt><dd>{p.categoryPath || p.category} {p.subcategory ? `/ ${p.subcategory}` : ''}</dd>
+        <dt>Category</dt><dd>{p.categoryPath?.length ? p.categoryPath.join(' / ') : [p.category, p.subcategory].filter(Boolean).join(' / ')}</dd>
         <dt>Price</dt><dd>Rs. {p.price}{p.compareAtPrice ? ` (original Rs. ${p.compareAtPrice}, unverified)` : ''}</dd>
-        <dt>Stock</dt><dd>{p.stock}</dd>
+        <dt>Stock</dt><dd>{p.inventory}</dd>
         <dt>Brand</dt><dd>{p.brand || '—'}</dd>
         <dt>Description</dt><dd style={{ whiteSpace: 'pre-line' }}>{p.description}</dd>
         <dt>Condition / warranty</dt><dd>{p.physicalConfiguration?.condition || '—'} · {p.physicalConfiguration?.warranty || '—'}</dd>
@@ -75,11 +75,11 @@ export function ProductApprovalPage() {
       <Panel>
         <div style={row}>
           <label>Queue <select value={queue} onChange={(e) => { const next = new URLSearchParams(params); next.set('queue', e.target.value); setParams(next); setPage(1); setSelected(null) }}>{QUEUES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          {merchantId && <Button size="sm" variant="ghost" onClick={() => { const next = new URLSearchParams(params); next.delete('merchantId'); setParams(next) }}>Clear seller filter</Button>}
+          {merchantId && <Button size="sm" variant="ghost" onClick={() => { const next = new URLSearchParams(params); next.delete('merchantId'); setParams(next); setPage(1) }}>Clear seller filter</Button>}
         </div>
       </Panel>
       {list.error && <Alert tone="destructive">{list.error}</Alert>}
-      {selected && <ProductReview id={selected} onDone={() => void list.reload()} />}
+      {selected && <ProductReview key={selected} id={selected} onDone={() => void list.reload()} />}
       <Panel>
         {!list.data?.data?.length ? <p className="text-muted">Nothing in this queue.</p> : (
           <TableRoot caption="Seller products">

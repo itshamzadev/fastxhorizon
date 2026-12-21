@@ -34,7 +34,7 @@ function Choice({ selected, disabled, onSelect, icon, title, caption, testId }) 
   );
 }
 
-function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChange }) {
+function CheckoutForm({ onSubmit, submitting = false, cartItems = [], account = null, onStepChange }) {
   const [form, setForm] = useState({ name: '', email: '', phone: '', shippingAddress: '', shippingCity: '', paymentMethod: '', methodKey: '', paymentValues: {}, paymentEvidence: [] });
   const [config, setConfig] = useState(null);
   const [step, setStep] = useState(1);
@@ -55,6 +55,10 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], onStepChan
       });
     }).catch(() => setError('Payment options are currently unavailable. Please try again shortly.'));
   }, []);
+  // Start from the account's details; anything already typed is kept.
+  useEffect(() => {
+    if (account) setForm(current => ({ ...current, name: current.name || account.name || '', email: current.email || account.email || '' }));
+  }, [account]);
   const methods = config?.manual?.methods || [];
   const selected = methods.find(method => method.key === form.methodKey);
   const setField = (name, value) => setForm(current => ({ ...current, [name]: value }));

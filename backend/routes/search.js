@@ -9,13 +9,14 @@ const { publicVariants } = require('../utils/publicVariants');
 const { publicCompareAtPrice } = require('../utils/referencePrice');
 
 const MAX_QUERY_LENGTH = 100;
+const { productImages } = require('../utils/productImages');
 const MAX_PAGE_SIZE = 24;
 const PUBLIC_FIELDS = 'name sku variantsEnabled variants description shortDescription category subcategory categoryPath categoryKeys productType tags slug image images price compareAtPrice currency brand storeName stock inventoryMode availabilityStatus allowArrangeOnRequest customDesign rating numReviews createdAt specifications attributes physicalConfiguration digitalConfiguration supplierName sourceFormat supplierKey compareAtPriceVerified merchantId';
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normalizeQuery = value => String(value || '').trim().slice(0, MAX_QUERY_LENGTH);
 const searchableFields = ['name', 'description', 'shortDescription', 'category', 'subcategory', 'categoryPath', 'productType', 'tags', 'brand'];
 const publicImages = product => {
-  const values = Array.isArray(product.images) ? product.images : (product.image ? [product.image] : []);
+  const values = productImages(product);
   return /yourmart|arto/i.test(`${product.supplierName || ''} ${product.sourceFormat || ''} ${product.supplierKey || ''}`) ? values.filter((value) => !/^https?:\/\//i.test(String(value || ''))) : values;
 };
 

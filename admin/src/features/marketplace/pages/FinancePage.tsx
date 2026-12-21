@@ -85,8 +85,8 @@ function Balances() {
           <label className="text-sm">Seller <select value={adj.merchantId} onChange={(e) => setAdj({ ...adj, merchantId: e.target.value })}><option value="">Choose…</option>{((list.data as Json[]) || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
           <label className="text-sm">Amount (Rs., negative to deduct) <input style={{ width: 120 }} value={adj.amount} onChange={(e) => setAdj({ ...adj, amount: e.target.value })} /></label>
           <label className="text-sm">Balance <select value={adj.bucket} onChange={(e) => setAdj({ ...adj, bucket: e.target.value })}><option value="available">available</option><option value="pending">pending</option></select></label>
-          <label className="text-sm" style={{ flex: 1 }}>Reason * <input style={{ width: '100%' }} value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} /></label>
-          <Button size="sm" variant="primary" disabled={action.busy || !adj.merchantId || !Number(adj.amount) || adj.reason.trim().length < 5} onClick={() => void adjust()}>Post adjustment</Button>
+          <label className="text-sm" style={{ flex: 1 }}>Reason * (at least 10 characters) <input style={{ width: '100%' }} value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} /></label>
+          <Button size="sm" variant="primary" disabled={action.busy || !adj.merchantId || !Number(adj.amount) || adj.reason.trim().length < 10} onClick={() => void adjust()}>Post adjustment</Button>
         </div>
       </Panel>
     </>
@@ -98,7 +98,7 @@ function Ledger({ merchantId }: { merchantId: string }) {
   const [page, setPage] = useState(1)
   const list = useMp(() => mp.get('finance/ledger', { merchantId, type, page }), [merchantId, type, page])
   return (
-    <Panel title="Ledger" actions={<label className="text-sm">Type <select value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="">All</option>{['sale', 'commission', 'withholding_tax', 'release', 'refund', 'commission_reversal', 'withholding_reversal', 'withdrawal_reserve', 'withdrawal_release', 'withdrawal_paid', 'adjustment'].map((t) => <option key={t}>{t}</option>)}</select></label>}>
+    <Panel title="Ledger" actions={<label className="text-sm">Type <select value={type} onChange={(e) => { setType(e.target.value); setPage(1) }}><option value="">All</option>{['sale', 'commission', 'withholding_tax', 'release', 'refund', 'commission_reversal', 'withholding_reversal', 'withdrawal_reserve', 'withdrawal_release', 'withdrawal_paid', 'withdrawal_reversal', 'adjustment'].map((t) => <option key={t}>{t}</option>)}</select></label>}>
       {merchantId && <p className="text-sm">Filtered to one seller. <Link to="/dashboard/marketplace/finance?tab=ledger">Show all</Link></p>}
       {list.error && <Alert tone="destructive">{list.error}</Alert>}
       {!list.data?.data?.length ? <p className="text-muted">No ledger entries.</p> : (

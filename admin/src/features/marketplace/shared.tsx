@@ -79,11 +79,15 @@ export function useMp<T = Json>(loader: () => Promise<T>, deps: unknown[]) {
   const loaderRef = useRef(loader)
   useEffect(() => { loaderRef.current = loader })
   const key = JSON.stringify(deps)
+  const latest = useRef(0)
   const run = useCallback(() => {
+    // Only the newest request may update the screen (fast filter or page changes).
+    const request = ++latest.current
+    const update = (next: { data: T | null; error: string; loading: boolean }) => { if (request === latest.current) setState(next) }
     setState((s) => ({ ...s, loading: true }))
     return loaderRef.current()
-      .then((data) => setState({ data, error: '', loading: false }))
-      .catch((error: unknown) => setState({ data: null, error: errorText(error, 'Could not load. Check your marketplace permissions.'), loading: false }))
+      .then((data) => update({ data, error: '', loading: false }))
+      .catch((error: unknown) => update({ data: null, error: errorText(error, 'Could not load. Check your marketplace permissions.'), loading: false }))
   }, [])
   useEffect(() => { void run() }, [run, key])
   return { ...state, reload: run }

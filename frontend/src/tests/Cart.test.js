@@ -45,11 +45,39 @@ describe('<Cart />', () => {
     expect(setCart).toHaveBeenCalledWith([{ id: '2', name: 'Gizmo', price: 5.01, image: '' }]);
   });
 
-  it('requires a guest to sign in before checkout', async () => {
+  it('goes to checkout, where signed-out customers register or sign in', async () => {
     const items = [{ id: '1', name: 'Widget', price: 9.99, image: '' }];
     render(<Cart cart={items} setCart={jest.fn()} />);
-    const button = await screen.findByRole('button', { name: /sign in to checkout/i });
-    fireEvent.click(button);
-    expect(mockNavigate).toHaveBeenCalledWith('/login?returnTo=%2Fcheckout');
+    fireEvent.click(await screen.findByRole('button', { name: /continue to checkout/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/checkout');
+  });
+
+  it('lets the quantity go up to the stock and says so', () => {
+    const suit = { id: 's', name: 'Suit', price: 3000, stock: 2, inventoryMode: 'NUMERIC', quantity: 1 };
+    const setCart = jest.fn();
+    const { rerender } = render(<Cart cart={[suit]} setCart={setCart} />);
+    expect(screen.queryByTestId('cart-stock-limit')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity of Suit' }));
+    expect(setCart).toHaveBeenLastCalledWith([{ ...suit, quantity: 2 }]);
+    rerender(<Cart cart={[{ ...suit, quantity: 2 }]} setCart={setCart} />);
+    expect(screen.getByRole('button', { name: 'Increase quantity of Suit' })).toBeDisabled();
+    expect(screen.getByTestId('cart-stock-limit')).toHaveTextContent('Only 2 pieces in stock.');
+    const box = screen.getByRole('spinbutton', { name: 'Quantity of Suit' });
+    fireEvent.change(box, { target: { value: '9' } });
+    fireEvent.blur(box);
+    expect(setCart).toHaveBeenLastCalledWith([{ ...suit, quantity: 2 }]);
+  });
+
+  it('accepts any quantity for a suit that is available to order', () => {
+    const suit = { id: 'w', name: 'Lumina', price: 6500, stock: 1, category: 'Clothing', inventoryMode: 'SUPPLIER_BASED', availabilityStatus: 'AVAILABLE_TO_ORDER' };
+    const setCart = jest.fn();
+    render(<Cart cart={[suit]} setCart={setCart} />);
+    const box = screen.getByRole('spinbutton', { name: 'Quantity of Lumina' });
+    fireEvent.change(box, { target: { value: '25' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(setCart).toHaveBeenLastCalledWith([{ ...suit, quantity: 25 }]);
+    expect(screen.getByText(/Usually ready in 2 to 3 days/)).toBeInTheDocument();
+    expect(screen.queryByText(/full refund/)).toBeNull();
+    expect(screen.queryByTestId('cart-stock-limit')).toBeNull();
   });
 });

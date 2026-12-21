@@ -26,7 +26,7 @@ import SeoMeta, { SITE_URL } from '../components/SeoMeta';
 import { getCustomerToken } from '../services/wishlist';
 import { getValidDiscount } from '../utils/pricing';
 import { displayOptionValue } from '../utils/productRequest';
-import { categoryKey, isPackshot } from '../utils/catalog';
+import { categoryKey, isMadeToOrder, isPackshot, MADE_TO_ORDER_TEXT } from '../utils/catalog';
 import { CopyButton } from '../components/CopyButton';
 import { SoldBy } from '../components/marketplace/SellerBits';
 import CustomDesignPicker from '../components/CustomDesignPicker';
@@ -193,7 +193,7 @@ function ProductDetails({ addToCart }) {
   const purchasable = variantAvailable && canAddToCart && designReady;
   const buildCartItem = useCallback(() => ({ ...product, price: displayedPrice, sku: displayedSku, image: displayedImages[0] || product.image, selectedVariantId: selectedVariant?._id || selectedVariant?.id, selectedVariant, ...(customizable && designChoice ? { designChoice, quantity: designQty } : {}) }), [customizable, designChoice, designQty, displayedImages, displayedPrice, displayedSku, product, selectedVariant]);
   const handleAddToCart = useCallback(() => { if (!product || !canAddToCart || !variantAvailable || !designReady) return; addToCart(buildCartItem()); }, [addToCart, buildCartItem, canAddToCart, designReady, product, variantAvailable]);
-  const handleBuyNow = () => { if (!purchasable) return; addToCart(buildCartItem()); navigate('/cart'); };
+  const handleBuyNow = () => { if (!purchasable) return; addToCart(buildCartItem(), { increase: false }); navigate('/cart'); };
   const imageCount = displayedImages.length;
   const handleDownloadImages = async () => {
     if (downloading || !variantAvailable) return;
@@ -222,7 +222,7 @@ function ProductDetails({ addToCart }) {
       : customizable
         ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Made to order', text: 'Printed with your design after your order is confirmed.' }
       : supplierProduct || supplierVariant
-        ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: 'Subject to supplier confirmation.' }
+        ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: isMadeToOrder(product) ? MADE_TO_ORDER_TEXT : 'Subject to supplier confirmation.' }
         : availabilityBased
           ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: 'Availability is confirmed after you order. If this item is not available, you receive a full refund.' }
           : { tone: 'ok', icon: <CheckCircleOutlineRoundedIcon />, title: 'In stock', text: 'Ready to dispatch once your order is confirmed.' };

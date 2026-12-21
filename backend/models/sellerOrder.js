@@ -29,6 +29,8 @@ const LineSchema = new mongoose.Schema({
   sellerNetMinor: { type: Number, required: true },
   // Whether the stock of this line was reserved at checkout (numeric stock).
   stockReserved: { type: Boolean, default: false },
+  // Whether the chosen option's own stock was reduced too (returned with it).
+  variantStockReserved: { type: Boolean, default: false },
   refundedQuantity: { type: Number, min: 0, default: 0 },
   refundedMinor: { type: Number, min: 0, default: 0 },
   commissionReversedMinor: { type: Number, min: 0, default: 0 },

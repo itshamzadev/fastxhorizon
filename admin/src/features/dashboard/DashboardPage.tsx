@@ -18,7 +18,7 @@ export function DashboardPage() {
   const attention = useQuery({ queryKey: ['dashboard', 'attention'], queryFn: dashboardService.getAttention, refetchInterval: 60_000 })
   const analytics = useQuery({ queryKey: ['dashboard', 'analytics', range], queryFn: () => dashboardService.getAnalytics(range) })
   return <>
-    <PageHeader title="FastXHorizon Control Panel" description="Live commerce operations from the local MongoDB database." />
+    <PageHeader title="FastXHorizon Control Panel" description="Live orders, payments, products and customers of the store." />
     {attention.data && (
       <section className="attention-strip" aria-label="Action needed">
         <AttentionTile to="/dashboard/orders" icon={<ShoppingCart size={16} />} label="New orders" value={attention.data.newOrders} hint="Waiting to be processed" />

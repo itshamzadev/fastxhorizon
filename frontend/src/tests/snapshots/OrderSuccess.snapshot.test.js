@@ -6,7 +6,7 @@ import OrderSuccess from '../../pages/OrderSuccess';
 describe('OrderSuccess snapshot', () => {
   it('matches the rendered markup', () => {
     const { asFragment } = render(
-      <MemoryRouter initialEntries={['/order-success']}>
+      <MemoryRouter initialEntries={[{ pathname: '/order-success', state: { orderNumber: 'FE-1' } }]}>
         <OrderSuccess />
       </MemoryRouter>
     );

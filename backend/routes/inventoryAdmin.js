@@ -1,5 +1,8 @@
 const express = require('express');
+const { escapeRegex } = require('../utils/escapeRegex');
+const stockReservation = require('../services/stockReservation');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const fs = require('fs');
 const path = require('path');
 const Product = require('../models/product');
@@ -17,7 +20,7 @@ const saleNumber = () => `FXH-OFF-${Date.now()}-${Math.floor(Math.random() * 100
 const requestView = item => ({ id: String(item._id), requestNumber: item.requestNumber, product: item.productId, quantity: item.quantity, customer: item.customer, status: item.status, agreedUnitPrice: item.agreedUnitPrice, subtotal: item.subtotal, advanceAmount: item.advanceAmount, remainingAmount: item.remainingAmount, deliveryCharge: item.deliveryCharge, estimatedWindow: item.estimatedWindow, payment: item.payment, statusHistory: item.statusHistory, createdAt: item.createdAt });
 
 router.get('/products', async (req, res) => {
-  const search = String(req.query.search || '').trim();
+  const search = escapeRegex(String(req.query.search || '').trim().slice(0, 80));
   const filter = search ? { $or: [{ name: { $regex: search, $options: 'i' } }, { sku: { $regex: search, $options: 'i' } }, { brand: { $regex: search, $options: 'i' } }] } : {};
   const products = await Product.find(filter).select('name sku brand stock inventoryMode availabilityStatus price confirmedSupplierCost variants').sort({ updatedAt: -1 }).limit(50).lean();
   return res.json({ data: products });
@@ -62,17 +65,18 @@ router.post('/offline-sales', requireAdminPermission('manage_inventory'), async 
   const inventoryEventId = eventId(suppliedEventId);
   const existing = await OfflineSale.findOne({ inventoryEventId }).lean();
   if (existing) return res.json({ data: { id: String(existing._id), idempotent: true, saleNumber: existing.saleNumber } });
-  const updated = variantId
-    ? await Product.findOneAndUpdate({ _id: productId, status: { $ne: 'archived' }, variants: { $elemMatch: { _id: variantId, inventoryMode: 'NUMERIC', stock: { $gte: qty } } } }, { $inc: { 'variants.$.stock': -qty }, $set: { 'variants.$.availabilityStatus': 'IN_STOCK', updatedAt: new Date() } }, { new: true }).lean()
-    : await Product.findOneAndUpdate({ _id: productId, inventoryMode: 'NUMERIC', stock: { $gte: qty }, status: { $ne: 'archived' } }, { $inc: { stock: -qty }, $set: { availabilityStatus: 'IN_STOCK', updatedAt: new Date() } }, { new: true }).lean();
-  if (!updated) return res.status(409).json({ message: 'Insufficient numeric stock or product is not eligible for an offline stock sale.' });
-  const updatedVariant = variantId ? updated.variants.find(item => String(item._id) === String(variantId)) : null;
-  const stockAfter = updatedVariant ? Number(updatedVariant.stock) : Number(updated.stock);
+  if (!mongoose.isValidObjectId(productId) || (variantId && !mongoose.isValidObjectId(variantId))) return res.status(400).json({ message: 'Choose a product from the list.' });
+  const product = await Product.findOne({ _id: productId, status: { $ne: 'archived' } }).select('inventoryMode availabilityStatus variants').lean();
+  if (!product) return res.status(404).json({ message: 'Product not found.' });
+  const options = stockReservation.enabledVariants(product);
+  if (variantId && !options.some(variant => String(variant._id) === String(variantId))) return res.status(404).json({ message: 'Variant not found.' });
+  // Without the option the website would keep selling a colour that is gone.
+  if (options.length > 1 && !variantId) return res.status(400).json({ message: 'Choose which option (colour or size) was sold.' });
+  const taken = stockReservation.isUntracked(product) ? null : await stockReservation.reserveLine({ productId, variantId, quantity: qty }, { anyStatus: true });
+  if (!taken) return res.status(409).json({ message: 'Insufficient numeric stock or product is not eligible for an offline stock sale.' });
+  const updatedVariant = taken.variantTracked ? taken.product.variants.find(item => String(item._id) === String(variantId)) : null;
+  const stockAfter = Number((updatedVariant || taken.product).stock);
   const stockBefore = stockAfter + qty;
-  if (stockAfter === 0) {
-    if (updatedVariant) await Product.updateOne({ _id: updated._id, 'variants._id': variantId }, { $set: { 'variants.$.availabilityStatus': 'OUT_OF_STOCK' } });
-    else await Product.updateOne({ _id: updated._id }, { $set: { availabilityStatus: 'OUT_OF_STOCK' } });
-  }
   let transaction;
   try {
     transaction = await InventoryTransaction.create({ eventId: inventoryEventId, productId, variantId: variantId || null, type: 'OFFLINE_SALE', quantity: -qty, stockBefore, stockAfter, referenceId: inventoryEventId, reason: 'Offline sale recorded by administrator', metadata: { sellingPrice: Number(sellingPrice), discount: Number(discount) || 0, channel: channel || 'OFFLINE' }, actorId: req.admin._id });
@@ -80,8 +84,7 @@ router.post('/offline-sales', requireAdminPermission('manage_inventory'), async 
     return res.status(201).json({ data: { id: String(sale._id), saleNumber: sale.saleNumber, inventory: { stock: stockAfter, availabilityStatus: stockAfter > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK' } } });
   } catch (error) {
     await InventoryTransaction.deleteOne({ _id: transaction?._id }).catch(() => {});
-    const restore = variantId ? { $inc: { 'variants.$.stock': qty }, $set: { 'variants.$.availabilityStatus': 'IN_STOCK', updatedAt: new Date() } } : { $inc: { stock: qty }, $set: { availabilityStatus: 'IN_STOCK', updatedAt: new Date() } };
-    await Product.updateOne(variantId ? { _id: updated._id, 'variants._id': variantId } : { _id: updated._id }, restore).catch(() => {});
+    await stockReservation.releaseLine({ productId, variantId, quantity: qty, variantTracked: taken.variantTracked }).catch(() => {});
     if (error?.code === 11000) return res.json({ data: { idempotent: true, eventId: inventoryEventId } });
     return res.status(500).json({ message: 'Offline sale could not be recorded; inventory was restored.' });
   }

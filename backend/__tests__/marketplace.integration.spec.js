@@ -37,6 +37,7 @@ const Product = require('../models/product');
 const Order = require('../models/order');
 const Merchant = require('../models/merchant');
 const SellerOrder = require('../models/sellerOrder');
+const SellerApplication = require('../models/sellerApplication');
 const LedgerEntry = require('../models/ledgerEntry');
 const SellerDocument = require('../models/sellerDocument');
 const PaymentConfiguration = require('../models/paymentConfiguration');
@@ -295,12 +296,30 @@ run('Marketplace (isolated database)', () => {
       const me = ok(await request(app).get('/api/seller/me').set('x-auth-token', token)).body.data;
       expect(me.merchant).toMatchObject({ slug: 'am-test-clothes' });
       ok(await request(app).get('/api/marketplace/stores/am-test-clothes'));
+      // The settings form submits every field; a new store has no phone or addresses yet.
+      const blank = { line1: '', line2: '', city: '', district: '', province: '', postalCode: '' };
+      const settingsForm = { description: 'Hand-stitched clothes made at home.', logo: '', banner: '', contactEmail: 'home-seller@fxh.test', contactPhone: '', returnAddress: blank, pickupAddress: blank, policies: { returns: '', shipping: '' } };
+      const saveStore = (body) => request(app).patch('/api/seller/store').set('x-auth-token', token).send(body);
+      expect(ok(await saveStore(settingsForm)).body.data.description).toBe(settingsForm.description);
+      expect((await saveStore({ ...settingsForm, returnAddress: { ...blank, line1: 'House 1' } })).body.fields).toHaveProperty('returnAddress');
+      expect((await saveStore({ ...settingsForm, contactPhone: '123' })).body.fields).toHaveProperty('contactPhone');
+      expect((await saveStore({ ...settingsForm, description: '' })).body.fields).toHaveProperty('description');
       ok(await request(app).get(`/api/admin/marketplace/applications/${made.applicationId}`).set('Cookie', adminCookie));
       const listed = ok(await request(app).get('/api/admin/customers?search=home-seller').set('Cookie', adminCookie)).body.data;
       expect(listed[0]).toMatchObject({ email: 'home-seller@fxh.test', storeId: made.id });
       for (const badge of [null, 'verified_seller']) {
         expect(ok(await request(app).patch(`/api/admin/marketplace/merchants/${made.id}`).set('Cookie', adminCookie).send({ badge })).body.data.badge).toBe(badge);
       }
+      // Renaming must not create two stores with the same name.
+      const rename = (displayName) => request(app).patch(`/api/admin/marketplace/merchants/${made.id}`).set('Cookie', adminCookie).send({ displayName });
+      expect((await rename('lahore  FABRICS')).status).toBe(409);
+      expect((await rename('--')).status).toBe(400);
+      expect(ok(await rename('AM Test Clothes')).body.data.displayName).toBe('AM Test Clothes');
+      // A customer who already started an application keeps what they entered.
+      const drafted = await customer('drafted-seller@fxh.test');
+      await SellerApplication.create({ userId: drafted.user._id, status: 'draft', store: { description: 'Handmade shawls from Swat valley.', contactPhone: '+923001234567' } });
+      const fromDraft = ok(await create({ email: 'drafted-seller@fxh.test', storeName: 'Swat Shawls', sellerType: 'individual' }), 201).body.data;
+      expect(fromDraft).toMatchObject({ description: 'Handmade shawls from Swat valley.', contactPhone: '+923001234567' });
       // Payout account can still be added later; it stays unverified until reviewed.
       ok(await request(app).post('/api/seller/bank-accounts').set('x-auth-token', token).field('bankName', 'Test Bank').field('accountHolderName', 'Home Seller').field('accountNumber', '0123456789012').field('iban', 'PK36SCBL0000001123456702').attach('file', png, 'proof.png'), 201);
     }, 30_000);
@@ -335,6 +354,38 @@ run('Marketplace (isolated database)', () => {
       expect(shown.stock).toBe(5);
       const listed = ok(await sellerA.api('get', '/api/seller/products')).body.data.find((row) => String(row.id || row._id) === String(productA._id));
       expect(listed.stock).toBe(5);
+    });
+
+    test('only real changes to a live product wait for review; blank numbers are refused', async () => {
+      // Created with the same fields as the seller product form, then published.
+      const physicalConfiguration = { weight: null, weightUnit: 'g', condition: 'new', warranty: '', shippingInfo: '', returnEligible: true };
+      const made = ok(await sellerA.api('post', '/api/seller/products').send({ name: 'Form Kurta', description: 'A plain cotton kurta in three sizes.', shortDescription: '', brand: '', sellerSku: '', categoryId: String(categoryId), price: 1500, compareAtPrice: null, stock: 3, images: [productImage], tags: ['kurta'], productType: 'PHYSICAL', physicalConfiguration }), 201).body.data;
+      ok(await sellerA.api('post', `/api/seller/products/${made.id}/submit`));
+      ok(await request(app).post(`/api/admin/marketplace/products/${made.id}/decision`).set('Cookie', adminCookie).send({ action: 'approve' }));
+      const url = `/api/seller/products/${made.id}`;
+      const save = (body) => sellerA.api('patch', url).send(body);
+      const read = async () => ok(await sellerA.api('get', url)).body.data;
+      const before = await read();
+      expect(before.hasPendingRevision).toBe(false);
+      // What the editor submits: the whole form, with only the stock changed.
+      const form = (p) => ({ name: p.name, description: p.description, shortDescription: p.shortDescription || '', brand: p.brand || '', sellerSku: p.sellerSku, categoryId: p.categoryId, price: p.price, compareAtPrice: p.compareAtPrice, stock: p.stock, images: p.images, tags: p.tags, productType: 'PHYSICAL', physicalConfiguration: { ...physicalConfiguration, ...p.physicalConfiguration } });
+      const stockOnly = ok(await save({ ...form(before), stock: before.stock + 1 })).body;
+      expect(stockOnly.revisionPending).toBe(false);
+      expect(stockOnly.data).toMatchObject({ stock: before.stock + 1, hasPendingRevision: false });
+      expect(ok(await save({ name: 'Changed name' })).body.data.pendingRevision.fields).toEqual(['name']);
+      expect(ok(await sellerA.api('get', '/api/seller/products?status=in_review')).body.data.map((p) => p.id)).toContain(made.id);
+      expect(ok(await save({ name: before.name })).body.data.hasPendingRevision).toBe(false);
+      for (const stock of [null, '', 'abc']) {
+        expect((await save({ stock })).status).toBe(400);
+        expect((await sellerA.api('patch', `${url}/inventory`).send({ stock })).status).toBe(400);
+      }
+      expect((await save({ physicalConfiguration: { ...physicalConfiguration, weight: '500g' } })).body.fields).toHaveProperty('weight');
+      expect((await save({ compareAtPrice: 'abc' })).body.fields).toHaveProperty('compareAtPrice');
+      ok(await save({ price: '19.99', stock: '3' }));
+      expect((await save({ price: 19.999 })).status).toBe(400);
+      ok(await save({ price: before.price, stock: before.stock }));
+      expect(await read()).toMatchObject({ name: before.name, price: before.price, stock: before.stock, hasPendingRevision: false });
+      ok(await sellerA.api('post', `${url}/archive`));
     });
 
     test('29 seller data isolation (products, orders, documents)', async () => {
@@ -375,23 +426,27 @@ run('Marketplace (isolated database)', () => {
       expect(a.shipTo.address).toContain('Lahore');
     }, 60_000);
 
-    test('guest COD checkout: no account, PKR 1,000 seller sale gives PKR 70 commission and PKR 930 to the seller', async () => {
-      const thousand = await sellerPublishedProduct(sellerA, { name: 'Guest Test Kurta', price: 1000, stock: 3 });
-      const key = `guest-${crypto.randomUUID()}`;
-      const body = { items: [{ productId: String(thousand._id), quantity: 1 }], name: 'Guest Buyer', email: 'guest@fxh.test', phone: '03004445566', shippingAddress: '9 Guest Road, Karachi', paymentMethod: 'cod', idempotencyKey: key };
-      const res = ok(await request(app).post('/api/checkout/create-order').send(body), 201);
+    test('COD checkout needs an account; a PKR 1,000 seller sale gives PKR 70 commission and PKR 930 to the seller', async () => {
+      const thousand = await sellerPublishedProduct(sellerA, { name: 'Account Test Kurta', price: 1000, stock: 3 });
+      const { user, token } = await customer('buyer-account@fxh.test');
+      const key = `account-${crypto.randomUUID()}`;
+      const body = { items: [{ productId: String(thousand._id), quantity: 1 }], name: 'Account Buyer', email: 'buyer-account@fxh.test', phone: '03004445566', shippingAddress: '9 Test Road, Karachi', paymentMethod: 'cod', idempotencyKey: key };
+      const refused = await request(app).post('/api/checkout/create-order').send(body);
+      expect([refused.status, refused.body.code]).toEqual([401, 'sign_in_required']);
+      expect((await Product.findById(thousand._id).lean()).stock).toBe(3);
+      const res = ok(await request(app).post('/api/checkout/create-order').set('x-auth-token', token).send(body), 201);
       expect(res.body.total).toBe(1000);
       const order = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
-      expect(order).toMatchObject({ userId: null, guestCheckout: true, paymentMethod: 'cod', paymentStatus: 'pending' });
+      expect(order).toMatchObject({ userId: user._id, paymentMethod: 'cod', paymentStatus: 'pending' });
       const sub = await SellerOrder.findOne({ parentOrderId: order._id }).lean();
       expect(sub).toMatchObject({ merchantKind: 'third_party', itemsGrossMinor: 100000, commissionMinor: 7000, sellerNetMinor: 93000, paymentVerified: false });
       expect((await Product.findById(thousand._id).lean()).stock).toBe(2);
       // A retry with the same key returns the same order and reserves nothing more.
-      const again = ok(await request(app).post('/api/checkout/create-order').send(body), 200);
+      const again = ok(await request(app).post('/api/checkout/create-order').set('x-auth-token', token).send(body), 200);
       expect(again.body.orderNumber).toBe(res.body.orderNumber);
       expect((await Product.findById(thousand._id).lean()).stock).toBe(2);
       expect(await SellerOrder.countDocuments({ parentOrderId: order._id })).toBe(1);
-      // An invalid token is refused instead of becoming a guest order.
+      // An expired sign-in is refused.
       expect((await request(app).post('/api/checkout/create-order').set('x-auth-token', 'expired').send({ ...body, idempotencyKey: `x-${key}` })).status).toBe(401);
     }, 60_000);
 

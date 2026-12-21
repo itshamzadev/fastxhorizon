@@ -47,7 +47,8 @@ let bigPng;
 let smallJpg;
 
 const customer = { name: 'Test Buyer', email: 'buyer@example.test', phone: '03001234567', shippingAddress: 'House 1, Street 2, Lahore', paymentMethod: 'cod' };
-const order = (items, extra = {}) => request(app).post('/api/checkout/create-order').send({ ...customer, items, ...extra });
+const token = require('jsonwebtoken').sign({ user: { id: '64b000000000000000000001' } }, process.env.JWT_SECRET);
+const order = (items, extra = {}) => request(app).post('/api/checkout/create-order').set('x-auth-token', token).send({ ...customer, items, ...extra });
 const uploadFile = (buffer, name) => request(app).post('/api/custom-designs').attach('image', buffer, name);
 
 run('custom design orders', () => {
