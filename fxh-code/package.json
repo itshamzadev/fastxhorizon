@@ -1,0 +1,9 @@
+{
+  "name": "@fastxhorizon/fxh-code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FXH Code: product identification code of FASTXHORIZON. Encoder, decoder, drawing and camera image scanner, without dependencies.",
+  "type": "module",
+  "exports": { ".": "./src/index.js" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
