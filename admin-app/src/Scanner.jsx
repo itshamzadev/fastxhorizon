@@ -58,8 +58,11 @@ function Piece({ number }) {
   const { product } = piece;
   const stock = product.stock === null ? words(product.availability) : `${product.stock} in stock`;
   return (
-    <section className="card piece">
-      {product.image && <img src={picture(product.image)} alt="" />}
+    <section className="card">
+      {product.images.length > 0 && (
+        <div className="photos">{product.images.map((path, index) => <img key={path} src={picture(path)} alt={`${product.name}, photo ${index + 1}`} loading={index ? 'lazy' : 'eager'} />)}</div>
+      )}
+      {product.images.length > 1 && <p className="muted small center">{product.images.length} photos, swipe to see all</p>}
       <div>
         <h2>{product.sku}</h2>
         <p><b>{product.name}</b></p>
@@ -68,6 +71,11 @@ function Piece({ number }) {
         <p><span className={`tag ${product.stock === 0 || product.availability === 'OUT_OF_STOCK' ? 'cancelled' : 'delivered'}`}>{stock}</span></p>
         {piece.status !== 'AVAILABLE' && <p className="error">This piece: {words(piece.status)}</p>}
         {!product.onWebsite && <p className="error">Not shown on the website</p>}
+        <dl>
+          {[...product.details, { label: 'Category', value: product.category }, { label: 'Code number', value: piece.number }]
+            .filter((row) => row.value).map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+        </dl>
+        {product.description && <p className="description">{product.description}</p>}
       </div>
     </section>
   );
