@@ -17,8 +17,9 @@ const emailEvents = require('../services/email/events');
 const { requireAdminSession, requireAdminPermission } = require('../middleware/adminAuth');
 const {
   ACCOUNT_TYPES, PROVIDERS, CHANNELS, PaymentValidationError, isValidIban, normalizeIban, normalizeMobile,
-  isValidPkMobile, methodReadinessProblems, publicMethod, sniffMime, validateProof, unverifiedMethodsAllowed, isMethodLive, isTestingOnly,
+  isValidPkMobile, methodReadinessProblems, publicMethod, defaultProofFields, methodKeyFromName, sniffMime, validateProof, unverifiedMethodsAllowed, isMethodLive, isTestingOnly,
 } = require('../services/manualPayments');
+const { CHARGES } = require('../utils/orderCharges');
 const { storeQrImage } = require('../services/paymentQr');
 
 const router = express.Router();
@@ -35,9 +36,11 @@ function publicConfig(config) {
   return {
     ordersEnabled: config.ordersEnabled === true,
     orderingDisabledMessage: config.orderingDisabledMessage || 'Online ordering is temporarily unavailable.',
-    automatic: { enabled: Boolean(config.automaticEnabled) },
+    // No card gateway is connected yet, so checkout always shows "Coming soon".
+    automatic: { enabled: false },
     manual: { enabled: Boolean(config.manualEnabled), methods: (config.manualMethods || []).filter(isMethodLive).sort((a, b) => a.order - b.order).map(publicMethod) },
     cod: { enabled: Boolean(config.codEnabled) },
+    charges: CHARGES,
   };
 }
 
@@ -136,13 +139,13 @@ admin.get('/config', requireAdminPermission('payments.read'), async (req, res, n
   } catch (error) { return next(error); }
 });
 
-/** Payment type switches (manual / COD / automatic). */
+/** Payment type switches (manual / COD). Card stays off until a gateway is connected. */
 admin.put('/types', requireAdminPermission('payments.manage'), async (req, res, next) => {
   try {
     const body = req.body || {};
     if (!['automaticEnabled', 'manualEnabled', 'codEnabled'].every(key => typeof body[key] === 'boolean')) return res.status(400).json({ code: 'validation_error', message: 'Invalid payment type settings.' });
     const before = await getConfig();
-    const saved = await PaymentConfiguration.findOneAndUpdate({ key: 'v1' }, { $set: { automaticEnabled: body.automaticEnabled, manualEnabled: body.manualEnabled, codEnabled: body.codEnabled } }, { new: true, runValidators: true }).lean();
+    const saved = await PaymentConfiguration.findOneAndUpdate({ key: 'v1' }, { $set: { automaticEnabled: false, manualEnabled: body.manualEnabled, codEnabled: body.codEnabled } }, { new: true, runValidators: true }).lean();
     await audit(req, 'payment_types_updated', { before: { automaticEnabled: before.automaticEnabled, manualEnabled: before.manualEnabled, codEnabled: before.codEnabled }, after: { automaticEnabled: saved.automaticEnabled, manualEnabled: saved.manualEnabled, codEnabled: saved.codEnabled } });
     return res.json({ data: { automaticEnabled: saved.automaticEnabled, manualEnabled: saved.manualEnabled, codEnabled: saved.codEnabled } });
   } catch (error) { return next(error); }
@@ -173,6 +176,47 @@ function validateMethodPatch(patch) {
   if (patch.accountNumber && !/^[0-9A-Za-z-]{4,40}$/.test(patch.accountNumber)) return 'Account number may contain only letters, digits and dashes.';
   return null;
 }
+
+const MAX_METHODS = 12;
+
+/** Add a receiving account. It starts hidden and unverified; an admin verifies and enables it afterwards. */
+admin.post('/methods', requireAdminPermission('payments.manage'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const patch = {};
+    for (const [field, clean] of Object.entries(EDITABLE)) if (body[field] !== undefined && body[field] !== null) patch[field] = clean(body[field]);
+    const problem = (!patch.name && 'Method name is required.') || (!patch.accountTitle && 'Account title is required.') || (!patch.accountType && 'Account type is required.') || validateMethodPatch(patch)
+      || (!patch.accountNumber && !patch.mobileNumber && !patch.iban && 'Enter an account number, mobile number or IBAN.');
+    if (problem) return res.status(400).json({ code: 'validation_error', message: problem });
+    const key = methodKeyFromName(patch.name);
+    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(key)) return res.status(400).json({ code: 'validation_error', message: 'Use at least two letters or numbers in the method name.' });
+    await getConfig();
+    const config = await PaymentConfiguration.findOne({ key: 'v1' });
+    if (config.manualMethods.some(item => item.key === key)) return res.status(409).json({ code: 'conflict', message: `${patch.name} already exists. Edit it in the list instead.` });
+    if (config.manualMethods.length >= MAX_METHODS) return res.status(400).json({ code: 'validation_error', message: `At most ${MAX_METHODS} payment methods are allowed.` });
+    const order = Math.max(-1, ...config.manualMethods.map(item => item.order || 0)) + 1;
+    config.manualMethods.push({ ...patch, key, enabled: false, detailsVerified: false, order, version: 1, fields: defaultProofFields() });
+    await config.save();
+    const method = config.manualMethods.find(item => item.key === key);
+    await audit(req, 'payment_method_created', { methodKey: key, name: patch.name });
+    return res.status(201).json({ data: { ...method.toObject(), readinessProblems: methodReadinessProblems(method), testingOnly: isTestingOnly(method) } });
+  } catch (error) { return next(error); }
+});
+
+/** Remove a method from checkout and settings. Past orders keep their own copy of the account details. */
+admin.delete('/methods/:key', requireAdminPermission('payments.manage'), async (req, res, next) => {
+  try {
+    const config = await PaymentConfiguration.findOne({ key: 'v1' });
+    const method = config?.manualMethods?.find(item => item.key === req.params.key);
+    if (!method) return res.status(404).json({ code: 'not_found', message: 'Payment method not found.' });
+    const { name, accountTitle, accountNumber, mobileNumber, iban, enabled } = method;
+    config.manualMethods = config.manualMethods.filter(item => item.key !== req.params.key);
+    [...config.manualMethods].sort((a, b) => a.order - b.order).forEach((item, index) => { item.order = index; });
+    await config.save();
+    await audit(req, 'payment_method_deleted', { methodKey: req.params.key, name, accountTitle, accountNumber, mobileNumber, iban, wasEnabled: enabled });
+    return res.json({ data: { key: req.params.key } });
+  } catch (error) { return next(error); }
+});
 
 /** Edit one method: account details, instructions, verification and enable/disable. */
 admin.patch('/methods/:key', requireAdminPermission('payments.manage'), async (req, res, next) => {

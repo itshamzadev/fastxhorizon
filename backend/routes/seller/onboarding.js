@@ -142,7 +142,7 @@ router.post('/application/documents', requireRegistration, rateLimit({ name: 'se
     if (!['draft', 'documents_required'].includes(req.application.status)) return res.status(409).json({ code: 'not_editable', message: 'Documents cannot be changed right now.' });
     const docType = String(req.body?.docType || '');
     const settings = await getSettings();
-    const allowed = requirements.checklistFor(req.application.sellerType, { salesTaxNumber: req.application.business?.salesTaxNumber, overrides: settings.documentRequirementOverrides }).map((item) => item.key);
+    const allowed = requirements.checklistFor(req.application.sellerType, { salesTaxNumber: req.application.business?.salesTaxNumber, ntn: req.application.business?.ntn, overrides: settings.documentRequirementOverrides }).map((item) => item.key);
     if (!allowed.includes(docType)) return res.status(400).json({ code: 'validation_error', message: 'This document type is not part of your checklist.' });
     if (!req.file) return res.status(400).json({ code: 'validation_error', message: 'Choose a file to upload.' });
     const stored = await documents.store(req.file.buffer, { scope: 'applications', ownerId: req.application._id });

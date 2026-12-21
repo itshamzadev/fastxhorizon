@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom';
+import SupportLink from '../components/SupportLink';
 import { Button, CircularProgress, Dialog, DialogContent, IconButton, Rating, TextField } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded';
@@ -26,7 +27,7 @@ import SeoMeta, { SITE_URL } from '../components/SeoMeta';
 import { getCustomerToken } from '../services/wishlist';
 import { getValidDiscount } from '../utils/pricing';
 import { displayOptionValue } from '../utils/productRequest';
-import { categoryKey, isPackshot } from '../utils/catalog';
+import { categoryKey, isMadeToOrder, isPackshot, MADE_TO_ORDER_TEXT } from '../utils/catalog';
 import { CopyButton } from '../components/CopyButton';
 import { SoldBy } from '../components/marketplace/SellerBits';
 import CustomDesignPicker from '../components/CustomDesignPicker';
@@ -193,7 +194,7 @@ function ProductDetails({ addToCart }) {
   const purchasable = variantAvailable && canAddToCart && designReady;
   const buildCartItem = useCallback(() => ({ ...product, price: displayedPrice, sku: displayedSku, image: displayedImages[0] || product.image, selectedVariantId: selectedVariant?._id || selectedVariant?.id, selectedVariant, ...(customizable && designChoice ? { designChoice, quantity: designQty } : {}) }), [customizable, designChoice, designQty, displayedImages, displayedPrice, displayedSku, product, selectedVariant]);
   const handleAddToCart = useCallback(() => { if (!product || !canAddToCart || !variantAvailable || !designReady) return; addToCart(buildCartItem()); }, [addToCart, buildCartItem, canAddToCart, designReady, product, variantAvailable]);
-  const handleBuyNow = () => { if (!purchasable) return; addToCart(buildCartItem()); navigate('/cart'); };
+  const handleBuyNow = () => { if (!purchasable) return; addToCart(buildCartItem(), { increase: false }); navigate('/cart'); };
   const imageCount = displayedImages.length;
   const handleDownloadImages = async () => {
     if (downloading || !variantAvailable) return;
@@ -222,7 +223,7 @@ function ProductDetails({ addToCart }) {
       : customizable
         ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Made to order', text: 'Printed with your design after your order is confirmed.' }
       : supplierProduct || supplierVariant
-        ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: 'Subject to supplier confirmation.' }
+        ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: isMadeToOrder(product) ? MADE_TO_ORDER_TEXT : 'Subject to supplier confirmation.' }
         : availabilityBased
           ? { tone: 'confirm', icon: <ScheduleRoundedIcon />, title: 'Available to order', text: 'Availability is confirmed after you order. If this item is not available, you receive a full refund.' }
           : { tone: 'ok', icon: <CheckCircleOutlineRoundedIcon />, title: 'In stock', text: 'Ready to dispatch once your order is confirmed.' };
@@ -348,14 +349,14 @@ function ProductDetails({ addToCart }) {
             {purchasable && <button type="button" className="fx-btn fx-btn--ghost fx-btn--block" onClick={handleBuyNow}>Buy now</button>}
 
             <ul className="fx-assure">
-              <li><LocalShippingOutlinedIcon /><div><strong>Delivery across Pakistan</strong>Delivered to your door; shipping details are confirmed with your order.</div></li>
+              <li><LocalShippingOutlinedIcon /><div><strong>Delivery across Pakistan</strong>Delivered to your door; the delivery charge is shown in your bag.</div></li>
               <li><VerifiedUserOutlinedIcon /><div><strong>Secure payment options</strong>Choose from the payment methods available at checkout.</div></li>
               {isJewellery
                 ? <li><AutorenewRoundedIcon /><div><strong>Availability confirmed for you</strong>If a piece cannot be supplied after you order, you receive a full refund.</div></li>
                 : categoryKey(product) !== 'clothing'
                   ? <li><AutorenewRoundedIcon /><div><strong>Item arrived damaged?</strong>Contact support with your order number and photos. <RouterLink to="/shipping-returns" className="fx-text-link">Returns policy</RouterLink></div></li>
                   : <li><AutorenewRoundedIcon /><div><strong>Fabric or colour issue?</strong>Contact support with your order number and photos. <RouterLink to="/shipping-returns" className="fx-text-link">Returns policy</RouterLink></div></li>}
-              <li><SupportAgentOutlinedIcon /><div><strong>Dedicated support</strong><RouterLink to={`/support?product=${encodeURIComponent(product._id || product.id || id || '')}#contact`} className="fx-text-link">Ask a question</RouterLink> about this product.</div></li>
+              <li><SupportAgentOutlinedIcon /><div><strong>Dedicated support</strong><SupportLink to={`/support?product=${encodeURIComponent(product._id || product.id || id || '')}#contact`} message={`Assalam o Alaikum, I have a question about ${product.name}${displayedSku ? ` (SKU ${displayedSku})` : ''}: ${window.location.origin}/product/${product._id || product.id || id}`} className="fx-text-link">Ask a question</SupportLink> about this product.</div></li>
             </ul>
           </div>
         </div>
@@ -405,7 +406,7 @@ function ProductDetails({ addToCart }) {
             )}
             {tab === 3 && (
               <div>
-                <p style={{ marginTop: 0 }}>Orders are delivered across Pakistan. Shipping charges and delivery details are confirmed with your order; no fixed delivery time is promised.</p>
+                <p style={{ marginTop: 0 }}>Orders are delivered across Pakistan. The delivery charge and tax are shown in your bag before you order; no fixed delivery time is promised.</p>
                 {isJewellery && <p>Jewellery availability is confirmed after you order. If a piece cannot be supplied, you receive a full refund.</p>}
                 <RouterLink to="/shipping-returns" className="fx-link">Read the shipping &amp; returns policy</RouterLink>
               </div>

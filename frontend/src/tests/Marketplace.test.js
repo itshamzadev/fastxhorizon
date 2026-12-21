@@ -9,7 +9,7 @@ import SellerPortal from '../pages/seller/SellerPortal';
 import { formatMinor } from '../services/marketplace';
 
 jest.mock('../services/apiClient', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), defaults: { baseURL: 'http://127.0.0.1:5000/api' } },
+  apiClient: { get: jest.fn(() => Promise.resolve({ data: {} })), post: jest.fn(), put: jest.fn(), patch: jest.fn(), defaults: { baseURL: 'http://127.0.0.1:5000/api' } },
   API_BASE_URL: 'http://127.0.0.1:5000/api',
 }));
 

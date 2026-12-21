@@ -72,11 +72,16 @@ router.patch('/store', write, async (req, res, next) => {
     const body = req.body || {};
     const set = {};
     const errors = {};
-    if (body.description !== undefined) { set.description = String(body.description).trim().slice(0, 2000); if (set.description.length < 20) errors.description = 'At least 20 characters.'; }
+    // The settings form always submits every field. Details a store never had
+    // (stores opened directly by an admin) may stay empty; filled ones may not be cleared.
+    const stillBlank = (key) => !String(body[key] ?? '').trim() && !req.merchant[key];
+    const ADDRESS_PARTS = ['line1', 'line2', 'city', 'district', 'province', 'postalCode'];
+    const addressBlank = (address) => ADDRESS_PARTS.every((part) => !String(address?.[part] || '').trim());
+    if (body.description !== undefined && !stillBlank('description')) { set.description = String(body.description).trim().slice(0, 2000); if (set.description.length < 20) errors.description = 'At least 20 characters.'; }
     for (const key of ['logo', 'banner']) if (body[key] !== undefined) { const value = String(body[key] || ''); if (value && !sellerProducts.sellerImage(value)) errors[key] = 'Upload the image through the seller portal.'; set[key] = value; }
-    if (body.contactEmail !== undefined) { const email = String(body.contactEmail).trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.contactEmail = 'Enter a valid email.'; set.contactEmail = email; }
-    if (body.contactPhone !== undefined) { const phone = requirements.normalizePkMobile(body.contactPhone); if (!phone) errors.contactPhone = 'Enter a valid mobile number.'; set.contactPhone = phone; }
-    for (const key of ['returnAddress', 'pickupAddress', 'operatingAddress']) if (body[key]) {
+    if (body.contactEmail !== undefined && !stillBlank('contactEmail')) { const email = String(body.contactEmail).trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.contactEmail = 'Enter a valid email.'; set.contactEmail = email; }
+    if (body.contactPhone !== undefined && !stillBlank('contactPhone')) { const phone = requirements.normalizePkMobile(body.contactPhone); if (!phone) errors.contactPhone = 'Enter a valid mobile number.'; set.contactPhone = phone; }
+    for (const key of ['returnAddress', 'pickupAddress', 'operatingAddress']) if (body[key] && !(addressBlank(body[key]) && addressBlank(req.merchant[key]))) {
       const a = body[key];
       set[key] = { line1: String(a.line1 || '').trim().slice(0, 200), line2: String(a.line2 || '').trim().slice(0, 200), city: String(a.city || '').trim().slice(0, 80), district: String(a.district || '').trim().slice(0, 80), province: String(a.province || '').trim().slice(0, 80), postalCode: String(a.postalCode || '').trim().slice(0, 12), country: 'Pakistan' };
       if (!set[key].line1 || !set[key].city) errors[key] = 'Address and city are required.';
@@ -159,7 +164,10 @@ router.get('/products', read, async (req, res, next) => {
     const { page: p, pageSize, skip } = page(req);
     const filter = { merchantId: req.merchant._id };
     const status = String(req.query.status || '');
-    if (status === 'out_of_stock') filter.stock = { $lte: 0 };
+    // These filters match the dashboard tiles that link to them.
+    if (status === 'out_of_stock') Object.assign(filter, { approvalStatus: 'published', stock: { $lte: 0 } });
+    else if (status === 'needs_changes') filter.approvalStatus = { $in: ['rejected', 'changes_requested'] };
+    else if (status === 'in_review') filter.$and = [{ $or: [{ approvalStatus: 'pending_review' }, { pendingRevision: { $exists: true } }] }];
     else if (['draft', 'pending_review', 'approved', 'published', 'rejected', 'changes_requested', 'archived', 'suspended'].includes(status)) filter.approvalStatus = status;
     const search = String(req.query.search || '').trim().slice(0, 80);
     if (search) { const safe = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); filter.$or = [{ name: { $regex: safe, $options: 'i' } }, { sku: { $regex: safe, $options: 'i' } }, { sellerSku: { $regex: safe, $options: 'i' } }]; }
@@ -200,13 +208,13 @@ router.patch('/products/:id/inventory', requireMerchant(['active', 'restricted']
   try {
     const product = await ownProduct(req);
     if (!product) return res.status(404).json({ code: 'not_found', message: 'Product not found.' });
-    const stock = Number(req.body?.stock);
+    const stock = sellerProducts.inputNumber(req.body?.stock);
     if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) return res.status(400).json({ code: 'validation_error', message: 'Stock must be a whole number.' });
     const set = { stock, availabilityStatus: stock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK', updatedAt: new Date() };
     if (Array.isArray(req.body?.variants)) {
       for (const entry of req.body.variants) {
-        const index = product.variants.findIndex((variant) => String(variant._id) === String(entry.id));
-        const value = Number(entry.stock);
+        const index = product.variants.findIndex((variant) => String(variant._id) === String(entry?.id));
+        const value = sellerProducts.inputNumber(entry?.stock);
         if (index < 0 || !Number.isInteger(value) || value < 0) return res.status(400).json({ code: 'validation_error', message: 'Invalid variant stock.' });
         set[`variants.${index}.stock`] = value;
         set[`variants.${index}.availabilityStatus`] = value > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK';
@@ -311,7 +319,7 @@ function sellerOrderView(order, { detail = false } = {}) {
     shipTo: VISIBLE_SHIP_TO.has(order.status) ? order.shipTo : { name: order.shipTo?.name || '', phone: '', address: '' },
     lines: order.lines.map((line) => ({ id: String(line._id), productId: String(line.productId), name: line.name, sku: line.sku, image: line.image, variantOptions: line.variantOptions, quantity: line.quantity, unitPriceMinor: line.unitPriceMinor, grossMinor: line.grossMinor, commissionBps: line.commissionBps, commissionMinor: line.commissionMinor, sellerNetMinor: line.sellerNetMinor, refundedQuantity: line.refundedQuantity, refundedMinor: line.refundedMinor })),
     shipments: order.shipments, history: order.history.map(({ status, note, actor: who, at }) => ({ status, note, actor: who, at })), cancelReason: order.cancelReason,
-    returnRequests: (order.returnRequests || []).map((r) => ({ id: String(r._id), lineId: String(r.lineId), quantity: r.quantity, reason: r.reason, status: r.status, sellerResponse: r.sellerResponse, adminDecision: r.adminDecision, createdAt: r.createdAt })),
+    returnRequests: (order.returnRequests || []).map((r) => ({ id: String(r._id), lineId: String(r.lineId), quantity: r.quantity, reason: r.reason, status: r.status, sellerResponse: r.sellerResponse, adminDecision: r.adminDecision, photoCount: (r.photos || []).length, createdAt: r.createdAt })),
   };
 }
 
@@ -456,7 +464,7 @@ router.get('/dashboard', read, async (req, res, next) => {
     const { from, to } = dateRange(req);
     const created = from || to ? { createdAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) } } : {};
     const merchantId = req.merchant._id;
-    const [productStats, orderStats, balance, totals, recent, outOfStock, pendingRevisions, openStats] = await Promise.all([
+    const [productStats, orderStats, balance, totals, recent, outOfStock, pendingRevisions, openStats, returnRequests] = await Promise.all([
       Product.aggregate([{ $match: { merchantId } }, { $group: { _id: '$approvalStatus', n: { $sum: 1 } } }]),
       SellerOrder.aggregate([{ $match: { merchantId, ...created } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
       ledger.balances(merchantId), ledger.totalsByType(merchantId, { from, to }),
@@ -464,15 +472,16 @@ router.get('/dashboard', read, async (req, res, next) => {
       Product.countDocuments({ merchantId, approvalStatus: 'published', stock: { $lte: 0 } }),
       Product.countDocuments({ merchantId, pendingRevision: { $exists: true } }),
       // Work waiting on the seller, whatever the selected date range.
-      SellerOrder.aggregate([{ $match: { merchantId, status: { $in: ['confirmed', 'processing', 'ready_to_dispatch', 'return_requested'] } } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+      SellerOrder.aggregate([{ $match: { merchantId, status: { $in: ['confirmed', 'processing', 'ready_to_dispatch'] } } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+      // Only returns the seller has not answered and FASTXHORIZON has not decided.
+      SellerOrder.countDocuments({ merchantId, 'returnRequests.status': 'requested' }),
     ]);
     const p = Object.fromEntries(productStats.map((row) => [row._id || 'draft', row.n]));
     const o = Object.fromEntries(orderStats.map((row) => [row._id, row.n]));
     const open = Object.fromEntries(openStats.map((row) => [row._id, row.n]));
     const toDispatch = (open.confirmed || 0) + (open.processing || 0) + (open.ready_to_dispatch || 0);
-    const returnRequests = open.return_requested || 0;
     const daily = await SellerOrder.aggregate([
-      { $match: { merchantId, status: { $nin: ['cancelled'] }, createdAt: { $gte: from || new Date(Date.now() - 30 * 86400000), ...(to ? { $lte: to } : {}) } } },
+      { $match: { merchantId, status: { $nin: ['cancelled'] }, createdAt: { $gte: from || new Date(Date.now() - 365 * 86400000), ...(to ? { $lte: to } : {}) } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Karachi' } }, grossMinor: { $sum: '$itemsGrossMinor' }, orders: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]);

@@ -52,6 +52,9 @@ interface FormValues {
   seoJson: string
 }
 
+const variantsToJson = (product?: Product) =>
+  product?.variants?.length ? JSON.stringify({ attributes: product.variantAttributes || [], variants: product.variants }, null, 2) : ''
+
 /** Create/edit product dialog with shared-schema validation. */
 export function ProductFormDialog({ open, onClose, product }: ProductFormDialogProps) {
   const isEdit = product !== undefined
@@ -83,6 +86,7 @@ export function ProductFormDialog({ open, onClose, product }: ProductFormDialogP
     physicalConfigJson: '',
     seoJson: '',
   })
+  const hasOptions = ((product?.variants ?? []) as { enabled?: boolean }[]).filter((variant) => variant.enabled !== false).length > 1
   const sellingPreview = Number(form.values.price)
   const originalPreview = Number(form.values.compareAtPrice)
   const discountPreview = Number.isFinite(sellingPreview) && Number.isFinite(originalPreview) && originalPreview > sellingPreview && originalPreview > 0 ? Math.round(((originalPreview - sellingPreview) / originalPreview) * 100) : 0
@@ -102,7 +106,7 @@ export function ProductFormDialog({ open, onClose, product }: ProductFormDialogP
       image: product?.image ?? '',
       inventoryMode: product?.inventoryMode ?? 'NUMERIC',
       availabilityStatus: product?.availabilityStatus ?? 'OUT_OF_STOCK',
-      variantJson: product?.variants?.length ? JSON.stringify({ attributes: product.variantAttributes || [], variants: product.variants }, null, 2) : '',
+      variantJson: variantsToJson(product),
       productType: product?.productType ?? 'PHYSICAL',
       specificationsJson: product?.specifications?.length ? JSON.stringify(product.specifications, null, 2) : '',
       attributesJson: product?.attributes?.length ? JSON.stringify(product.attributes, null, 2) : '',
@@ -116,7 +120,14 @@ export function ProductFormDialog({ open, onClose, product }: ProductFormDialogP
   }, [open, product?.id])
 
   const [categories, setCategories] = useState<CategoryTreeNode[]>([])
-  useEffect(() => { if (open) void categoryService.publicList().then((response) => setCategories(response.data)).catch(() => setCategories([])) }, [open])
+  useEffect(() => { if (open) void categoryService.publicList().then((response) => {
+    setCategories(response.data)
+    // The list shows its first entry for an unknown value: save what is shown.
+    const first = response.data[0]
+    if (!product && first && !response.data.some((category) => category.name === 'electronics' || category.slug === 'electronics')) form.setField('category', first.name)
+  }).catch(() => setCategories([]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
   const selectedCategory = useMemo(() => categories.find((category) => category.name === form.values.category || category.slug === form.values.category), [categories, form.values.category])
   // Deeper levels below the chosen category / subcategory (nested hierarchy).
   const branchNode = useMemo(() => (form.values.subcategory ? selectedCategory?.children.find((child) => child.name === form.values.subcategory || child.slug === form.values.subcategory) : selectedCategory) || null, [selectedCategory, form.values.subcategory])
@@ -136,7 +147,8 @@ export function ProductFormDialog({ open, onClose, product }: ProductFormDialogP
 
     try {
       let variantPayload: Record<string, unknown> = {}
-      if (form.values.variantJson.trim()) {
+      // Untouched options are not sent: their stock may have been sold meanwhile.
+      if (form.values.variantJson.trim() && form.values.variantJson !== variantsToJson(product)) {
         const parsed = JSON.parse(form.values.variantJson) as { attributes?: unknown[]; variants?: unknown[] }
         variantPayload = { variantsEnabled: true, variantAttributes: parsed.attributes || [], variants: parsed.variants || [] }
       }
@@ -283,7 +295,7 @@ export function ProductFormDialog({ open, onClose, product }: ProductFormDialogP
           <small className="field__hint">{discountPreview > 0 ? `${discountPreview}% OFF preview` : 'No valid discount will be shown.'}</small>
         </Field>
 
-        {form.values.inventoryMode === 'NUMERIC' ? <Field id="product-inventory" label="Inventory quantity" required error={form.errors.inventory}>
+        {form.values.inventoryMode === 'NUMERIC' ? <Field id="product-inventory" label="Inventory quantity" required error={form.errors.inventory} hint={hasOptions ? 'This product has several options. Each option also needs its own stock, set under Variants below.' : undefined}>
           <Input id="product-inventory" type="number" min="0" step="1" value={form.values.inventory} invalid={Boolean(form.errors.inventory)} onChange={(event) => { form.setField('inventory', event.target.value); form.clearError('inventory') }} />
         </Field> : <Field id="product-availability" label="Availability status" required>
           <Select id="product-availability" options={form.values.inventoryMode === 'SUPPLIER_BASED' ? [{ value: 'AVAILABLE_TO_ORDER', label: 'Available to order' }, { value: 'OUT_OF_STOCK', label: 'Out of stock' }] : [{ value: 'IN_STOCK', label: 'In Stock' }, { value: 'OUT_OF_STOCK', label: 'Out of Stock' }]} value={form.values.availabilityStatus} onChange={(event) => form.setField('availabilityStatus', event.target.value as FormValues['availabilityStatus'])} />
@@ -329,10 +341,10 @@ export function ProductFormDialog({ open, onClose, product }: ProductFormDialogP
         <Textarea id="product-variants" value={form.values.variantJson} onChange={(event) => form.setField('variantJson', event.target.value)} />
       </Field>
 
-      <Field id="product-image" label="Product image" hint="Upload an image up to 2 MB, or paste an image URL.">
+      <Field id="product-image" label="Product image" hint="Upload a JPG, PNG or WebP photo up to 2 MB, or paste an image URL.">
         <div style={{ display: 'grid', gap: 10 }}>
           <Input id="product-image-url" type="url" placeholder="https://example.com/product-image.jpg" value={form.values.image.startsWith('data:') ? '' : form.values.image} onChange={(event) => form.setField('image', event.target.value)} />
-          <Input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => handleImageFile(event.target.files?.[0])} />
+          <Input id="product-image-file" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => handleImageFile(event.target.files?.[0])} />
           {form.values.image && <img src={resolveMediaUrl(form.values.image)} alt="Product preview" style={{ width: 112, height: 80, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--color-border)' }} />}
         </div>
       </Field>

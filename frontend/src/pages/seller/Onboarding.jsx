@@ -13,11 +13,12 @@ const BANKS = ['Allied Bank', 'Askari Bank', 'Bank Alfalah', 'Bank AL Habib', 'B
 
 const READY_LIST = [
   ['CNIC', 'Clear photos of the front and back of your CNIC.'],
-  ['NTN', 'Your FBR registration number (NTN).'],
+  ['Address proof', 'An electricity bill or rent agreement.'],
+  ['Shop photos', 'Only for shopkeepers: a photo of your shop with its signboard and a photo of you holding your CNIC.'],
   ['Bank account', 'An account in your own or your business name, with its IBAN, plus a cheque, bank letter or statement as proof.'],
   ['Mobile number', 'A number our team can call to confirm your details.'],
   ['Store details', 'A store name, a short description and, if you have one, a logo.'],
-  ['Business papers', 'Only for registered businesses: registration certificate and authority letter where relevant.'],
+  ['Business papers', 'Only for registered businesses: NTN, registration certificate and authority letter where relevant.'],
 ];
 
 /** 12345-1234567-1 as the seller types. */
@@ -74,7 +75,7 @@ export default function Onboarding() {
     setForm({
       sellerType: app.sellerType || '',
       personal: { legalName: app.personal?.legalName || '', cnic: '', mobile: app.personal?.mobile || '', dateOfBirth: dateInput(app.personal?.dateOfBirth), address: { ...blankAddress, ...(app.personal?.address || {}) }, eligibilityConfirmed: Boolean(app.personal?.eligibilityConfirmed) },
-      business: { legalBusinessName: app.business?.legalBusinessName || '', category: app.business?.category || '', description: app.business?.description || '', address: { ...blankAddress, ...(app.business?.address || {}) }, phone: app.business?.phone || '', email: app.business?.email || '', website: app.business?.website || '', socialLinks: (app.business?.socialLinks || []).join('\n'), ntn: app.business?.ntn || '', salesTaxNumber: app.business?.salesTaxNumber || '', registrationNumber: app.business?.registrationNumber || '', incorporationDate: dateInput(app.business?.incorporationDate) },
+      business: { legalBusinessName: app.business?.legalBusinessName || '', category: app.business?.category || '', description: app.business?.description || '', address: { ...blankAddress, ...(app.business?.address || {}) }, phone: app.business?.phone || '', email: app.business?.email || '', website: app.business?.website || '', socialLinks: (app.business?.socialLinks || []).join('\n'), ntn: app.business?.ntn || '', unregisteredDeclared: Boolean(app.business?.unregisteredDeclared), salesTaxNumber: app.business?.salesTaxNumber || '', registrationNumber: app.business?.registrationNumber || '', incorporationDate: dateInput(app.business?.incorporationDate) },
       store: { name: app.store?.name || '', slug: app.store?.slug || '', description: app.store?.description || '', logo: app.store?.logo || '', banner: app.store?.banner || '', contactEmail: app.store?.contactEmail || me?.user?.email || '', contactPhone: app.store?.contactPhone || '', operatingAddress: { ...blankAddress, ...(app.store?.operatingAddress || {}) } },
       bank: { bankName: app.bankAccount?.bankName || '', accountHolderName: app.bankAccount?.accountHolderName || '', accountNumber: '', iban: '', branchName: app.bankAccount?.branchName || '', branchCode: app.bankAccount?.branchCode || '' },
       accepted: new Set((app.agreements || []).map(a => a.key)),
@@ -165,7 +166,7 @@ export default function Onboarding() {
     meta.requireVerifiedEmail && !me.user.emailVerified ? ['Verify your email address'] : [],
     app.sellerType ? [] : ['Choose your seller type'],
     [!app.personal?.legalName && 'Full legal name', !app.personal?.cnicMasked && 'CNIC number', !app.personal?.mobile && 'Mobile number', !app.personal?.address?.line1 && 'Home address'].filter(Boolean),
-    [!app.business?.category && 'What you sell', !app.business?.ntn && 'NTN', !app.business?.description && 'Business description'].filter(Boolean),
+    [!app.business?.category && 'What you sell', !app.business?.ntn && (isBusiness ? 'NTN' : !app.business?.unregisteredDeclared && 'NTN or not-registered confirmation'), !app.business?.description && 'Business description'].filter(Boolean),
     !app.sellerType ? ['Choose your seller type first'] : requiredDocs.filter(d => !d.satisfied).map(d => d.label),
     [!app.store?.name && 'Store name', !app.store?.slug && 'Store link', !app.store?.description && 'Store description', !app.store?.contactPhone && 'Store contact mobile', !app.store?.operatingAddress?.line1 && 'Pickup address'].filter(Boolean),
     app.bankAccount ? [] : ['Payout bank account'],
@@ -208,7 +209,7 @@ export default function Onboarding() {
           </div>
         ))}
         {errors.sellerType && <Notice tone="error">{errors.sellerType}</Notice>}
-        {typeInfo && <p className="fx-mp-typedocs"><strong>Documents you will need:</strong> {typeInfo.documents.filter(d => d.key !== 'additional').map(d => `${d.label}${d.required ? '' : d.conditional ? ' (if sales-tax registered)' : ' (optional)'}`).join(' · ')}</p>}
+        {typeInfo && <p className="fx-mp-typedocs"><strong>Documents you will need:</strong> {typeInfo.documents.filter(d => d.key !== 'additional').map(d => `${d.label}${d.required ? '' : d.conditional ? ` (${d.condition})` : ' (optional)'}`).join(' · ')}</p>}
         {editable && <div className="fx-mp-actions">{back}<button type="button" className="fx-btn" disabled={busy || !form.sellerType} onClick={() => saveSection('seller-type', { sellerType: form.sellerType })}>Save and continue</button></div>}
       </div>
     ),
@@ -221,7 +222,7 @@ export default function Onboarding() {
           <Field label="Full legal name *" error={errors.legalName} wide><input value={form.personal.legalName} onChange={update('personal', 'legalName')} autoComplete="name" /></Field>
           <Field label={`CNIC number${app.personal?.cnicMasked ? '' : ' *'}`} error={errors.cnic} hint={app.personal?.cnicMasked ? `Saved: ${app.personal.cnicMasked}. Leave empty to keep it.` : 'Format 12345-1234567-1'}><input value={form.personal.cnic} onChange={event => setForm(f => ({ ...f, personal: { ...f.personal, cnic: formatCnic(event.target.value) } }))} inputMode="numeric" autoComplete="off" maxLength={15} placeholder="12345-1234567-1" /></Field>
           <Field label="Mobile number *" error={errors.mobile} hint="03XX-XXXXXXX"><input value={form.personal.mobile} onChange={update('personal', 'mobile')} inputMode="tel" autoComplete="tel" /></Field>
-          <Field label="Date of birth" error={errors.dateOfBirth} hint="You must be at least 18."><input type="date" value={form.personal.dateOfBirth} onChange={update('personal', 'dateOfBirth')} /></Field>
+          <Field label={`Date of birth${isBusiness && typeInfo.group !== 'sole_proprietorship' ? '' : ' *'}`} error={errors.dateOfBirth} hint="You must be at least 18."><input type="date" value={form.personal.dateOfBirth} onChange={update('personal', 'dateOfBirth')} /></Field>
           <AddressFields value={form.personal.address} onChange={address => setForm(f => ({ ...f, personal: { ...f.personal, address } }))} errors={errors} prefix="address" provinces={provinces} required />
           <label className="fx-mp-check fx-mp-field--wide"><input type="checkbox" checked={form.personal.eligibilityConfirmed} onChange={update('personal', 'eligibilityConfirmed')} /> I confirm that I am legally eligible to enter into a seller agreement.</label>
           {errors.eligibilityConfirmed && <span className="fx-mp-field__error fx-mp-field--wide">{errors.eligibilityConfirmed}</span>}
@@ -236,10 +237,14 @@ export default function Onboarding() {
         <div className="fx-mp-form">
           {isBusiness && <Field label="Legal business name *" error={errors.legalBusinessName} wide><input value={form.business.legalBusinessName} onChange={update('business', 'legalBusinessName')} /></Field>}
           <Field label="What do you sell? *" error={errors.category}><select value={form.business.category} onChange={update('business', 'category')}><option value="">Choose…</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
-          <Field label="NTN / FBR registration number *" error={errors.ntn} hint="As shown on your FBR registration."><input value={form.business.ntn} onChange={update('business', 'ntn')} /></Field>
+          <Field label={`NTN / FBR registration number${isBusiness ? ' *' : ''}`} error={errors.ntn} hint={isBusiness ? 'As shown on your FBR registration.' : 'Leave empty if you do not have one.'}><input value={form.business.ntn} onChange={update('business', 'ntn')} /></Field>
           <Field label="Sales tax registration number (STRN)" error={errors.salesTaxNumber} hint="Only if you are registered for sales tax."><input value={form.business.salesTaxNumber} onChange={update('business', 'salesTaxNumber')} /></Field>
           {isBusiness && <Field label={`Registration number / CUIN${isCompany ? ' *' : ''}`} error={errors.registrationNumber}><input value={form.business.registrationNumber} onChange={update('business', 'registrationNumber')} /></Field>}
           {isBusiness && <Field label={`Incorporation / registration date${isCompany ? ' *' : ''}`} error={errors.incorporationDate}><input type="date" value={form.business.incorporationDate} onChange={update('business', 'incorporationDate')} /></Field>}
+          {!isBusiness && !form.business.ntn.trim() && (
+            <label className="fx-mp-check fx-mp-field--wide"><input type="checkbox" checked={form.business.unregisteredDeclared} onChange={update('business', 'unregisteredDeclared')} /> My business is not registered with FBR, and I am responsible for my own taxes.</label>
+          )}
+          {errors.unregisteredDeclared && <span className="fx-mp-field__error fx-mp-field--wide">{errors.unregisteredDeclared}</span>}
           <Field label="Business description *" error={errors.description} wide><textarea value={form.business.description} onChange={update('business', 'description')} maxLength={2000} /></Field>
           <Field label="Business phone" error={errors.phone}><input value={form.business.phone} onChange={update('business', 'phone')} inputMode="tel" /></Field>
           <Field label="Business email" error={errors.email}><input type="email" value={form.business.email} onChange={update('business', 'email')} /></Field>
@@ -263,7 +268,7 @@ export default function Onboarding() {
         {!form.sellerType ? <Notice tone="warning">Choose your seller type first. <button type="button" className="fx-link-btn" onClick={() => setStep(1)}>Choose seller type</button></Notice> : docs.map(doc => (
           <div key={doc.key} className="fx-mp-doc">
             <div>
-              <strong>{doc.label}</strong> {doc.required ? <span className="fx-small">(required)</span> : <span className="fx-small">({doc.conditional ? 'needed if sales-tax registered' : 'optional'})</span>}
+              <strong>{doc.label}</strong> {doc.required ? <span className="fx-small">(required)</span> : <span className="fx-small">({doc.conditional ? `needed ${doc.condition}` : 'optional'})</span>}
               <p><StatusPill status={doc.status} /> {doc.reviewNote && <span>— {doc.reviewNote}</span>}</p>
             </div>
             <div className="fx-mp-actions" style={{ marginTop: 0 }}>
@@ -376,7 +381,7 @@ export default function Onboarding() {
                 <span>{stepDone[index] ? ({
                   1: typeInfo?.label,
                   2: [app.personal?.legalName, app.personal?.cnicMasked].filter(Boolean).join(' · '),
-                  3: [app.business?.category, app.business?.ntn && `NTN ${app.business.ntn}`].filter(Boolean).join(' · '),
+                  3: [app.business?.category, app.business?.ntn ? `NTN ${app.business.ntn}` : 'Not registered'].filter(Boolean).join(' · '),
                   4: `${requiredDocs.length} required document${requiredDocs.length === 1 ? '' : 's'} uploaded`,
                   5: app.store?.name && `${app.store.name} · /store/${app.store.slug}`,
                   6: app.bankAccount && `${app.bankAccount.bankName} ${app.bankAccount.accountNumberMasked}`,

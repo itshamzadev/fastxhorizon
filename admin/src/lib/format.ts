@@ -30,7 +30,8 @@ export function formatPercent(value: number, fractionDigits = 1): string {
   return `${value.toFixed(fractionDigits)}%`
 }
 
-export function formatDate(iso: string): string {
+export function formatDate(iso?: string | null): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return '—'
   return new Date(iso).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
@@ -38,7 +39,8 @@ export function formatDate(iso: string): string {
   })
 }
 
-export function formatDateTime(iso: string): string {
+export function formatDateTime(iso?: string | null): string {
+  if (!iso || Number.isNaN(Date.parse(iso))) return '—'
   return new Date(iso).toLocaleString('en-US', {
     year: 'numeric',
     month: 'short',

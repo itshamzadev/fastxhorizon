@@ -47,7 +47,8 @@ let bigPng;
 let smallJpg;
 
 const customer = { name: 'Test Buyer', email: 'buyer@example.test', phone: '03001234567', shippingAddress: 'House 1, Street 2, Lahore', paymentMethod: 'cod' };
-const order = (items, extra = {}) => request(app).post('/api/checkout/create-order').send({ ...customer, items, ...extra });
+const token = require('jsonwebtoken').sign({ user: { id: '64b000000000000000000001' } }, process.env.JWT_SECRET);
+const order = (items, extra = {}) => request(app).post('/api/checkout/create-order').set('x-auth-token', token).send({ ...customer, items, ...extra });
 const uploadFile = (buffer, name) => request(app).post('/api/custom-designs').attach('image', buffer, name);
 
 run('custom design orders', () => {
@@ -111,7 +112,7 @@ run('custom design orders', () => {
       { productId: String(plain._id), quantity: 1, customDesign: { method: 'whatsapp' } },
     ]);
     expect(res.status).toBe(201);
-    expect(res.body.total).toBe(700 * 15);
+    expect(res.body).toMatchObject({ subtotal: 700 * 15, shipping: 500, tax: 210, total: 11210 });
     const saved = await Order.findOne({ orderNumber: res.body.orderNumber }).lean();
     const mugLines = saved.items.filter(item => String(item.productId) === String(mug._id));
     expect(mugLines).toHaveLength(2);

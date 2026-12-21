@@ -16,10 +16,12 @@ jest.mock('../../services/apiClient', () => ({
 import Checkout from '../../pages/Checkout';
 
 describe('Checkout snapshot', () => {
-  it('matches the rendered markup (empty cart)', () => {
+  beforeEach(() => sessionStorage.setItem('MERNEcommerceToken', 'token'));
+
+  it('matches the rendered markup (one item)', () => {
     const { asFragment } = render(
       <MemoryRouter initialEntries={['/checkout']}>
-        <Checkout cartItems={[]} onOrderComplete={() => {}} />
+        <Checkout cartItems={[{ _id: 'p1', name: 'Test Product', price: 1500, stock: 5, quantity: 1 }]} onOrderComplete={() => {}} />
       </MemoryRouter>
     );
     expect(asFragment()).toMatchSnapshot();

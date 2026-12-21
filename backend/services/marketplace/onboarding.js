@@ -100,8 +100,13 @@ async function validateSection(section, body, application, { strict = false } = 
     set['business.socialLinks'] = social;
     const ntn = req.normalizeTaxId(body.ntn);
     if (ntn === null) errors.ntn = 'Enter the NTN or FBR registration number exactly as issued.';
-    else if (!ntn) errors.ntn = 'An FBR registration number (NTN) is required before selling.';
-    else set['business.ntn'] = ntn;
+    else if (!ntn && business) errors.ntn = 'An NTN is required for a registered business.';
+    else if (!ntn && String(body.salesTaxNumber || '').trim()) errors.ntn = 'Enter your NTN too if you are registered for sales tax.';
+    else if (!ntn && body.unregisteredDeclared !== true) errors.unregisteredDeclared = 'Enter your NTN, or confirm that your business is not registered.';
+    else {
+      set['business.ntn'] = ntn;
+      set['business.unregisteredDeclared'] = !ntn;
+    }
     const strn = req.normalizeTaxId(body.salesTaxNumber);
     if (strn === null) errors.salesTaxNumber = 'Enter the sales tax registration number exactly as issued.';
     else set['business.salesTaxNumber'] = strn;
@@ -171,7 +176,7 @@ async function acceptAgreements(application, body, meta) {
 /** Document checklist with the current upload state of every item. */
 async function documentChecklist(application) {
   const settings = await getSettings();
-  const checklist = req.checklistFor(application.sellerType, { salesTaxNumber: application.business?.salesTaxNumber, overrides: settings.documentRequirementOverrides });
+  const checklist = req.checklistFor(application.sellerType, { salesTaxNumber: application.business?.salesTaxNumber, ntn: application.business?.ntn, overrides: settings.documentRequirementOverrides });
   const documents = await SellerDocument.find({ applicationId: application._id, status: { $ne: 'superseded' } }).sort({ createdAt: -1 }).lean();
   return checklist.map((item) => {
     const docs = documents.filter((doc) => doc.docType === item.key);
@@ -187,7 +192,8 @@ async function submissionProblems(application, user) {
   const settings = await getSettings();
   if (!application.sellerType) problems.push('Choose your seller type.');
   if (!application.personal?.legalName || !application.personal?.cnicLast4 || !application.personal?.mobile || !application.personal?.eligibilityConfirmed) problems.push('Complete your personal information.');
-  if (!application.business?.ntn || !application.business?.category || !application.business?.description) problems.push('Complete your business information.');
+  const taxStatus = application.business?.ntn || (!req.isBusinessType(application.sellerType) && application.business?.unregisteredDeclared);
+  if (!taxStatus || !application.business?.category || !application.business?.description) problems.push('Complete your business information.');
   if (req.isBusinessType(application.sellerType) && !application.business?.legalBusinessName) problems.push('Legal business name is required.');
   if (!application.store?.name || !application.store?.slug || !application.store?.contactEmail) problems.push('Complete your store details.');
   const bank = application.bankAccountId ? await SellerBankAccount.findById(application.bankAccountId).select('status').lean() : null;

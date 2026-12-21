@@ -6,7 +6,8 @@ import { optimizedMediaUrl } from '../../utils/media';
 import { Field, Notice, StatusPill } from '../../components/marketplace/SellerBits';
 import { PageHead, useLoad, useSeller } from './sellerContext';
 
-const FILTERS = ['', 'draft', 'pending_review', 'published', 'changes_requested', 'rejected', 'out_of_stock', 'suspended', 'archived'];
+const FILTER_LABELS = { ...PRODUCT_STATUS, in_review: 'In review', needs_changes: 'Needs changes' };
+const FILTERS = ['', 'draft', 'in_review', 'pending_review', 'published', 'needs_changes', 'changes_requested', 'rejected', 'out_of_stock', 'suspended', 'archived'];
 
 export function ProductList() {
   const [params, setParams] = useSearchParams();
@@ -20,6 +21,7 @@ export function ProductList() {
   const quickStock = async product => {
     const value = window.prompt(`New stock for ${product.name}`, String(product.stock ?? 0));
     if (value === null) return;
+    if (!/^\d+$/.test(value.trim())) { setMessage({ tone: 'error', text: 'Stock must be a whole number. Nothing was changed.' }); return; }
     try { await sellerApi.patch(`products/${product._id || product.id}/inventory`, { stock: Number(value) }); setMessage({ tone: 'success', text: 'Stock updated.' }); reload(); } catch (err) { setMessage({ tone: 'error', text: apiError(err).message }); }
   };
   const set = (key, value) => { const next = new URLSearchParams(params); if (value) next.set(key, value); else next.delete(key); if (key !== 'page') next.delete('page'); setParams(next); };
@@ -28,7 +30,7 @@ export function ProductList() {
     <>
       <PageHead title="Products"><button type="button" className="fx-btn" onClick={() => navigate('/seller/products/new')}>Add product</button></PageHead>
       <form className="fx-mp-filters" onSubmit={e => { e.preventDefault(); set('search', search.trim()); }}>
-        <select aria-label="Status" value={status} onChange={e => set('status', e.target.value)}>{FILTERS.map(f => <option key={f} value={f}>{f ? PRODUCT_STATUS[f] : 'All products'}</option>)}</select>
+        <select aria-label="Status" value={status} onChange={e => set('status', e.target.value)}>{FILTERS.map(f => <option key={f} value={f}>{f ? FILTER_LABELS[f] : 'All products'}</option>)}</select>
         <input type="search" placeholder="Search name or SKU" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search products" />
         <button type="submit" className="fx-btn fx-btn--ghost fx-btn--sm">Search</button>
       </form>
@@ -75,6 +77,8 @@ function toForm(p) {
   };
 }
 
+const typed = value => String(value ?? '').trim() || null;
+
 export function ProductEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -91,7 +95,7 @@ export function ProductEditor() {
   React.useEffect(() => { sellerApi.get('categories').then(r => setCategories(r.data)).catch(() => {}); }, []);
   const load = React.useCallback(() => {
     if (isNew) return;
-    sellerApi.get(`products/${id}`).then(r => { setProduct(r.data); setForm(toForm(r.data)); }).catch(err => setMessage({ tone: 'error', text: apiError(err).message }));
+    sellerApi.get(`products/${id}`).then(r => { setProduct(r.data); setForm(toForm({ ...r.data, ...(r.data.pendingRevisionFields || {}) })); }).catch(err => setMessage({ tone: 'error', text: apiError(err).message }));
   }, [id, isNew]);
   React.useEffect(() => { load(); }, [load]);
 
@@ -103,9 +107,10 @@ export function ProductEditor() {
     return {
       name: form.name, description: form.description, shortDescription: form.shortDescription, brand: form.brand, sellerSku: form.sellerSku,
       categoryId: form.categoryId || undefined, category: category ? category.name : undefined,
-      price: Number(form.price), compareAtPrice: form.compareAtPrice === '' ? null : Number(form.compareAtPrice), stock: Number(form.stock),
+      // Sent as typed: the server rejects text that is not a number instead of saving it as empty or 0.
+      price: typed(form.price), compareAtPrice: typed(form.compareAtPrice), stock: typed(form.stock),
       images: form.images, tags: form.tags.split(',').map(t => t.trim()).filter(Boolean), productType: 'PHYSICAL',
-      physicalConfiguration: { ...form.physicalConfiguration, weight: form.physicalConfiguration.weight === '' ? null : Number(form.physicalConfiguration.weight) },
+      physicalConfiguration: { ...form.physicalConfiguration, weight: typed(form.physicalConfiguration.weight) },
     };
   };
 
@@ -132,7 +137,7 @@ export function ProductEditor() {
       // eslint-disable-next-line no-await-in-loop
       const r = await act(() => sellerApi.upload('images', file), null);
       if (!r) break;
-      setForm(f => ({ ...f, images: [...f.images, r.data.url].slice(0, 12) }));
+      setForm(f => ({ ...f, images: [...new Set([...f.images, r.data.url])].slice(0, 12) }));
     }
   };
 
@@ -188,7 +193,7 @@ export function ProductEditor() {
           <Field label="Original price (PKR)" error={errors.compareAtPrice} hint="Only if you genuinely sold at this price before."><input value={form.compareAtPrice} onChange={update('compareAtPrice')} inputMode="decimal" /></Field>
           <Field label="Stock *" error={errors.stock}><input value={form.stock} onChange={update('stock')} inputMode="numeric" /></Field>
           <Field label="Condition"><select value={form.physicalConfiguration.condition} onChange={updatePc('condition')}><option value="new">New</option><option value="used">Used</option><option value="refurbished">Refurbished</option></select></Field>
-          <Field label="Weight"><input value={form.physicalConfiguration.weight} onChange={updatePc('weight')} inputMode="decimal" /></Field>
+          <Field label="Weight" error={errors.weight}><input value={form.physicalConfiguration.weight} onChange={updatePc('weight')} inputMode="decimal" /></Field>
           <Field label="Weight unit"><select value={form.physicalConfiguration.weightUnit} onChange={updatePc('weightUnit')}><option value="g">g</option><option value="kg">kg</option></select></Field>
           <Field label="Warranty"><input value={form.physicalConfiguration.warranty} onChange={updatePc('warranty')} maxLength={200} /></Field>
           <Field label="Shipping information"><input value={form.physicalConfiguration.shippingInfo} onChange={updatePc('shippingInfo')} maxLength={500} /></Field>

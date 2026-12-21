@@ -1,6 +1,6 @@
 /**
- * LOCAL TESTING ONLY: switch on the manual payment type and the UBL, JazzCash
- * and Easypaisa methods so they appear at local checkout.
+ * LOCAL TESTING ONLY: switch on the manual payment type and the UBL and JazzCash
+ * methods so they appear at local checkout.
  *
  *   node scripts/enable-manual-payments-local.js            # dry run
  *   node scripts/enable-manual-payments-local.js --apply    # write
@@ -18,7 +18,7 @@ const AdminAuditLog = require('../models/adminAuditLog');
 const { methodReadinessProblems, unverifiedMethodsAllowed } = require('../services/manualPayments');
 
 const APPLY = process.argv.includes('--apply');
-const KEYS = ['ubl-bank', 'jazzcash', 'easypaisa'];
+const KEYS = ['ubl-bank', 'jazzcash'];
 const ACCOUNT_FIELDS = ['accountTitle', 'accountNumber', 'mobileNumber', 'iban', 'bankName', 'accountType'];
 
 (async () => {

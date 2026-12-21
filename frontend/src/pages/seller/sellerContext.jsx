@@ -15,11 +15,16 @@ export function PageHead({ title, subtitle, children }) {
 /** Small data loader: { data, error, loading, reload }. */
 export function useLoad(loader, deps = []) {
   const [state, setState] = React.useState({ data: null, error: '', loading: true });
+  const latest = React.useRef(0);
   const run = React.useCallback(() => {
+    // Only the newest request may update the screen (fast filter or page changes).
+    latest.current += 1;
+    const request = latest.current;
+    const update = next => { if (request === latest.current) setState(next); };
     setState(s => ({ ...s, loading: true }));
     return Promise.resolve().then(loader)
-      .then(data => setState({ data, error: '', loading: false }))
-      .catch(err => setState({ data: null, error: err?.response?.data?.message || 'Could not load this page.', loading: false }));
+      .then(data => update({ data, error: '', loading: false }))
+      .catch(err => update({ data: null, error: err?.response?.data?.message || 'Could not load this page.', loading: false }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   React.useEffect(() => { run(); }, [run]);

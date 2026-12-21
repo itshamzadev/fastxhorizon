@@ -84,7 +84,7 @@ router.post('/', async (req, res) => {
     if (!validPhone(phone)) return res.status(400).json({ message: 'Please enter a valid contact number (10–15 digits).', field: 'phone' });
     if (!validEmail(email)) return res.status(400).json({ message: 'Please enter a valid email address or leave it empty.', field: 'email' });
     const product = await Product.findById(productId).lean();
-    if (!product || product.status === 'archived') return res.status(404).json({ message: 'Product not found.' });
+    if (!product || product.status !== 'active' || product.merchantHidden === true || (product.approvalStatus && product.approvalStatus !== 'published')) return res.status(404).json({ message: 'Product not found.' });
     const variant = mongoose.isValidObjectId(variantId) ? (product.variants || []).find(item => String(item._id) === String(variantId)) : null;
     if (variantId && !variant) return res.status(404).json({ message: 'Selected variant was not found.' });
     const inventory = variant || product;

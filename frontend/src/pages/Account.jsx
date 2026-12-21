@@ -16,6 +16,8 @@ import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import MarketplaceOrderPanel from '../components/marketplace/MarketplaceOrderPanel';
 import { useMarketplaceInfo } from '../services/marketplace';
 import EmailVerificationCard from '../components/account/EmailVerificationCard';
+import { signOut as endCustomerSession } from '../services/customerSession';
+import AddressBook from '../components/account/AddressBook';
 import MyOrders from '../components/tracking/MyOrders';
 
 /** Customer account hub: profile summary and shortcuts. */
@@ -39,7 +41,7 @@ export default function Account() {
   }, [token]);
 
   const signOut = () => {
-    sessionStorage.removeItem('MERNEcommerceToken');
+    endCustomerSession();
     notify({ severity: 'success', message: 'Signed out successfully.' });
     navigate('/');
   };
@@ -86,6 +88,7 @@ export default function Account() {
         <RouterLink to="/track-order" className="fx-account__card"><LocalShippingOutlinedIcon /><h2>Track an order</h2><p>Follow a parcel with its tracking or order number.</p></RouterLink>
         <RouterLink to="/shipping-returns" className="fx-account__card"><LocalShippingOutlinedIcon /><h2>Shipping &amp; returns</h2><p>Delivery, damaged-item and refund information.</p></RouterLink>
       </div>
+      <AddressBook accountName={profile?.name || ''} />
       <MyOrders />
       <MyPayments />
     </div>

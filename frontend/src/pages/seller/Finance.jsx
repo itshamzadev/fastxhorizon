@@ -5,7 +5,7 @@ import { PageHead, useLoad } from './sellerContext';
 
 const TYPE_LABELS = {
   sale: 'Sale', commission: 'Commission', withholding_tax: 'Tax withheld', release: 'Released', refund: 'Refund', commission_reversal: 'Commission reversed',
-  withholding_reversal: 'Tax reversed', withdrawal_reserve: 'Withdrawal reserved', withdrawal_release: 'Withdrawal returned', withdrawal_paid: 'Withdrawal paid', adjustment: 'Adjustment',
+  withholding_reversal: 'Tax reversed', withdrawal_reserve: 'Withdrawal reserved', withdrawal_release: 'Withdrawal returned', withdrawal_paid: 'Withdrawal paid', withdrawal_reversal: 'Withdrawal reversed', adjustment: 'Adjustment',
 };
 const newKey = () => `wd-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -38,7 +38,7 @@ export default function Finance() {
     try {
       const { file, ...fields } = bankForm;
       await sellerApi.upload('bank-accounts', file, fields);
-      setMessage({ tone: 'success', text: 'New bank account submitted for verification. Your current verified account stays in use until it is approved.' }); setBankForm(null); reloadAll();
+      setMessage({ tone: 'success', text: `Bank account submitted for verification.${s?.verifiedBank ? ' Your current verified account stays in use until it is approved.' : ''}` }); setBankForm(null); reloadAll();
     } catch (err) { const e = apiError(err); setBankErrors(e.fields); setMessage({ tone: 'error', text: e.message }); } finally { setBusy(false); }
   };
   const statement = () => sellerApi.openBlob('finance/statement.csv', { download: true, filename: 'fastxhorizon-statement.csv' }).catch(() => setMessage({ tone: 'error', text: 'Could not download the statement.' }));
@@ -99,7 +99,7 @@ export default function Finance() {
         {(banks.data || []).map(b => (
           <div key={b.id} className="fx-mp-doc"><div><strong>{b.bankName}</strong> · {b.accountHolderName} · {b.accountNumberMasked} · {b.ibanMasked}<p><StatusPill status={b.status} /> {b.reviewNote}</p></div></div>
         ))}
-        {!bankForm ? <div className="fx-mp-actions"><button type="button" className="fx-btn fx-btn--ghost fx-btn--sm" onClick={() => setBankForm({ bankName: '', accountHolderName: '', accountNumber: '', iban: '', branchName: '', branchCode: '', file: null })}>Change bank account</button></div> : (
+        {!bankForm ? <div className="fx-mp-actions"><button type="button" className="fx-btn fx-btn--ghost fx-btn--sm" onClick={() => setBankForm({ bankName: '', accountHolderName: '', accountNumber: '', iban: '', branchName: '', branchCode: '', file: null })}>{banks.data?.length ? 'Change bank account' : 'Add bank account'}</button></div> : (
           <>
             <Notice tone="info">A new account must be verified by FASTXHORIZON before payouts use it.</Notice>
             <div className="fx-mp-form">

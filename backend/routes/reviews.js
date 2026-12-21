@@ -1,4 +1,5 @@
 const express = require('express');
+const { escapeRegex } = require('../utils/escapeRegex');
 const mongoose = require('mongoose');
 const Product = require('../models/product');
 const Review = require('../models/review');
@@ -54,6 +55,9 @@ router.post('/', auth, rateLimitReview, async (req, res) => {
 });
 
 router.patch('/:id', auth, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Review cannot be edited.' });
+  if (req.body.rating !== undefined && !(Number.isInteger(Number(req.body.rating)) && Number(req.body.rating) >= 1 && Number(req.body.rating) <= 5)) return res.status(400).json({ message: 'Rating must be from 1 to 5.' });
+  if (req.body.comment !== undefined && !clean(req.body.comment, 2000)) return res.status(400).json({ message: 'Please write a review comment.' });
   const customerId = req.user?.id || req.user?._id;
   const review = await Review.findOne({ _id: req.params.id, customerId, status: { $in: ['PENDING', 'REJECTED'] } });
   if (!review) return res.status(404).json({ message: 'Review cannot be edited.' });
@@ -66,6 +70,7 @@ router.patch('/:id', auth, async (req, res) => {
 });
 
 router.delete('/:id', auth, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Review cannot be deleted.' });
   const result = await Review.deleteOne({ _id: req.params.id, customerId: req.user?.id || req.user?._id, status: { $in: ['PENDING', 'REJECTED'] } });
   if (!result.deletedCount) return res.status(404).json({ message: 'Review cannot be deleted.' });
   return res.status(204).send();
@@ -77,7 +82,7 @@ admin.get('/', async (req, res) => {
   const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1); const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
   const filter = {}; if (['PENDING', 'APPROVED', 'REJECTED', 'HIDDEN'].includes(req.query.status)) filter.status = req.query.status;
   if (req.query.rating) filter.rating = Number(req.query.rating);
-  const search = clean(req.query.search, 100); if (search) filter.$or = [{ title: { $regex: search, $options: 'i' } }, { comment: { $regex: search, $options: 'i' } }];
+  const search = escapeRegex(clean(req.query.search, 100)); if (search) filter.$or = [{ title: { $regex: search, $options: 'i' } }, { comment: { $regex: search, $options: 'i' } }];
   const [items, total, counts] = await Promise.all([Review.find(filter).populate('productId', 'name sku').populate('customerId', 'name email').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), Review.countDocuments(filter), Review.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }])]);
   return res.json({ data: { reviews: items, total, page, limit, totalPages: Math.ceil(total / limit), hasMore: page * limit < total, counts: counts.reduce((out, row) => { out[row._id] = row.count; return out; }, {}) } });
 });

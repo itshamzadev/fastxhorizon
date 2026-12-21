@@ -1,13 +1,13 @@
 /**
- * Add the Easypaisa QR and JazzCash QR payment methods to the LOCAL store.
+ * Add the JazzCash QR payment method to the LOCAL store.
  *
  *   node scripts/add-qr-payment-methods-local.js <dir>            # dry run
  *   node scripts/add-qr-payment-methods-local.js <dir> --apply    # write
  *
- * <dir> holds easypaisa-qr.(png|jpg|webp) and jazzcash-qr.(…), the wallet
- * "receive money" QR images supplied by the business. Each new method copies
+ * <dir> holds jazzcash-qr.(png|jpg|webp), the wallet
+ * "receive money" QR image supplied by the business. Each new method copies
  * the account title, mobile number, logo and proof fields of its wallet method
- * (easypaisa / jazzcash) and is added after the existing methods. New methods
+ * (jazzcash) and is added after the existing methods. New methods
  * are enabled but NOT verified: production hides them until an admin verifies.
  * Existing methods are never changed. Re-running skips methods that exist.
  */
@@ -27,9 +27,8 @@ const EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
 
 const qrInstructions = (app, holder) => `This QR code belongs to a personal ${app} wallet held by ${holder}; it is not a company account. Open your ${app} app, scan the code and check that the name shown is ${holder} before you pay. Pay the exact payable amount, then enter the transaction ID and upload the payment screenshot below. Paying from this phone? Use "Save QR image", then choose it from your gallery in the app's QR scanner if your app offers that, or send the payment to the mobile number shown.`;
 
-// Order: COD (1), UBL, JazzCash, Easypaisa (2-4), then these two (5, 6).
+// Added after the existing methods.
 const NEW_METHODS = [
-  { key: 'easypaisa-qr', name: 'Easypaisa QR', from: 'easypaisa', file: 'easypaisa-qr', app: 'Easypaisa' },
   { key: 'jazzcash-qr', name: 'JazzCash QR', from: 'jazzcash', file: 'jazzcash-qr', app: 'JazzCash' },
 ];
 

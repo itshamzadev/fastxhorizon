@@ -13,8 +13,10 @@ const { enqueueOrderStockEvents, markOrderStockSyncFailed } = require('../servic
 const { PaymentValidationError, publicMethod, validateProof, isMethodLive } = require('../services/manualPayments');
 const emailEvents = require('../services/email/events');
 const marketplaceOrders = require('../services/marketplace/orders');
-const sharedRateLimit = require('../services/sharedRateLimit');
 const customDesigns = require('../services/customDesigns');
+const stockReservation = require('../services/stockReservation');
+const { chargesFor, orderBreakdown } = require('../utils/orderCharges');
+const { PUBLIC_MERCHANT_CONDITION } = require('../services/marketplace/visibility');
 
 const router = express.Router();
 
@@ -68,7 +70,7 @@ async function priceOrderLines(items, { withDesigns = false } = {}) {
   normalizedItems.forEach(item => { const key = `${item.productId}:${item.variantId || 'default'}:${item.design ? item.design.token || item.design.method : 'none'}`; const current = mergedItems.get(key); mergedItems.set(key, { productId: item.productId, variantId: item.variantId, design: item.design, quantity: (current?.quantity || 0) + item.quantity }); });
   const requestedItems = [...mergedItems.values()];
   const productIds = [...new Set(requestedItems.map(item => item.productId))];
-  const products = await Product.find({ _id: { $in: productIds }, status: { $ne: 'archived' }, merchantHidden: { $ne: true } }).lean();
+  const products = await Product.find({ _id: { $in: productIds }, status: 'active', price: { $gt: 0 }, ...PUBLIC_MERCHANT_CONDITION }).lean();
 
   if (products.length !== productIds.length) {
     return { status: 400, error: 'One or more products are no longer available.' };
@@ -93,21 +95,27 @@ async function priceOrderLines(items, { withDesigns = false } = {}) {
     }
   }
 
+  // An option that was removed or switched off must not quietly turn into the
+  // base product at another price. With one option the line stays sellable.
+  for (const item of requestedItems) {
+    if (!item.variantId) continue;
+    const product = productMap.get(item.productId);
+    const options = stockReservation.enabledVariants(product);
+    if (options.some(variant => String(variant._id) === item.variantId)) continue;
+    if (options.length > 1) return { status: 409, error: `The option you chose for ${product.name} is no longer available. Please remove it from your bag and choose again.`, code: 'option_unavailable' };
+    item.variantId = options[0] ? String(options[0]._id) : null;
+  }
+
   const quantityAdjustments = [];
   const fulfillableItems = requestedItems.map(item => {
     const product = productMap.get(item.productId);
-    const availabilityMode = ['AVAILABILITY_BASED', 'AVAILABILITY'].includes(product?.inventoryMode);
-    const availableToOrder = product?.availabilityStatus === 'AVAILABLE_TO_ORDER';
-    const supplierBased = product?.inventoryMode === 'SUPPLIER_BASED' || availableToOrder;
-    if (availabilityMode || supplierBased) return item;
-
-    const available = Math.max(0, Number(product?.stock) || 0);
-    const quantity = Math.min(item.quantity, available);
+    const quantity = Math.min(item.quantity, stockReservation.availableQuantity(product, item.variantId));
     if (quantity !== item.quantity) quantityAdjustments.push({ productId: item.productId, requested: item.quantity, fulfilled: quantity });
     return { ...item, quantity };
   });
-  if (fulfillableItems.some(item => item.quantity < 1)) {
-    return { status: 409, error: 'One or more products are out of stock.' };
+  const soldOut = fulfillableItems.filter(item => item.quantity < 1).map(item => productMap.get(item.productId).name);
+  if (soldOut.length) {
+    return { status: 409, error: `Sold out: ${[...new Set(soldOut)].join(', ')}. Please remove it from your bag to continue.`, code: 'out_of_stock' };
   }
 
   const orderItems = fulfillableItems.map(item => {
@@ -126,8 +134,8 @@ async function priceOrderLines(items, { withDesigns = false } = {}) {
     };
   });
 
-  const orderTotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  return { productMap, quantityAdjustments, fulfillableItems, orderItems, orderTotal };
+  const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  return { productMap, quantityAdjustments, fulfillableItems, orderItems, subtotal };
 }
 
 /**
@@ -238,25 +246,13 @@ async function priceOrderLines(items, { withDesigns = false } = {}) {
  *                   type: string
  *                   description: Description of the server error.
  */
-/**
- * Signed-in customers send their token; guests send none. A token that is
- * sent must be valid (an expired session is not silently turned into a guest
- * order). Guest orders are limited per IP across all server instances.
- */
-async function customerOrGuest(req, res, next) {
+/** Orders need a customer account; the storefront offers sign-up and sign-in on the checkout page. */
+function requireCustomer(req, res, next) {
   if (req.header('x-auth-token')) return auth(req, res, next);
-  req.user = null;
-  try {
-    const result = await sharedRateLimit.hit(`checkout-guest:${req.ip}`, 10, 60 * 60 * 1000);
-    if (result.limited) {
-      res.setHeader('Retry-After', String(result.retryAfterSeconds));
-      return res.status(429).json({ error: 'Too many orders from this connection. Please wait a little or sign in to continue.', code: 'rate_limited' });
-    }
-  } catch (error) { return next(error); }
-  return next();
+  return res.status(401).json({ error: 'Please sign in or create an account to place your order.', code: 'sign_in_required' });
 }
 
-router.post('/create-order', customerOrGuest, async (req, res) => {
+router.post('/create-order', requireCustomer, async (req, res) => {
   try {
     const { items, name, email, phone, shippingAddress } = req.body;
     const paymentMethod = req.body?.paymentMethod;
@@ -281,7 +277,7 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
     if (idempotencyKey.length > 120) return res.status(400).json({ error: 'Invalid checkout idempotency key.' });
     if (idempotencyKey) {
       const previous = await Order.findOne({ idempotencyKey }).lean();
-      if (previous) return res.status(200).json({ message: 'Order already created.', orderNumber: previous.orderNumber, paymentStatus: previous.paymentStatus, paymentLifecycle: previous.paymentLifecycle, availabilityStatus: previous.availabilityStatus, items: previous.items, total: previous.total, statusHistory: previous.statusHistory, statusFlow: STATUS_FLOW, idempotent: true });
+      if (previous) return res.status(200).json({ message: 'Order already created.', orderNumber: previous.orderNumber, paymentStatus: previous.paymentStatus, paymentLifecycle: previous.paymentLifecycle, availabilityStatus: previous.availabilityStatus, items: previous.items, ...orderBreakdown(previous), statusHistory: previous.statusHistory, statusFlow: STATUS_FLOW, idempotent: true });
     }
 
     if (!emailRegex.test(trimmedEmail)) {
@@ -310,7 +306,8 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
 
     const priced = await priceOrderLines(items, { withDesigns: true });
     if (priced.error) return res.status(priced.status).json({ error: priced.error, ...(priced.code ? { code: priced.code } : {}) });
-    const { productMap, quantityAdjustments, fulfillableItems, orderTotal } = priced;
+    const { productMap, quantityAdjustments, fulfillableItems } = priced;
+    const { subtotal, shipping, tax, total: orderTotal } = chargesFor(priced.subtotal, paymentMethod);
 
     // Marketplace: every third-party line must be sellable now (feature flags,
     // seller active, product published). Official-only carts pass unchanged.
@@ -328,29 +325,17 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
     // earlier reservations if a later line cannot be fulfilled.
     const reserved = [];
     const stockAfterSale = [];
+    const releaseReserved = () => Promise.all(reserved.filter(item => item.tracked).map(item => stockReservation.releaseLine(item)));
     try {
       for (const item of fulfillableItems) {
-        const candidate = await Product.findById(item.productId).select('stock status inventoryMode availabilityStatus');
-        const availabilityMode = ['AVAILABILITY_BASED', 'AVAILABILITY'].includes(candidate?.inventoryMode) || candidate?.availabilityStatus === 'AVAILABLE_TO_ORDER';
-        // Supplier-based catalog items are available to order without a local
-        // numeric stock reservation. Numeric inventory modes still require an
-        // atomic stock check and decrement below.
-        const supplierBased = candidate?.inventoryMode === 'SUPPLIER_BASED' || candidate?.availabilityStatus === 'AVAILABLE_TO_ORDER';
-        const availabilityConfirmed = ['IN_STOCK', 'AVAILABLE_TO_ORDER'].includes(candidate?.availabilityStatus);
-        const updated = candidate && candidate.status !== 'archived' && (supplierBased || (availabilityMode && availabilityConfirmed) || (!availabilityMode && candidate.stock >= item.quantity))
-          ? (availabilityMode ? candidate : await Product.findOneAndUpdate({ _id: item.productId, stock: { $gte: item.quantity }, status: { $ne: 'archived' } }, { $inc: { stock: -item.quantity }, $set: { updatedAt: new Date() } }, { new: true }))
-          : null;
-        if (!updated) throw new Error('INSUFFICIENT_STOCK');
-        if (!availabilityMode && !supplierBased) stockAfterSale.push(updated);
-        if (!availabilityMode && !supplierBased && Number(updated.stock) === 0) {
-          await Product.updateOne({ _id: updated._id, stock: 0 }, { $set: { availabilityStatus: 'OUT_OF_STOCK', updatedAt: new Date() } });
-        } else if (!availabilityMode && !supplierBased && Number(updated.stock) > 0) {
-          await Product.updateOne({ _id: updated._id, stock: { $gt: 0 } }, { $set: { availabilityStatus: 'IN_STOCK', updatedAt: new Date() } });
-        }
-        reserved.push({ ...item, availabilityMode });
+        // eslint-disable-next-line no-await-in-loop
+        const taken = await stockReservation.reserveLine(item);
+        if (!taken) throw new Error('INSUFFICIENT_STOCK');
+        if (taken.tracked) stockAfterSale.push(taken.product);
+        reserved.push({ ...item, tracked: taken.tracked, variantTracked: taken.variantTracked });
       }
     } catch (reservationError) {
-      await Promise.all(reserved.filter(item => !item.availabilityMode).map(item => Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } })));
+      await releaseReserved();
       return res.status(409).json({ error: reservationError.message === 'INSUFFICIENT_STOCK' ? 'One or more products do not have enough stock.' : 'Unable to reserve inventory.' });
     }
 
@@ -363,7 +348,7 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
       try {
         paymentSubmission = await PaymentSubmission.create({ orderId, orderNumber, email: trimmedEmail.toLowerCase(), methodKey: method.key, amount: orderTotal, currency: 'PKR', state: 'PENDING_VERIFICATION', methodSnapshot: publicMethod(method), values: proof.values, evidence: proof.evidence, referenceFingerprint: proof.fingerprint, activeReference: proof.fingerprint, attempt: 1, history: [{ action: 'submitted', actor: 'customer' }] });
       } catch (submissionError) {
-        await Promise.all(reserved.filter(item => !item.availabilityMode).map(item => Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } })));
+        await releaseReserved();
         if (submissionError?.code === 11000) return res.status(409).json({ error: 'This transaction reference has already been submitted.', code: 'duplicate_reference' });
         throw submissionError;
       }
@@ -380,6 +365,9 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
       shippingAddress: trimmedAddress,
       ...(shippingCity ? { shippingCity } : {}),
       items: orderItems,
+      subtotal,
+      shippingFee: shipping,
+      taxAmount: tax,
       total: orderTotal,
       currency: 'PKR',
       paymentMethod,
@@ -387,7 +375,6 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
       paymentLifecycle: 'PENDING_PAYMENT_VERIFICATION',
       availabilityStatus: orderItems.some(item => productMap.get(String(item.productId))?.inventoryMode === 'AVAILABILITY_BASED') ? 'PENDING_CONFIRMATION' : 'CONFIRMED',
       marketingConsent: req.body?.marketingConsent === true,
-      guestCheckout: req.user ? undefined : true,
       marketplace: cart.hasThirdParty ? true : undefined,
     });
 
@@ -401,14 +388,14 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
       if (order.marketplace) {
         // Seller sub-orders (idempotent). A failure here does not lose the
         // order: admins can re-run the split from Marketplace → Orders.
-        try { await marketplaceOrders.createSubOrders(order, { reservedProductIds: new Set(stockAfterSale.map(product => String(product._id))) }); } catch (splitError) { console.error('Marketplace sub-order split failed:', splitError.message); }
+        try { await marketplaceOrders.createSubOrders(order, { reservedLines: reserved }); } catch (splitError) { console.error('Marketplace sub-order split failed:', splitError.message); }
       }
     } catch (saveError) {
-      await Promise.all(reserved.filter(item => !item.availabilityMode).map(item => Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } })));
+      await releaseReserved();
       if (paymentSubmission) await PaymentSubmission.deleteOne({ _id: paymentSubmission._id }).catch(() => {});
       if (saveError?.code === 11000 && idempotencyKey) {
         const previous = await Order.findOne({ idempotencyKey }).lean();
-        if (previous) return res.status(200).json({ message: 'Order already created.', orderNumber: previous.orderNumber, paymentStatus: previous.paymentStatus, paymentLifecycle: previous.paymentLifecycle, availabilityStatus: previous.availabilityStatus, items: previous.items, total: previous.total, statusHistory: previous.statusHistory, statusFlow: STATUS_FLOW, idempotent: true });
+        if (previous) return res.status(200).json({ message: 'Order already created.', orderNumber: previous.orderNumber, paymentStatus: previous.paymentStatus, paymentLifecycle: previous.paymentLifecycle, availabilityStatus: previous.availabilityStatus, items: previous.items, ...orderBreakdown(previous), statusHistory: previous.statusHistory, statusFlow: STATUS_FLOW, idempotent: true });
       }
       throw saveError;
     }
@@ -455,6 +442,9 @@ router.post('/create-order', customerOrGuest, async (req, res) => {
       statusHistory: order.statusHistory,
       statusFlow: STATUS_FLOW,
       items: orderItems,
+      subtotal,
+      shipping,
+      tax,
       total: orderTotal,
     });
   } catch (error) {
@@ -477,7 +467,7 @@ router.post('/quote', async (req, res) => {
       if (!(error instanceof marketplaceOrders.MarketplaceOrderError)) throw error;
       marketplaceError = { message: error.message, code: error.code };
     }
-    return res.json({ data: { total: priced.orderTotal, currency: 'PKR', items: priced.orderItems.map(item => { const product = priced.productMap.get(String(item.productId)); return { productId: String(item.productId), variantId: item.variantId ? String(item.variantId) : null, name: item.name, price: item.price, quantity: item.quantity, merchantId: product?.merchantId ? String(product.merchantId) : null }; }), sellers, marketplaceError, quantityAdjustments: priced.quantityAdjustments } });
+    return res.json({ data: { ...chargesFor(priced.subtotal, req.body?.paymentMethod), currency: 'PKR', items: priced.orderItems.map(item => { const product = priced.productMap.get(String(item.productId)); return { productId: String(item.productId), variantId: item.variantId ? String(item.variantId) : null, name: item.name, price: item.price, quantity: item.quantity, merchantId: product?.merchantId ? String(product.merchantId) : null }; }), sellers, marketplaceError, quantityAdjustments: priced.quantityAdjustments } });
   } catch (error) {
     console.error('Error quoting order:', error);
     return res.status(500).json({ error: 'Unable to calculate the order amount.' });

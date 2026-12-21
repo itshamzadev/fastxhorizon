@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import SupportLink from './SupportLink';
 import ApartmentRoundedIcon from '@mui/icons-material/ApartmentRounded';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
 import VerifiedUserRoundedIcon from '@mui/icons-material/VerifiedUserRounded';
@@ -9,7 +9,7 @@ export const TRUST_BADGES = [
   { key: 'company', Icon: ApartmentRoundedIcon, title: 'Registered Private Limited Company', text: 'FASTXHORIZON (Private) Limited, a registered business.' },
   { key: 'delivery', Icon: LocalShippingRoundedIcon, title: 'Nationwide Delivery Across Pakistan', text: 'Orders delivered to your door across the country.' },
   { key: 'payment', Icon: VerifiedUserRoundedIcon, title: 'Secure Payment Options', text: 'Your order and payment details are handled securely.' },
-  { key: 'support', Icon: SupportAgentRoundedIcon, title: 'Dedicated Customer Support', text: <>Questions about products, orders or delivery? <RouterLink to="/support">Contact us</RouterLink>.</> },
+  { key: 'support', Icon: SupportAgentRoundedIcon, title: 'Dedicated Customer Support', text: <>Questions about products, orders or delivery? <SupportLink to="/support" message="Assalam o Alaikum, I have a question.">Contact us</SupportLink>.</> },
 ];
 
 /**

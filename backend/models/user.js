@@ -23,6 +23,14 @@ const UserSchema = new mongoose.Schema({
     enum: ['active', 'suspended'],
     default: 'active'
   },
+  // Delivery addresses the customer saved (routes/addresses.js keeps one default).
+  addresses: [new mongoose.Schema({
+    name: { type: String, required: true, maxlength: 100 },
+    phone: { type: String, required: true, maxlength: 20 },
+    address: { type: String, required: true, maxlength: 500 },
+    city: { type: String, default: '', maxlength: 60 },
+    isDefault: { type: Boolean, default: false },
+  })],
   wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
   // Email verification is informational (it does not block sign-in), so
   // accounts created before it existed keep working.

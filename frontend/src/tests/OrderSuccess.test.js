@@ -4,9 +4,15 @@ import { MemoryRouter } from 'react-router-dom';
 import OrderSuccess from '../pages/OrderSuccess';
 
 describe('<OrderSuccess />', () => {
+  it('never claims an order was placed when there is none', () => {
+    render(<MemoryRouter initialEntries={['/order-success']}><OrderSuccess /></MemoryRouter>);
+    expect(screen.queryByText(/Order Successful!/i)).not.toBeInTheDocument();
+    expect(screen.getByText('No recent order')).toBeInTheDocument();
+  });
+
   it('renders the success heading and message', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: '/order-success', state: { orderNumber: 'FE-1' } }]}>
         <OrderSuccess />
       </MemoryRouter>
     );
@@ -17,7 +23,7 @@ describe('<OrderSuccess />', () => {
 
   it('renders the success icon', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: '/order-success', state: { orderNumber: 'FE-1' } }]}>
         <OrderSuccess />
       </MemoryRouter>
     );

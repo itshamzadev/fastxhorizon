@@ -8,6 +8,7 @@ import { Input, Select, Switch } from '@/components/ui/Input'
 import { apiClient } from '@/services/api/client'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { MethodEditor } from '../components/MethodEditor'
+import { AddMethodDialog } from '../components/AddMethodDialog'
 import { ReviewDialog } from '../components/ReviewDialog'
 import { STATE_LABEL, type AuditEntry, type ManualMethod, type PaymentConfig, type PaymentSubmission } from '../types'
 
@@ -24,23 +25,25 @@ const STATE_OPTIONS = [
 function PaymentTypes({ config, onChange }: { config: PaymentConfig; onChange: (next: PaymentConfig) => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const toggle = async (key: 'automaticEnabled' | 'manualEnabled' | 'codEnabled', value: boolean) => {
+  const toggle = async (key: 'manualEnabled' | 'codEnabled', value: boolean) => {
     setBusy(true); setError('')
     try {
-      const body = { automaticEnabled: config.automaticEnabled, manualEnabled: config.manualEnabled, codEnabled: config.codEnabled, [key]: value }
+      const body = { automaticEnabled: false, manualEnabled: config.manualEnabled, codEnabled: config.codEnabled, [key]: value }
       const { data } = await apiClient.put<{ data: Pick<PaymentConfig, 'automaticEnabled' | 'manualEnabled' | 'codEnabled'> }>('/admin/payments/types', body)
       onChange({ ...config, ...data })
     } catch (toggleError) { setError(errorMessage(toggleError)) } finally { setBusy(false) }
   }
   const enabledMethods = config.manualMethods.filter((method) => method.enabled).length
+  const noneAtCheckout = config.manualEnabled && !config.manualMethods.some((method) => method.enabled && !method.readinessProblems?.length)
   return (
     <div className="card" style={{ padding: 20, marginBottom: 20 }}>
       <h3 style={{ marginTop: 0 }}>Payment types</h3>
       <div style={{ display: 'grid', gap: 14 }}>
         <Switch label="Bank transfer / mobile wallet (manual)" description={`${enabledMethods} of ${config.manualMethods.length} methods enabled. Customers only see enabled methods.`} checked={config.manualEnabled} disabled={busy} onChange={(value) => void toggle('manualEnabled', value)} />
         <Switch label="Cash on Delivery" checked={config.codEnabled} disabled={busy} onChange={(value) => void toggle('codEnabled', value)} />
-        <Switch label="Card / online gateway" description="Not operational yet (reserved for UBL IPG)." checked={config.automaticEnabled} disabled={busy} onChange={(value) => void toggle('automaticEnabled', value)} />
+        <Switch label="Card payment" description="Coming soon. Customers see it at checkout as “Coming soon”; it can be switched on once a card gateway is connected." checked={false} disabled onChange={() => undefined} />
       </div>
+      {noneAtCheckout && <div style={{ marginTop: 12 }}><Alert tone="warning" title="Customers cannot pay by bank or wallet">Manual payment is on, but no method is both verified and enabled, so checkout shows none. Open “Payment methods”, confirm the account details and enable the method.</Alert></div>}
       {error && <div style={{ marginTop: 12 }}><Alert tone="destructive">{error}</Alert></div>}
     </div>
   )
@@ -91,6 +94,10 @@ function Reviews({ methods }: { methods: ManualMethod[] }) {
 }
 
 const AUDIT_LABEL: Record<string, string> = {
+  payment_method_created: 'Method added',
+  payment_method_deleted: 'Method deleted',
+  payment_method_qr_updated: 'QR code updated',
+  payment_method_qr_removed: 'QR code removed',
   payment_method_updated: 'Method updated',
   payment_methods_reordered: 'Methods reordered',
   payment_method_logo_updated: 'Logo updated',
@@ -133,10 +140,13 @@ export function PaymentsPage() {
   const [config, setConfig] = useState<PaymentConfig | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [tab, setTab] = useState<Tab>('reviews')
+  const [adding, setAdding] = useState(false)
   const [orderError, setOrderError] = useState('')
   useEffect(() => { apiClient.get<{ data: PaymentConfig }>('/admin/payments/config').then(({ data }) => setConfig(data)).catch(setError) }, [])
 
   const replaceMethod = (method: ManualMethod) => setConfig((current) => current && ({ ...current, manualMethods: current.manualMethods.map((item) => item.key === method.key ? { ...item, ...method } : item) }))
+  const addMethod = (method: ManualMethod) => { setAdding(false); setConfig((current) => current && ({ ...current, manualMethods: [...current.manualMethods, method] })) }
+  const removeMethod = (key: string) => setConfig((current) => current && ({ ...current, manualMethods: current.manualMethods.filter((item) => item.key !== key).map((item, order) => ({ ...item, order })) }))
   const move = async (index: number, direction: -1 | 1) => {
     if (!config) return
     const methods = [...config.manualMethods]
@@ -162,8 +172,10 @@ export function PaymentsPage() {
         <Alert tone="info">Each method stays hidden from checkout until its account details and commercial-use eligibility are verified. Methods are shown to customers in the order below.</Alert>
         {config.unverifiedMethodsAllowed && <div style={{ marginTop: 12 }}><Alert tone="warning" title="Local testing mode">This environment shows enabled methods at checkout even when they are not verified (ALLOW_UNVERIFIED_PAYMENT_METHODS). Production ignores this setting and shows only verified methods.</Alert></div>}
         {orderError && <div style={{ marginTop: 12 }}><Alert tone="destructive">{orderError}</Alert></div>}
+        <div style={{ marginTop: 16 }}><Button variant="primary" onClick={() => setAdding(true)}>Add payment method</Button></div>
+        <AddMethodDialog open={adding} onClose={() => setAdding(false)} onAdded={addMethod} />
         <div style={{ marginTop: 16 }}>
-          {config.manualMethods.map((method, index) => <MethodEditor key={`${method.key}-${method.version}-${method.detailsVerified}-${method.enabled}`} method={method} index={index} count={config.manualMethods.length} onSaved={replaceMethod} onMove={(direction) => void move(index, direction)} />)}
+          {config.manualMethods.map((method, index) => <MethodEditor key={`${method.key}-${method.version}-${method.detailsVerified}-${method.enabled}`} method={method} index={index} count={config.manualMethods.length} onSaved={replaceMethod} onDeleted={() => removeMethod(method.key)} onMove={(direction) => void move(index, direction)} />)}
         </div>
       </>}
       {tab === 'audit' && <Audit />}

@@ -233,7 +233,9 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
             <p>
               Questions about products, orders or delivery? 
               <a
-                href="/support"
+                href="https://wa.me/923265680129?text=Assalam%20o%20Alaikum%2C%20I%20have%20a%20question."
+                rel="noopener noreferrer"
+                target="_blank"
               >
                 Contact us
               </a>
@@ -1138,9 +1140,11 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
         >
           <a
             class="fx-btn fx-btn--light"
-            href="/support#contact"
+            href="https://wa.me/923265680129?text=Assalam%20o%20Alaikum%2C%20I%20need%20help%20choosing%20a%20product."
+            rel="noopener noreferrer"
+            target="_blank"
           >
-            Contact support
+            Chat with support
           </a>
           <a
             class="fx-btn fx-btn--outline-light"

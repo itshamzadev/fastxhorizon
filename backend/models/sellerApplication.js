@@ -53,6 +53,8 @@ const SellerApplicationSchema = new mongoose.Schema({
     email: { type: String, trim: true, lowercase: true, maxlength: 160, default: '' },
     website: { type: String, trim: true, maxlength: 300, default: '' },
     socialLinks: { type: [String], default: [] },
+    // Unregistered sellers have no NTN; they declare that instead.
+    unregisteredDeclared: { type: Boolean, default: false },
     ntn: { type: String, trim: true, maxlength: 30, default: '' },
     salesTaxNumber: { type: String, trim: true, maxlength: 30, default: '' },
     registrationNumber: { type: String, trim: true, maxlength: 40, default: '' },

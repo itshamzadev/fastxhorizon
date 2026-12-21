@@ -1,3 +1,4 @@
+const { orderBreakdown } = require('../utils/orderCharges');
 const express = require('express');
 const Order = require('../models/order');
 const { validLinkSignature } = require('../services/email/secureVars');
@@ -41,7 +42,7 @@ router.get('/track', async (req, res, next) => {
     const notFound = () => res.status(404).json({ code: 'not_found', message: 'This order link is invalid. Open the link from your order email, or sign in to see your orders.' });
     if (!/^[A-Za-z0-9-]{3,40}$/.test(orderNumber) || !/^[a-f0-9]{40}$/.test(signature)) return notFound();
     const order = await Order.findOne({ orderNumber })
-      .select('orderNumber createdAt items total currency paymentMethod paymentStatus availabilityStatus statusIndex statusHistory courierName trackingNumber trackingUrl fulfillmentEvents estimatedDelivery')
+      .select('orderNumber createdAt items subtotal shippingFee taxAmount total currency paymentMethod paymentStatus availabilityStatus statusIndex statusHistory courierName trackingNumber trackingUrl fulfillmentEvents estimatedDelivery')
       .lean();
     if (!order || !validLinkSignature('order-view', String(order._id), signature)) return notFound();
     res.set('Cache-Control', 'no-store');
@@ -61,7 +62,7 @@ router.get('/track', async (req, res, next) => {
         paymentStatusLabel: PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus,
         availabilityLabel: AVAILABILITY_LABELS[order.availabilityStatus] || '',
         items: (order.items || []).map((item) => ({ name: item.name, sku: item.sku || '', quantity: item.quantity, price: item.price, lineTotal: item.price * item.quantity, imageUrl: emailImageUrl(item.image) })),
-        total: order.total,
+        ...orderBreakdown(order),
         currency: order.currency || 'PKR',
         courierName: order.courierName || '',
         trackingNumber: order.trackingNumber || '',

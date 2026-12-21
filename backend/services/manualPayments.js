@@ -98,6 +98,16 @@ function publicMethod(method) {
   };
 }
 
+/** Proof fields every new method starts with: transaction ID, receipt and sender name. */
+const defaultProofFields = () => [
+  { id: DEFAULT_REFERENCE_FIELD, label: 'Transaction ID / reference', type: 'text', required: true, placeholder: 'e.g. 012345678901', helpText: 'Copy it exactly from your transfer receipt or SMS.', order: 0, enabled: true },
+  { id: 'paymentScreenshot', label: 'Payment receipt', type: 'file', required: true, helpText: 'Screenshot or PDF of the completed transfer.', order: 1, enabled: true, acceptedMimeTypes: [...EVIDENCE_MIMES], maxFileSizeBytes: MAX_EVIDENCE_BYTES },
+  { id: 'senderName', label: 'Sender account name', type: 'text', required: false, placeholder: 'Name on the sending account', helpText: 'Helps us match your transfer.', order: 2, enabled: true },
+];
+
+/** URL-safe method key from its name, e.g. "JazzCash QR" -> "jazzcash-qr". */
+const methodKeyFromName = name => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+
 /** Real file type from the first bytes, never from the client's claim. */
 function sniffMime(buffer) {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
@@ -183,5 +193,5 @@ module.exports = {
   ACCOUNT_TYPES, PROVIDERS, CHANNELS, ACTIVE_STATES, EVIDENCE_MIMES, DEFAULT_REFERENCE_FIELD,
   PaymentValidationError, isValidIban, normalizeIban, normalizeMobile, isValidPkMobile,
   normalizeReference, referenceFingerprint, methodReadinessProblems, publicMethod, unverifiedMethodsAllowed, isMethodLive, isTestingOnly,
-  sniffMime, validateEvidence, validateValues, validateProof,
+  defaultProofFields, methodKeyFromName, sniffMime, validateEvidence, validateValues, validateProof,
 };

@@ -11,6 +11,7 @@ import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { signOut as endCustomerSession } from '../services/customerSession';
 import { debounce } from 'lodash';
 import SearchResults from './SearchResults';
 import { apiClient } from '../services/apiClient';
@@ -259,7 +260,7 @@ function NavigationBar({ cartItemCount, products = [] }) {
   };
 
   const handleLogout = () => {
-    sessionStorage.removeItem('MERNEcommerceToken');
+    endCustomerSession();
     setIsLoggedIn(false);
     setMobileMenuOpen(false);
     notify({ severity: 'success', message: 'Signed out successfully.' });

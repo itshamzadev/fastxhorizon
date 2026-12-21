@@ -26,7 +26,8 @@ const sampleOrder = () => ({
 function orderSummaryBlocks(v) {
   const totals = [['Subtotal', money(v.subtotal, v.currency)]];
   if (Number(v.discount) > 0) totals.push(['Discount', `− ${money(v.discount, v.currency)}`]);
-  if (Number(v.shipping) > 0) totals.push(['Shipping', money(v.shipping, v.currency)]);
+  if (Number(v.shipping) > 0) totals.push(['Delivery', money(v.shipping, v.currency)]);
+  if (Number(v.tax) > 0) totals.push(['Tax', money(v.tax, v.currency)]);
   totals.push(['Total', money(v.total, v.currency), true]);
   return [
     { type: 'details', rows: [['Order number', `#${v.orderNumber}`], ['Order date', v.orderDate], ['Order status', v.orderStatusLabel], ['Payment status', v.paymentStatusLabel], ['Payment method', v.paymentMethodLabel], ['Courier', v.courierName], ['Tracking number', v.trackingNumber]] },

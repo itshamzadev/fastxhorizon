@@ -31,6 +31,13 @@ export function NotificationProvider({ children }) {
         ...defaultOptions,
         ...options,
       };
+      // Cart feedback answers the last tap: show it now, not after older messages.
+      if (payload.replace) {
+        queueRef.current = [];
+        setCurrent(payload);
+        setOpen(true);
+        return;
+      }
       queueRef.current.push(payload);
       if (!open) {
         processQueue();
@@ -66,7 +73,7 @@ export function NotificationProvider({ children }) {
         TransitionComponent={slideUp}
         autoHideDuration={current?.autoHideDuration}
         anchorOrigin={current?.anchorOrigin || defaultOptions.anchorOrigin}
-        onExited={handleExited}
+        TransitionProps={{ onExited: handleExited }}
         sx={{
           // Ensure snackbars remain visible above Safari/iOS safe areas.
           bottom: {

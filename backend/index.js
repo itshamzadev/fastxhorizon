@@ -1,5 +1,8 @@
 require('dotenv').config();
 
+// Must load before any route: async errors reach the error handler below
+// instead of stopping the server.
+require('./middleware/asyncErrors');
 const express = require('express');
 const path = require('path');
 const cors = require('cors');
@@ -29,6 +32,9 @@ const BIND_HOST = process.env.ADMIN_BIND_HOST || (
     ? '127.0.0.1'
     : '0.0.0.0'
 );
+
+// Last resort for background work (not requests): log it, keep serving customers.
+process.on('unhandledRejection', (error) => console.error('Unhandled background error:', error?.stack || error));
 
 app.disable('x-powered-by');
 if (IS_PRODUCTION) app.set('trust proxy', 1);
@@ -225,6 +231,7 @@ app.use('/api/analytics/meta/events', require('./routes/metaEvents'));
 app.use('/api/payments', paymentRoutes.publicRouter);
 app.use('/api/arrangements', require('./routes/arrangements'));
 app.use('/api/auth', authRoutes);
+app.use('/api/account/addresses', require('./routes/addresses'));
 app.use('/api/admin/auth', adminAuthRoutes);
 // Marketplace: public store data, the seller portal API and Admin → Marketplace.
 // Every marketplace feature is behind flags that default to OFF.

@@ -9,6 +9,7 @@
  * Nothing is invented: courier, tracking and delivery emails are only sent
  * after staff recorded them.
  */
+const { orderBreakdown } = require('../../utils/orderCharges');
 const path = require('path');
 const { safeEnqueue } = require('./emailService');
 const { notifyInternal, adminUrl } = require('./internalNotifier');
@@ -73,10 +74,9 @@ function orderVars(order, extra = {}) {
     variant: item.variantOptions && typeof item.variantOptions === 'object' ? Object.values(item.variantOptions).filter(Boolean).join(' / ') : '',
     quantity: item.quantity, unitPrice: item.price, lineTotal: Number(item.price) * Number(item.quantity), imageUrl: emailImageUrl(item.image),
   }));
-  const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
   return {
     customerName: firstName(order.name), orderNumber: order.orderNumber, orderDate: formatDateTime(order.createdAt), items,
-    subtotal, discount: Math.max(0, subtotal - Number(order.total || 0)), shipping: 0, total: Number(order.total || 0), currency: order.currency || 'PKR',
+    ...orderBreakdown(order), currency: order.currency || 'PKR',
     paymentStatusLabel: PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus, paymentMethod: order.paymentMethod,
     paymentMethodLabel: paymentMethodLabel(order, extra.methodName),
     orderStatusLabel: extra.orderStatusLabel || STATUS_LABELS[orderStatusKey(order)] || 'Order placed',

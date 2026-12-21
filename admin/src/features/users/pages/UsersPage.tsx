@@ -269,7 +269,7 @@ export function UsersPage() {
                     </Td>
                     <Td className="table__cell-muted">{formatDate(user.createdAt)}</Td>
                     <Td className="table__cell-muted">
-                      {user.lastLoginAt === null ? 'Never' : formatDate(user.lastLoginAt)}
+                      {formatDate(user.lastLoginAt)}
                     </Td>
                     <Td>
                       <div className="table__cell-actions">

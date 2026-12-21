@@ -2262,3 +2262,7 @@ button.stat-card:hover { border-color: var(--border-strong); }
   display: flex;
   gap: 8px;
 }
+
+/* Categories: tree and form side by side, stacked on small screens. */
+.categories-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.8fr); gap: 20px; align-items: start; }
+@media (max-width: 899px) { .categories-layout { grid-template-columns: minmax(0, 1fr); } }

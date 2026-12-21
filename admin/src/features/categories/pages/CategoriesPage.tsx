@@ -124,7 +124,7 @@ export function CategoriesPage() {
     {notice && <Alert tone="success">{notice}</Alert>}
     {problems.length > 0 && <Alert tone="warning" title="Category structure needs attention">{problems.map((problem) => `${problem.type.replaceAll('_', ' ')}: ${problem.path}`).join(' · ')}</Alert>}
     <div className="table__toolbar"><div style={{ position: 'relative', flex: 1, maxWidth: 360 }}><Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted-foreground)' }} /><Input aria-label="Search categories" placeholder="Search categories or paths" value={search} onChange={(event) => setSearch(event.target.value)} style={{ paddingLeft: 32 }} /></div></div>
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(280px, .8fr)', gap: 20, alignItems: 'start' }}>
+    <div className="categories-layout">
       <Card style={{ overflowX: 'auto', minWidth: 0 }}>
         {loading ? <div style={{ padding: 24 }}>Loading categories…</div> : visible.length === 0 ? <EmptyState icon={<FolderTree size={20} />} title="No categories found" description="Create a top-level category to begin." /> : (
           <TableRoot caption="Category hierarchy">

@@ -85,7 +85,7 @@ export function MarketplaceOrderDetailPage() {
     if (await action.run(() => mp.post(`orders/${id}/refund`, { lineId: refund.lineId, quantity: Number(refund.quantity), amount: Number(refund.amount), reference: refund.reference, restock: refund.restock }), 'Refund recorded.')) { setRefund(null); void order.reload() }
   }
   const returnDecision = async (returnId: string, decision: string) => {
-    const text = decision === 'reject' ? askNote('Reason (shown to customer and seller)') : (window.prompt('Note (optional)') ?? '')
+    const text = decision === 'reject' ? askNote('Reason (shown to customer and seller)') : window.prompt('Note (optional)')
     if (text === null) return
     if (await action.run(() => mp.post(`orders/${id}/returns/${returnId}/decision`, { decision, note: text }), `Return ${decision}.`)) void order.reload()
   }
@@ -147,7 +147,7 @@ export function MarketplaceOrderDetailPage() {
               {r.sellerResponse && <div>Seller: {r.sellerResponse}</div>}
               {r.adminDecision && <div>Decision note: {r.adminDecision}</div>}
               <div style={{ ...row, marginTop: 6 }}>
-                {[0, 1, 2].map((index) => <Button key={index} size="sm" variant="ghost" onClick={() => void action.run(() => mp.open(`orders/${id}/returns/${r.id}/photos/${index}`), '')}>Photo {index + 1}</Button>)}
+                {Array.from({ length: r.photoCount || 0 }, (_, index) => <Button key={index} size="sm" variant="ghost" onClick={() => void action.run(() => mp.open(`orders/${id}/returns/${r.id}/photos/${index}`), '')}>Photo {index + 1}</Button>)}
                 {['requested', 'seller_accepted', 'seller_disputed'].includes(r.status) && <><Button size="sm" variant="primary" onClick={() => void returnDecision(r.id, 'approve')}>Approve return</Button><Button size="sm" variant="danger-ghost" onClick={() => void returnDecision(r.id, 'reject')}>Reject</Button></>}
                 {r.status === 'approved' && <Button size="sm" onClick={() => void returnDecision(r.id, 'received')}>Item received</Button>}
               </div>

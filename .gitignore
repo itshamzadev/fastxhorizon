@@ -71,10 +71,7 @@ backend/data/media/payment-qr/
 backend/data/payment-logo-input/
 backend/data/payment-logo-sources/
 backend/data/payment-qr-input/
-/21 to 145/
-/BinNoor Fab 1-20/
 /New Winter Collection/
-fxh-stock-management-software/media/
 
 # --- Local-only archives, migration packages and reference material --------
 /others/
@@ -100,9 +97,6 @@ orders-app/
 node_modules/
 dist/
 build/
-fxh-stock-management-software/dist-electron/
-fxh-stock-management-software/release/
-fxh-stock-management-software/.vite/
 *.tsbuildinfo
 
 # --- Tests and QA artifacts ---------------------------------------------------
@@ -136,3 +130,8 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local print lists (stock and prices).
+/sku.txt
+/sku-stock.txt
+/sku-stock.pdf

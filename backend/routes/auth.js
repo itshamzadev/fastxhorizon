@@ -135,12 +135,14 @@ router.post(
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { name, email, password } = req.body;
+    const { name, password } = req.body;
+    const email = normalizeEmail(req.body.email);
     const marketingConsent = req.body?.marketingConsent === true;
     const metaEventId = String(req.body?.metaEventId || '').match(/^registration:[A-Za-z0-9_-]{1,100}$/)?.[0];
 
     try {
-      let user = await User.findOne({ email });
+      if (await limited(`register:${req.ip}`, 40, 60 * 60 * 1000)) return res.status(429).json({ msg: 'Too many new accounts from this connection. Please try again later.' });
+      let user = await User.findOne({ email: { $in: [email, String(req.body.email).trim()] } });
       if (user) {
         return res.status(400).json({ msg: 'User already exists' });
       }
@@ -219,7 +221,7 @@ router.post(
  *       500:
  *         description: Server error
  */
-router.post('/login', [check('email', 'Please include a valid email').isEmail(), check('password', 'Password is required').exists()], async (req, res) => {
+router.post('/login', [check('email', 'Please include a valid email').isEmail(), check('password', 'Password is required').isString().notEmpty()], async (req, res) => {
   const errors = validationResult(req);
 
   if (!errors.isEmpty()) {
@@ -229,7 +231,11 @@ router.post('/login', [check('email', 'Please include a valid email').isEmail(),
   const { email, password } = req.body;
 
   try {
-    let user = await User.findOne({ email });
+    // Stops password guessing. Counted per connection and account, so nobody
+    // can lock a customer out from somewhere else.
+    if ((await limited(`login:${req.ip}:${normalizeEmail(email)}`, 10)) || (await limited(`login:${req.ip}`, 100))) return res.status(429).json({ msg: 'Too many sign-in attempts. Please wait 15 minutes, or reset your password.' });
+    // Phones often capitalise the first letter; older accounts may be stored that way.
+    const user = await User.findOne({ email: { $in: [normalizeEmail(email), String(email).trim()] } });
 
     if (!user) {
       return res.status(400).json({ msg: 'Invalid credentials' });
@@ -239,6 +245,8 @@ router.post('/login', [check('email', 'Please include a valid email').isEmail(),
     if (!isMatch) {
       return res.status(400).json({ msg: 'Invalid credentials' });
     }
+
+    if (user.status === 'suspended') return res.status(403).json({ msg: 'This account is suspended. Please contact support.' });
 
     const payload = {
       user: {
@@ -259,8 +267,9 @@ router.post('/login', [check('email', 'Please include a valid email').isEmail(),
 router.get('/me', auth, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('_id name email status date emailVerifiedAt').lean();
-    if (!user || user.status !== 'active') return res.status(401).json({ msg: 'Customer session is not active.' });
-    return res.json({ data: { id: String(user._id), name: user.name, email: user.email, status: user.status, emailVerified: Boolean(user.emailVerifiedAt) } });
+    // Accounts created before the status field existed are active.
+    if (!user || user.status === 'suspended') return res.status(401).json({ msg: 'Customer session is not active.' });
+    return res.json({ data: { id: String(user._id), name: user.name, email: user.email, status: user.status || 'active', emailVerified: Boolean(user.emailVerifiedAt) } });
   } catch (error) {
     return res.status(500).json({ msg: 'Unable to verify customer session.' });
   }

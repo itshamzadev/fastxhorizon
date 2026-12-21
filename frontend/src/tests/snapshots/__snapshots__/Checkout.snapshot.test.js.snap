@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`Checkout snapshot matches the rendered markup (empty cart) 1`] = `
+exports[`Checkout snapshot matches the rendered markup (one item) 1`] = `
 <DocumentFragment>
   <div
     class="fx-container fx-page"
@@ -71,48 +71,131 @@ exports[`Checkout snapshot matches the rendered markup (empty cart) 1`] = `
       <section
         aria-label="Checkout details"
       >
+        <details
+          class="fx-details"
+        >
+          <summary>
+            <span>
+              Items in this order (1/1 selected)
+            </span>
+            <svg
+              aria-hidden="true"
+              class="MuiSvgIcon-root MuiSvgIcon-fontSizeMedium css-i4bv87-MuiSvgIcon-root"
+              data-testid="ExpandMoreRoundedIcon"
+              focusable="false"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M15.88 9.29 12 13.17 8.12 9.29a.9959.9959 0 0 0-1.41 0c-.39.39-.39 1.02 0 1.41l4.59 4.59c.39.39 1.02.39 1.41 0l4.59-4.59c.39-.39.39-1.02 0-1.41-.39-.38-1.03-.39-1.42 0"
+              />
+            </svg>
+          </summary>
+          <div
+            class="fx-details__body"
+          >
+            <label
+              style="display: flex; align-items: center; gap: 4px; font-size: 13px;"
+            >
+              <span
+                class="MuiButtonBase-root MuiCheckbox-root MuiCheckbox-colorPrimary MuiCheckbox-sizeSmall PrivateSwitchBase-root MuiCheckbox-root MuiCheckbox-colorPrimary MuiCheckbox-sizeSmall Mui-checked MuiCheckbox-root MuiCheckbox-colorPrimary MuiCheckbox-sizeSmall css-p6iyue-MuiButtonBase-root-MuiSwitchBase-root-MuiCheckbox-root"
+              >
+                <input
+                  aria-label="Deselect all items"
+                  checked=""
+                  class="PrivateSwitchBase-input css-1p3z7et-MuiSwitchBase-root"
+                  data-indeterminate="false"
+                  type="checkbox"
+                />
+                <svg
+                  aria-hidden="true"
+                  class="MuiSvgIcon-root MuiSvgIcon-fontSizeSmall css-ptiqhd-MuiSvgIcon-root"
+                  data-testid="CheckBoxIcon"
+                  focusable="false"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"
+                  />
+                </svg>
+                <span
+                  class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                />
+              </span>
+              Select all
+            </label>
+            <ul
+              class="fx-select-list"
+            >
+              <li>
+                <span
+                  class="MuiButtonBase-root MuiCheckbox-root MuiCheckbox-colorPrimary MuiCheckbox-sizeSmall PrivateSwitchBase-root MuiCheckbox-root MuiCheckbox-colorPrimary MuiCheckbox-sizeSmall Mui-checked MuiCheckbox-root MuiCheckbox-colorPrimary MuiCheckbox-sizeSmall css-p6iyue-MuiButtonBase-root-MuiSwitchBase-root-MuiCheckbox-root"
+                >
+                  <input
+                    aria-label="Include Test Product"
+                    checked=""
+                    class="PrivateSwitchBase-input css-1p3z7et-MuiSwitchBase-root"
+                    data-indeterminate="false"
+                    type="checkbox"
+                  />
+                  <svg
+                    aria-hidden="true"
+                    class="MuiSvgIcon-root MuiSvgIcon-fontSizeSmall css-ptiqhd-MuiSvgIcon-root"
+                    data-testid="CheckBoxIcon"
+                    focusable="false"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"
+                    />
+                  </svg>
+                  <span
+                    class="MuiTouchRipple-root css-8je8zh-MuiTouchRipple-root"
+                  />
+                </span>
+                <span
+                  class="fx-summary__ph"
+                />
+                <span>
+                  Test Product
+                </span>
+                <b>
+                  Rs. 1,500
+                </b>
+              </li>
+            </ul>
+          </div>
+        </details>
         <div
           class="fx-panel"
         >
-          <div
-            class="fx-note"
-            data-testid="guest-checkout-note"
-            style="margin-bottom: 20px;"
-          >
-            You are checking out as a guest. 
-            <a
-              href="/login?returnTo=%2Fcheckout"
+          <div>
+            <div
+              class="fx-route-loading"
+              style="min-height: 200px;"
             >
-              Sign in
-            </a>
-             to keep this order in your account. Guests can track the order with the order number and phone number.
-          </div>
-          <div
-            class="fx-route-loading"
-            style="min-height: 200px;"
-          >
-            <span
-              class="MuiCircularProgress-root MuiCircularProgress-indeterminate MuiCircularProgress-colorPrimary css-a7j8hd-MuiCircularProgress-root"
-              role="progressbar"
-              style="width: 24px; height: 24px;"
-            >
-              <svg
-                class="MuiCircularProgress-svg css-1idz92c-MuiCircularProgress-svg"
-                viewBox="22 22 44 44"
+              <span
+                class="MuiCircularProgress-root MuiCircularProgress-indeterminate MuiCircularProgress-colorPrimary css-a7j8hd-MuiCircularProgress-root"
+                role="progressbar"
+                style="width: 24px; height: 24px;"
               >
-                <circle
-                  class="MuiCircularProgress-circle MuiCircularProgress-circleIndeterminate css-176wh8e-MuiCircularProgress-circle"
-                  cx="44"
-                  cy="44"
-                  fill="none"
-                  r="20.2"
-                  stroke-width="3.6"
-                />
-              </svg>
-            </span>
-            <span>
-              Loading secure checkout…
-            </span>
+                <svg
+                  class="MuiCircularProgress-svg css-1idz92c-MuiCircularProgress-svg"
+                  viewBox="22 22 44 44"
+                >
+                  <circle
+                    class="MuiCircularProgress-circle MuiCircularProgress-circleIndeterminate css-176wh8e-MuiCircularProgress-circle"
+                    cx="44"
+                    cy="44"
+                    fill="none"
+                    r="20.2"
+                    stroke-width="3.6"
+                  />
+                </svg>
+              </span>
+              <span>
+                Loading secure checkout…
+              </span>
+            </div>
           </div>
           <p
             class="fx-small"
@@ -143,29 +226,61 @@ exports[`Checkout snapshot matches the rendered markup (empty cart) 1`] = `
         <span
           class="fx-small"
         >
-          0 selected items
+          1 selected item
         </span>
         <ul
           class="fx-summary__items"
-        />
+        >
+          <li
+            class="fx-summary__item"
+          >
+            <span
+              class="fx-summary__ph"
+            />
+            <div
+              style="min-width: 0;"
+            >
+              <span>
+                Test Product
+              </span>
+              <small>
+                Qty 1
+              </small>
+            </div>
+            <b>
+              Rs. 1,500
+            </b>
+          </li>
+        </ul>
         <div
           class="fx-summary__row"
         >
           <span>
-            Delivery
+            Subtotal
           </span>
           <span>
-            Confirmed with your order
+            Rs. 1,500
+          </span>
+        </div>
+        <div
+          class="fx-summary__row"
+        >
+          <span>
+            Delivery and tax
+          </span>
+          <span>
+            Added at checkout
           </span>
         </div>
         <div
           class="fx-summary__total"
+          data-testid="sum-total"
         >
           <span>
             Total due
           </span>
           <strong>
-            Rs. 0
+            Rs. 1,500
           </strong>
         </div>
         <ul
@@ -213,7 +328,16 @@ exports[`Checkout snapshot matches the rendered markup (empty cart) 1`] = `
               />
             </svg>
             <span>
-              Questions? Our support team can help with your order.
+              Questions? 
+              <a
+                class="fx-text-link"
+                href="https://wa.me/923265680129?text=Assalam%20o%20Alaikum%2C%20I%20need%20help%20with%20checkout."
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Chat with our support team
+              </a>
+              .
             </span>
           </li>
         </ul>

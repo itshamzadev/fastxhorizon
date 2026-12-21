@@ -5,7 +5,7 @@
  *   node scripts/import-payment-logos-local.js <dir> --apply    # write
  *
  * <dir> holds the official files supplied by the business, named by method:
- *   ubl.(svg|png|jpg|webp)   jazzcash.(…)   easypaisa.(…)
+ *   ubl.(svg|png|jpg|webp)   jazzcash.(…)
  * Each logo is trimmed of empty margins, fitted inside 480×240 and saved as
  * an optimized WebP in media/payment-logos (content-addressed, served at
  * /media/payment-logos/<sha>.webp). The original file is kept unchanged in
@@ -26,7 +26,7 @@ const APPLY = process.argv.includes('--apply');
 const SOURCE_DIR = process.argv[2] && !process.argv[2].startsWith('--') ? path.resolve(process.argv[2]) : null;
 const MEDIA_ROOT = path.resolve(process.env.MEDIA_STORAGE_ROOT || path.join(__dirname, '..', 'data', 'media'));
 const SOURCES_ROOT = path.join(__dirname, '..', 'data', 'payment-logo-sources');
-const FILES = { 'ubl-bank': 'ubl', jazzcash: 'jazzcash', easypaisa: 'easypaisa' };
+const FILES = { 'ubl-bank': 'ubl', jazzcash: 'jazzcash' };
 const EXTENSIONS = ['.svg', '.png', '.jpg', '.jpeg', '.webp'];
 
 async function optimize(file) {
@@ -51,7 +51,7 @@ async function optimize(file) {
     const match = EXTENSIONS.map(ext => path.join(SOURCE_DIR, `${base}${ext}`)).find(candidate => fs.existsSync(candidate));
     if (match) found[key] = match;
   }
-  if (!Object.keys(found).length) throw new Error(`No logo files found in ${SOURCE_DIR}. Expected ubl.*, jazzcash.*, easypaisa.*`);
+  if (!Object.keys(found).length) throw new Error(`No logo files found in ${SOURCE_DIR}. Expected ubl.*, jazzcash.*`);
 
   await mongoose.connect(process.env.MONGO_URI);
   const config = await PaymentConfiguration.findOne({ key: 'v1' });

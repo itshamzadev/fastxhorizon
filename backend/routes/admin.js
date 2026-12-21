@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Product = require('../models/product');
+const { galleryWithMain, storeImageValue, CampaignImageError } = require('../utils/productImages');
 const Order = require('../models/order');
 const User = require('../models/user');
 const AdminAuditLog = require('../models/adminAuditLog');
@@ -23,6 +24,7 @@ const categoryTree = require('../services/categoryTree');
 const { invalidateCategoryCache } = require('../services/productCategorySync');
 const { getOfficialMerchantId } = require('../services/marketplace/officialStore');
 const Merchant = require('../models/merchant');
+const { reportRange } = require('../utils/reportRange');
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 50;
@@ -286,7 +288,7 @@ function orderStatus(order) {
 }
 
 function orderView(order) {
-  return { id: String(order._id), number: order.orderNumber, customerName: order.name, customerEmail: order.email, phone: order.phone || '', items: (order.items || []).map((item) => ({ productId: String(item.productId), name: item.name, sku: item.sku || item.currentSku || '', skuIsCurrent: !item.sku && Boolean(item.currentSku), variant: item.variantOptions && typeof item.variantOptions === 'object' ? Object.values(item.variantOptions).filter(Boolean).join(' / ') : '', quantity: item.quantity, unitPrice: item.price, ...(item.customDesign?.method ? { customDesign: { method: item.customDesign.method, ...(item.customDesign.uploadId ? { id: String(item.customDesign.uploadId), originalName: item.customDesign.originalName || '', width: item.customDesign.width || 0, height: item.customDesign.height || 0, bytes: item.customDesign.bytes || 0, lowResolution: item.customDesign.lowResolution === true } : {}) } } : {}) })), subtotal: order.total, shipping: 0, tax: 0, total: order.total, currency: order.currency || null, status: orderStatus(order), paymentStatus: order.paymentStatus || 'pending', paymentLifecycle: order.paymentLifecycle || 'PENDING_PAYMENT_VERIFICATION', availabilityStatus: order.availabilityStatus || 'CONFIRMED', paymentMethod: order.paymentMethod || 'cod', placedAt: order.createdAt, updatedAt: order.updatedAt, shippingAddress: order.shippingAddress || '', statusHistory: order.statusHistory || [], courierName: order.courierName || '', trackingNumber: order.trackingNumber || '', trackingUrl: order.trackingUrl || '', fulfillmentEvents: order.fulfillmentEvents || [] };
+  return { id: String(order._id), number: order.orderNumber, customerName: order.name, customerEmail: order.email, phone: order.phone || '', items: (order.items || []).map((item) => ({ productId: String(item.productId), name: item.name, sku: item.sku || item.currentSku || '', skuIsCurrent: !item.sku && Boolean(item.currentSku), variant: item.variantOptions && typeof item.variantOptions === 'object' ? Object.values(item.variantOptions).filter(Boolean).join(' / ') : '', quantity: item.quantity, unitPrice: item.price, ...(item.customDesign?.method ? { customDesign: { method: item.customDesign.method, ...(item.customDesign.uploadId ? { id: String(item.customDesign.uploadId), originalName: item.customDesign.originalName || '', width: item.customDesign.width || 0, height: item.customDesign.height || 0, bytes: item.customDesign.bytes || 0, lowResolution: item.customDesign.lowResolution === true } : {}) } } : {}) })), subtotal: order.subtotal ?? order.total, shipping: order.shippingFee || 0, tax: order.taxAmount || 0, total: order.total, currency: order.currency || null, status: orderStatus(order), paymentStatus: order.paymentStatus || 'pending', paymentLifecycle: order.paymentLifecycle || 'PENDING_PAYMENT_VERIFICATION', availabilityStatus: order.availabilityStatus || 'CONFIRMED', paymentMethod: order.paymentMethod || 'cod', placedAt: order.createdAt, updatedAt: order.updatedAt, shippingAddress: order.shippingAddress || '', statusHistory: order.statusHistory || [], courierName: order.courierName || '', trackingNumber: order.trackingNumber || '', trackingUrl: order.trackingUrl || '', fulfillmentEvents: order.fulfillmentEvents || [] };
 }
 
 async function audit(req, action, success = true, metadata = {}) {
@@ -518,12 +520,20 @@ router.get('/newsletter/subscribers/export', requireAdminPermission('newsletter.
   } catch (error) { return next(error); }
 });
 
+// What a customer sees as sold out. Availability and supplier based items have
+// no local quantity, so a stock of 0 says nothing about them.
+const SOLD_OUT = { status: 'active', $or: [
+  { inventoryMode: { $nin: ['AVAILABILITY_BASED', 'AVAILABILITY', 'SUPPLIER_BASED'] }, stock: { $lte: 0 } },
+  { inventoryMode: { $in: ['AVAILABILITY_BASED', 'AVAILABILITY', 'SUPPLIER_BASED'] }, availabilityStatus: 'OUT_OF_STOCK' },
+] };
+
 router.get('/dashboard/overview', requireAdminPermission('dashboard.read'), async (req, res, next) => {
   try {
-    const [customers, activeCustomers, products, activeProducts, outOfStock, orders, pendingOrders, completedOrders, cancelledOrders, gross, recentOrders, recentCustomers] = await Promise.all([
-      User.countDocuments(), User.countDocuments({ status: { $ne: 'suspended' } }), Product.countDocuments(), Product.countDocuments({ $or: [{ status: 'active' }, { status: { $exists: false } }] }), Product.countDocuments({ stock: { $lte: 0 } }), Order.countDocuments(), Order.countDocuments({ statusIndex: 0 }), Order.countDocuments({ statusIndex: { $gte: 9 } }), Order.countDocuments({ statusIndex: -1 }), Order.aggregate([{ $match: { statusIndex: { $gte: 0 } } }, { $group: { _id: null, value: { $sum: '$total' } } }]), Order.find().sort({ createdAt: -1 }).limit(5).lean(), User.find().select('name email date status').sort({ date: -1 }).limit(5).lean(),
+    const [customers, activeCustomers, products, activeProducts, outOfStock, orders, pendingOrders, completedOrders, cancelledOrders, gross, recentOrders, recentCustomers, collected, pendingPayments, sellers] = await Promise.all([
+      User.countDocuments(), User.countDocuments({ status: { $ne: 'suspended' } }), Product.countDocuments(), Product.countDocuments({ $or: [{ status: 'active' }, { status: { $exists: false } }] }), Product.countDocuments(SOLD_OUT), Order.countDocuments(), Order.countDocuments({ statusIndex: 0 }), Order.countDocuments({ statusIndex: { $gte: 9 } }), Order.countDocuments({ statusIndex: -1 }), Order.aggregate([{ $match: { statusIndex: { $gte: 0 } } }, { $group: { _id: null, value: { $sum: '$total' } } }]), Order.find().sort({ createdAt: -1 }).limit(5).lean(), User.find().select('name email date status').sort({ date: -1 }).limit(5).lean(),
+      Order.aggregate([{ $match: { statusIndex: { $gte: 0 }, paymentStatus: 'verified' } }, { $group: { _id: null, value: { $sum: '$total' } } }]), PaymentSubmission.countDocuments({ state: 'PENDING_VERIFICATION' }), Merchant.countDocuments({ kind: 'third_party', status: 'active' }),
     ]);
-    return res.json({ data: { totalCustomers: customers, activeCustomers, totalSellers: 0, totalProducts: products, activeProducts, outOfStockProducts: outOfStock, totalOrders: orders, pendingOrders, completedOrders, cancelledOrders, grossMerchandiseValue: gross[0]?.value || 0, confirmedCollectedRevenue: 0, pendingManualPayments: 0, recentOrders: recentOrders.map(orderView), recentCustomers: recentCustomers.map((user) => ({ id: String(user._id), name: user.name, email: user.email, createdAt: user.date, status: user.status || 'active' })), topSellingProducts: [], revenueByMonth: [], orderCountByMonth: [] } });
+    return res.json({ data: { totalCustomers: customers, activeCustomers, totalSellers: sellers, totalProducts: products, activeProducts, outOfStockProducts: outOfStock, totalOrders: orders, pendingOrders, completedOrders, cancelledOrders, grossMerchandiseValue: gross[0]?.value || 0, confirmedCollectedRevenue: collected[0]?.value || 0, pendingManualPayments: pendingPayments, recentOrders: recentOrders.map(orderView), recentCustomers: recentCustomers.map((user) => ({ id: String(user._id), name: user.name, email: user.email, createdAt: user.date, status: user.status || 'active' })), topSellingProducts: [], revenueByMonth: [], orderCountByMonth: [] } });
   } catch (error) { return next(error); }
 });
 
@@ -531,14 +541,7 @@ router.get('/dashboard/analytics', requireAdminPermission('dashboard.read'), asy
   try {
     const allowedRanges = new Set(['today', 'yesterday', '7d', '30d', '90d', 'month', 'year']);
     const range = allowedRanges.has(String(req.query.range)) ? String(req.query.range) : '30d';
-    const now = new Date();
-    const start = new Date(now);
-    if (range === 'today') start.setHours(0, 0, 0, 0);
-    else if (range === 'yesterday') { start.setDate(start.getDate() - 1); start.setHours(0, 0, 0, 0); }
-    else if (range === 'month') { start.setDate(1); start.setHours(0, 0, 0, 0); }
-    else if (range === 'year') { start.setMonth(0, 1); start.setHours(0, 0, 0, 0); }
-    else start.setDate(start.getDate() - (range === '7d' ? 7 : range === '90d' ? 90 : 30));
-    const end = now;
+    const { start, end } = reportRange(range);
     const dateFilter = { createdAt: { $gte: start, $lte: end } };
     const paidOrderFilter = { ...dateFilter, statusIndex: { $gte: 0 }, paymentStatus: 'verified' };
     const [orderTotals, revenueTotals, paymentTotals, statusCounts, dailySales, topProducts, newCustomers, totalCustomers, catalog] = await Promise.all([
@@ -749,7 +752,7 @@ router.get('/pricing/products', requireAdminPermission('products.pricing.read'),
     const { page, pageSize, skip } = pageQuery(req); const filter = {};
     if (req.query.pricingStatus && ['REVIEW_REQUIRED', 'APPROVED', 'MANUAL_OVERRIDE'].includes(String(req.query.pricingStatus))) filter.pricingStatus = String(req.query.pricingStatus);
     if (req.query.supplier) filter.supplierName = String(req.query.supplier).slice(0, 80);
-    const search = String(req.query.search || '').trim().slice(0, 80);
+    const search = escapeRegex(String(req.query.search || '').trim().slice(0, 80));
     if (search) filter.$or = [{ name: { $regex: search, $options: 'i' } }, { supplierSKU: { $regex: search, $options: 'i' } }, { supplierKey: { $regex: search, $options: 'i' } }];
     const [items, total] = await Promise.all([Product.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(pageSize).lean(), Product.countDocuments(filter)]);
     return res.json({ data: items.map(pricingView), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
@@ -811,7 +814,7 @@ router.post('/products', requireAdminPermission('products.create'), async (req, 
   try {
     const body = req.body || {}; const flexibleError = validateFlexibleFields(body); if (flexibleError) return res.status(400).json({ code: 'validation_error', message: flexibleError });
     if (body.compareAtPrice !== undefined && body.compareAtPrice !== null && body.compareAtPrice !== '' && (!Number.isFinite(Number(body.compareAtPrice)) || Number(body.compareAtPrice) < 0)) return res.status(400).json({ code: 'validation_error', message: 'Original retail price cannot be negative.' });
-    const name = String(body.name || '').trim(); const category = String(body.category || '').trim(); const subcategory = String(body.subcategory || '').trim(); const price = Number(body.price); const stock = Number(body.inventory ?? body.stock ?? 0); const status = body.status || 'draft'; const inventoryMode = ['AVAILABILITY_BASED', 'SUPPLIER_BASED'].includes(body.inventoryMode) ? body.inventoryMode : 'NUMERIC'; const availabilityStatus = inventoryMode === 'SUPPLIER_BASED' ? 'AVAILABLE_TO_ORDER' : (body.availabilityStatus === 'IN_STOCK' ? 'IN_STOCK' : 'OUT_OF_STOCK');
+    const name = String(body.name || '').trim(); const category = String(body.category || '').trim(); const subcategory = String(body.subcategory || '').trim(); const price = Number(body.price); const stock = Number(body.inventory ?? body.stock ?? 0); const status = body.status || 'draft'; const inventoryMode = ['AVAILABILITY_BASED', 'SUPPLIER_BASED'].includes(body.inventoryMode) ? body.inventoryMode : 'NUMERIC'; const availabilityStatus = inventoryMode === 'SUPPLIER_BASED' ? (body.availabilityStatus === 'OUT_OF_STOCK' ? 'OUT_OF_STOCK' : 'AVAILABLE_TO_ORDER') : (body.availabilityStatus === 'IN_STOCK' ? 'IN_STOCK' : 'OUT_OF_STOCK');
     const variantError = validateVariants(body.variantAttributes, body.variants); if (variantError) return res.status(400).json({ code: 'validation_error', message: variantError });
     if (name.length < 2 || name.length > 120 || (!category && !body.categoryId) || !Number.isFinite(price) || price <= 0 || (inventoryMode === 'NUMERIC' && (!Number.isInteger(stock) || stock < 0)) || !PRODUCT_STATUSES.has(status) || !validImageValue(String(body.image || '').trim())) return res.status(400).json({ code: 'validation_error', message: 'Invalid product fields or image.' });
     const categoryPair = await validateProductCategoryPair(category, subcategory, { categoryId: body.categoryId }); if (categoryPair.error) return res.status(400).json({ code: 'validation_error', message: categoryPair.error });
@@ -828,10 +831,15 @@ router.post('/products', requireAdminPermission('products.create'), async (req, 
         merchantFields = { merchantId: merchant._id, storeName: merchant.displayName, approvalStatus: status === 'active' ? 'published' : 'draft' };
       } else merchantFields = { merchantId: merchant._id };
     }
-    const product = await Product.create({ ...merchantFields, name, description: String(body.description || '').trim(), category: categoryPair.category, subcategory: categoryPair.subcategory, categoryPath: categoryPair.categoryPath, categoryId: categoryPair.categoryId, categoryKeys: categoryPair.categoryKeys, price, stock: inventoryMode === 'NUMERIC' ? stock : 0, inventoryMode, availabilityStatus, status, productType: body.productType || 'PHYSICAL', sku: body.sku ? String(body.sku).trim().toUpperCase() : undefined, image: String(body.image || '').trim(), brand: body.brand ? String(body.brand).trim() : undefined, variantsEnabled: body.variantsEnabled === true, variantAttributes: body.variantAttributes || [], variants: body.variants || [], specifications: body.specifications || [], attributes: body.attributes || [], physicalConfiguration: body.productType === 'DIGITAL' ? undefined : (body.physicalConfiguration || undefined), digitalConfiguration: body.productType === 'DIGITAL' ? (body.digitalConfiguration || {}) : undefined, seo: body.seo || undefined });
+    const image = await storeImageValue(body.image);
+    // The code the admin list shows is saved, so the storefront, orders and the
+    // admin panel all use the same one.
+    const productId = new mongoose.Types.ObjectId();
+    const sku = String(body.sku || '').trim().toUpperCase() || `FXH-${String(productId).slice(-8).toUpperCase()}`;
+    const product = await Product.create({ _id: productId, ...merchantFields, name, description: String(body.description || '').trim(), category: categoryPair.category, subcategory: categoryPair.subcategory, categoryPath: categoryPair.categoryPath, categoryId: categoryPair.categoryId, categoryKeys: categoryPair.categoryKeys, price, stock: inventoryMode === 'NUMERIC' ? stock : 0, inventoryMode, availabilityStatus, status, productType: body.productType || 'PHYSICAL', sku, image, images: image ? [image] : [], brand: body.brand ? String(body.brand).trim() : undefined, variantsEnabled: body.variantsEnabled === true, variantAttributes: body.variantAttributes || [], variants: body.variants || [], specifications: body.specifications || [], attributes: body.attributes || [], physicalConfiguration: body.productType === 'DIGITAL' ? undefined : (body.physicalConfiguration || undefined), digitalConfiguration: body.productType === 'DIGITAL' ? (body.digitalConfiguration || {}) : undefined, seo: body.seo || undefined });
     if (Object.prototype.hasOwnProperty.call(body, 'compareAtPrice')) { const compareAtPrice = body.compareAtPrice === '' || body.compareAtPrice === null || body.compareAtPrice === undefined ? null : Number(body.compareAtPrice); if (compareAtPrice !== null && (!Number.isFinite(compareAtPrice) || compareAtPrice < 0)) return res.status(400).json({ code: 'validation_error', message: 'Original retail price cannot be negative.' }); product.compareAtPrice = compareAtPrice; await Product.updateOne({ _id: product._id }, { $set: { compareAtPrice } }); }
     await audit(req, 'product_created', true, { productId: String(product._id) }); return res.status(201).json({ data: productView(product) });
-  } catch (error) { if (error.code === 11000) return res.status(409).json({ code: 'conflict', message: 'A product with that name or SKU already exists.' }); return next(error); }
+  } catch (error) { if (error instanceof CampaignImageError) return res.status(error.status).json({ code: 'validation_error', message: error.message }); if (error.code === 11000) return res.status(409).json({ code: 'conflict', message: 'A product with that name or SKU already exists.' }); return next(error); }
 });
 
 router.patch('/products/:id', requireAdminPermission('products.update'), async (req, res, next) => {
@@ -843,17 +851,22 @@ router.patch('/products/:id', requireAdminPermission('products.update'), async (
     if (update.productType === 'DIGITAL') delete update.physicalConfiguration;
     if (update.productType === 'PHYSICAL') delete update.digitalConfiguration;
     if (Object.prototype.hasOwnProperty.call(update, 'variantAttributes') || Object.prototype.hasOwnProperty.call(update, 'variants')) { const variantError = validateVariants(update.variantAttributes || [], update.variants || []); if (variantError) return res.status(400).json({ code: 'validation_error', message: variantError }); }
-    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'inventory')) update.stock = Number(req.body.inventory); if (Object.prototype.hasOwnProperty.call(update, 'inventoryMode') && !['NUMERIC', 'AVAILABILITY_BASED', 'SUPPLIER_BASED'].includes(update.inventoryMode)) return res.status(400).json({ code: 'validation_error', message: 'Invalid inventory mode.' }); if (Object.prototype.hasOwnProperty.call(update, 'availabilityStatus') && !['IN_STOCK', 'OUT_OF_STOCK', 'AVAILABLE_TO_ORDER'].includes(update.availabilityStatus)) return res.status(400).json({ code: 'validation_error', message: 'Invalid availability status.' }); if (Object.prototype.hasOwnProperty.call(update, 'price')) update.price = Number(update.price); if (Object.prototype.hasOwnProperty.call(update, 'image') && !validImageValue(String(update.image || '').trim())) return res.status(400).json({ code: 'validation_error', message: 'Invalid product image.' }); if (Object.prototype.hasOwnProperty.call(update, 'stock') && (!Number.isInteger(update.stock) || update.stock < 0)) return res.status(400).json({ code: 'validation_error', message: 'Inventory cannot be negative.' }); if (update.inventoryMode === 'AVAILABILITY_BASED' || update.inventoryMode === 'SUPPLIER_BASED') update.stock = 0; if (update.inventoryMode === 'SUPPLIER_BASED') update.availabilityStatus = 'AVAILABLE_TO_ORDER'; update.updatedAt = new Date();
-    const current = await Product.findById(req.params.id).select('supplierName pricingStatus sellingPrice category subcategory categoryKeys merchantId approvalStatus').lean(); if (!current) return res.status(404).json({ code: 'not_found', message: 'Product not found.' });
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'inventory')) update.stock = Number(req.body.inventory); if (Object.prototype.hasOwnProperty.call(update, 'inventoryMode') && !['NUMERIC', 'AVAILABILITY_BASED', 'SUPPLIER_BASED'].includes(update.inventoryMode)) return res.status(400).json({ code: 'validation_error', message: 'Invalid inventory mode.' }); if (Object.prototype.hasOwnProperty.call(update, 'availabilityStatus') && !['IN_STOCK', 'OUT_OF_STOCK', 'AVAILABLE_TO_ORDER'].includes(update.availabilityStatus)) return res.status(400).json({ code: 'validation_error', message: 'Invalid availability status.' }); if (Object.prototype.hasOwnProperty.call(update, 'price')) update.price = Number(update.price); if (Object.prototype.hasOwnProperty.call(update, 'image') && !validImageValue(String(update.image || '').trim())) return res.status(400).json({ code: 'validation_error', message: 'Invalid product image.' }); if (Object.prototype.hasOwnProperty.call(update, 'stock') && (!Number.isInteger(update.stock) || update.stock < 0)) return res.status(400).json({ code: 'validation_error', message: 'Inventory cannot be negative.' }); if (update.inventoryMode === 'AVAILABILITY_BASED' || update.inventoryMode === 'SUPPLIER_BASED') update.stock = 0; if (update.inventoryMode === 'SUPPLIER_BASED' && update.availabilityStatus !== 'OUT_OF_STOCK') update.availabilityStatus = 'AVAILABLE_TO_ORDER'; update.updatedAt = new Date();
+    const current = await Product.findById(req.params.id).select('supplierName pricingStatus sellingPrice category subcategory categoryKeys merchantId approvalStatus image images').lean(); if (!current) return res.status(404).json({ code: 'not_found', message: 'Product not found.' });
     if (current.approvalStatus && Object.prototype.hasOwnProperty.call(update, 'status')) return res.status(409).json({ code: 'marketplace_product', message: 'This is a marketplace seller product. Publish, suspend or archive it from Marketplace → Product approval.' });
     if (['category', 'subcategory', 'categoryId'].some((key) => Object.prototype.hasOwnProperty.call(update, key))) { const categoryPair = await validateProductCategoryPair(update.category || current.category, Object.prototype.hasOwnProperty.call(update, 'subcategory') ? update.subcategory : current.subcategory, { categoryId: update.categoryId || undefined, current }); if (categoryPair.error) return res.status(400).json({ code: 'validation_error', message: categoryPair.error }); Object.assign(update, { category: categoryPair.category, subcategory: categoryPair.subcategory, categoryPath: categoryPair.categoryPath, categoryId: categoryPair.categoryId, categoryKeys: categoryPair.categoryKeys }); }
     if (update.status === 'active' && current.supplierName === 'YOURMART' && !['APPROVED', 'MANUAL_OVERRIDE'].includes(current.pricingStatus) && !['APPROVED', 'MANUAL_OVERRIDE'].includes(req.body?.pricingStatus)) return res.status(409).json({ code: 'pricing_review_required', message: 'Supplier products require approved pricing before publication.' });
+    if (Object.prototype.hasOwnProperty.call(update, 'image')) {
+      update.image = await storeImageValue(update.image);
+      if (update.image === String(current.image || '').trim()) delete update.image;
+      else { update.images = galleryWithMain(current, update.image); update.image = update.images[0] || ''; }
+    }
     const updateOperation = { $set: update };
     if (req.body?.productType === 'DIGITAL') updateOperation.$unset = { physicalConfiguration: 1 };
     if (req.body?.productType === 'PHYSICAL') updateOperation.$unset = { digitalConfiguration: 1 };
     const product = await Product.findByIdAndUpdate(req.params.id, updateOperation, { new: true, runValidators: true }).lean();
     await audit(req, 'product_updated', true, { productId: req.params.id, fields: Object.keys(update) }); return res.json({ data: productView(product) });
-  } catch (error) { if (error.code === 11000) return res.status(409).json({ code: 'conflict', message: 'A product with that name or SKU already exists.' }); return next(error); }
+  } catch (error) { if (error instanceof CampaignImageError) return res.status(error.status).json({ code: 'validation_error', message: error.message }); if (error.code === 11000) return res.status(409).json({ code: 'conflict', message: 'A product with that name or SKU already exists.' }); return next(error); }
 });
 
 router.delete('/products/:id', requireAdminPermission('products.delete'), async (req, res, next) => {
@@ -866,7 +879,7 @@ router.delete('/products/:id', requireAdminPermission('products.delete'), async 
 
 router.get('/customers', requireAdminPermission('customers.read'), async (req, res, next) => {
   try {
-    const { page, pageSize, skip } = pageQuery(req); const search = String(req.query.search || '').trim(); const filter = search ? { $or: [{ name: { $regex: search.slice(0, 80), $options: 'i' } }, { email: { $regex: search.slice(0, 120), $options: 'i' } }] } : {};
+    const { page, pageSize, skip } = pageQuery(req); const search = String(req.query.search || '').trim(); const filter = search ? { $or: [{ name: { $regex: escapeRegex(search.slice(0, 80)), $options: 'i' } }, { email: { $regex: escapeRegex(search.slice(0, 120)), $options: 'i' } }] } : {};
     const [items, total] = await Promise.all([User.find(filter).select('name email date status').sort({ date: -1 }).skip(skip).limit(pageSize).lean(), User.countDocuments(filter)]);
     const stores = new Map((await Merchant.find({ ownerUserId: { $in: items.map((user) => user._id) } }).select('ownerUserId').lean()).map((store) => [String(store.ownerUserId), String(store._id)]));
     return res.json({ data: items.map((user) => ({ id: String(user._id), name: user.name, email: user.email, role: 'customer', status: user.status || 'active', createdAt: user.date, lastLoginAt: null, storeId: stores.get(String(user._id)) || null })), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
@@ -903,7 +916,7 @@ router.patch('/customers/:id', requireAdminPermission('customers.manage'), async
 
 router.get('/orders', requireAdminPermission('orders.read'), async (req, res, next) => {
   try {
-    const { page, pageSize, skip } = pageQuery(req); const search = String(req.query.search || '').trim(); const filter = search ? { $or: [{ 'items.sku': search.slice(0, 60).toUpperCase() }, { orderNumber: { $regex: search.slice(0, 80), $options: 'i' } }, { email: { $regex: search.slice(0, 120), $options: 'i' } }, { name: { $regex: search.slice(0, 80), $options: 'i' } }] } : {};
+    const { page, pageSize, skip } = pageQuery(req); const search = String(req.query.search || '').trim(); const filter = search ? { $or: [{ 'items.sku': search.slice(0, 60).toUpperCase() }, { orderNumber: { $regex: escapeRegex(search.slice(0, 80)), $options: 'i' } }, { email: { $regex: escapeRegex(search.slice(0, 120)), $options: 'i' } }, { name: { $regex: escapeRegex(search.slice(0, 80)), $options: 'i' } }] } : {};
     const [items, total] = await Promise.all([Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean(), Order.countDocuments(filter)]); return res.json({ data: items.map(orderView), meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } });
   } catch (error) { return next(error); }
 });

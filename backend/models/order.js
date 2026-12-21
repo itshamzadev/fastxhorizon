@@ -121,6 +121,11 @@ const OrderSchema = new mongoose.Schema(
     // Absent on historical orders; the address text stays the source of truth.
     shippingCity: { type: String, trim: true, maxlength: 60, default: undefined },
     items: { type: [OrderItemSchema], default: [] },
+    // Products, delivery and tax that make up the total (utils/orderCharges).
+    // Absent on orders placed before delivery and tax were charged.
+    subtotal: { type: Number, min: 0, default: undefined },
+    shippingFee: { type: Number, min: 0, default: undefined },
+    taxAmount: { type: Number, min: 0, default: undefined },
     total: { type: Number, required: true, min: 0 },
     currency: { type: String, enum: ['PKR'], default: 'PKR' },
     paymentMethod: { type: String, enum: ['automatic', 'manual', 'cod'], default: 'manual' },

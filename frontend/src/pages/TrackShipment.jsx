@@ -2,7 +2,8 @@
 // or an order number verified with the email/phone used at checkout. All
 // lookups go through our backend; only FASTXHORIZON shipments are shown.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import SupportLink from '../components/SupportLink';
 import TextField from '@mui/material/TextField';
 import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
@@ -126,7 +127,7 @@ export default function TrackShipment() {
           </>
         )}
       </section>
-      <p className="fx-track__muted">Need help with a delivery? <RouterLink to="/support#contact">Contact customer support</RouterLink> with your order number.</p>
+      <p className="fx-track__muted">Need help with a delivery? <SupportLink message="Assalam o Alaikum, I need help with a delivery. My order number is: ">Contact customer support</SupportLink> with your order number.</p>
     </div>
   );
 }

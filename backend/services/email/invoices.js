@@ -12,6 +12,7 @@
  * invoice. An NTN / address is printed only when configured in the
  * environment (INVOICE_COMPANY_NTN, INVOICE_COMPANY_ADDRESS).
  */
+const { orderBreakdown } = require('../../utils/orderCharges');
 const fs = require('fs');
 const path = require('path');
 const Invoice = require('../../models/invoice');
@@ -65,12 +66,11 @@ async function issueInvoice(order, { createdBy = 'system', paymentReference = ''
   const existing = await Invoice.findOne({ orderId: order._id, kind: 'invoice', refundId: null }).lean();
   if (existing) return { invoice: existing, created: false };
   const lines = linesFromOrder(order);
-  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   try {
     const invoice = await Invoice.create({
       number: await nextNumber('invoice'), kind: 'invoice', orderId: order._id, orderNumber: order.orderNumber, refundId: null,
       customer: { name: order.name, email: order.email, phone: order.phone, address: order.shippingAddress },
-      lines, currency: order.currency || 'PKR', subtotal, discount: Math.max(0, subtotal - Number(order.total || 0)), shipping: 0, total: Number(order.total || 0),
+      lines, currency: order.currency || 'PKR', ...orderBreakdown(order),
       paymentStatus: paymentStatusFor(order), paymentMethod: order.paymentMethod || '', paymentReference: maskReference(paymentReference),
       paidAt: order.paymentStatus === 'verified' ? new Date() : null, createdBy,
     });
@@ -168,7 +168,8 @@ function renderInvoicePdf(invoice) {
     y += 6;
     const totals = [['Subtotal', pkr(invoice.subtotal, invoice.currency)]];
     if (Number(invoice.discount) > 0) totals.push(['Discount', `- ${pkr(invoice.discount, invoice.currency)}`]);
-    if (Number(invoice.shipping) > 0) totals.push(['Shipping', pkr(invoice.shipping, invoice.currency)]);
+    if (Number(invoice.shipping) > 0) totals.push(['Delivery', pkr(invoice.shipping, invoice.currency)]);
+    if (Number(invoice.tax) > 0) totals.push(['Tax', pkr(invoice.tax, invoice.currency)]);
     totals.push([invoice.kind === 'credit_note' ? 'Total refunded' : 'Total payable', pkr(invoice.total, invoice.currency)]);
     totals.forEach(([label, value], index) => {
       const last = index === totals.length - 1;

@@ -148,7 +148,7 @@ describe('Stock Manager MongoDB synchronization (isolated)', () => {
   }, 30000);
 
   run('accepts only signed product image content and deduplicates by hash', async () => {
-    const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    const png = await require('sharp')({ create: { width: 4, height: 4, channels: 3, background: '#336699' } }).png().toBuffer();
     const first = await request(app).post('/api/stock-manager/catalog/media').set(auth).attach('files', png, 'fixture.png');
     expect(first.status).toBe(200);
     expect(first.body.data.files[0].url).toMatch(/^\/media\/products\//);
@@ -157,6 +157,9 @@ describe('Stock Manager MongoDB synchronization (isolated)', () => {
     expect(second.body.data.files[0].filename).toBe(first.body.data.files[0].filename);
     const rejected = await request(app).post('/api/stock-manager/catalog/media').set(auth).attach('files', Buffer.from('not an image'), 'bad.png');
     expect(rejected.status).toBe(415);
+    // A damaged file with a real PNG header gets an answer instead of hanging.
+    const damaged = await request(app).post('/api/stock-manager/catalog/media').set(auth).attach('files', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), 'damaged.png');
+    expect(damaged.status).toBe(415);
   }, 30000);
 
   run('provides an authenticated read-only catalog snapshot for desktop import', async () => {

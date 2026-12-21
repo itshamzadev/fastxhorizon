@@ -18,16 +18,17 @@ const SELLER_TYPES = {
   other_registered: { label: 'Other legally registered business', group: 'other', badge: 'verified_business', description: 'Any other legally registered business structure.' },
 };
 
-// required: true | false | 'if_sales_tax' (needed when a sales tax number was given)
+// required: true | false | 'if_sales_tax' / 'if_ntn' (needed when that number was given)
+const CONDITIONS = { if_sales_tax: 'if registered for sales tax', if_ntn: 'if you have an NTN' };
 const DOCS = {
   cnic_front: 'CNIC (front)',
   cnic_back: 'CNIC (back)',
-  applicant_photo: 'Recent photograph of the applicant',
+  applicant_photo: 'Photo of you holding your CNIC',
   fbr_registration: 'FBR registration evidence (NTN / Active Taxpayer status)',
   sales_tax_registration: 'Sales tax registration certificate',
-  bank_ownership: 'Bank account ownership evidence',
-  address_evidence: 'Shop or business address evidence',
-  shop_photo: 'Photograph of the physical shop',
+  bank_ownership: 'Bank account proof (cheque, statement or app screenshot showing the account title and IBAN)',
+  address_evidence: 'Address proof (electricity bill or rent agreement)',
+  shop_photo: 'Photo of your shop with its signboard',
   business_registration: 'Business registration evidence',
   incorporation_certificate: 'Certificate of Incorporation',
   company_ntn_certificate: 'Company NTN registration certificate',
@@ -42,8 +43,13 @@ const DOCS = {
 
 const CHECKLISTS = {
   individual: [
-    ['cnic_front', true], ['cnic_back', true], ['applicant_photo', false], ['fbr_registration', true],
+    ['cnic_front', true], ['cnic_back', true], ['applicant_photo', false], ['fbr_registration', 'if_ntn'],
     ['sales_tax_registration', 'if_sales_tax'], ['bank_ownership', true], ['address_evidence', true], ['shop_photo', false],
+  ],
+  // A shop can be checked in person, so the photos are required.
+  local_shopkeeper: [
+    ['cnic_front', true], ['cnic_back', true], ['applicant_photo', true], ['shop_photo', true], ['address_evidence', true],
+    ['bank_ownership', true], ['fbr_registration', 'if_ntn'], ['sales_tax_registration', 'if_sales_tax'],
   ],
   sole_proprietorship: [
     ['cnic_front', true], ['cnic_back', true], ['fbr_registration', true], ['business_registration', false],
@@ -66,18 +72,19 @@ const CHECKLISTS = {
   ],
 };
 
-function checklistFor(sellerType, { salesTaxNumber = '', overrides = {} } = {}) {
+function checklistFor(sellerType, { salesTaxNumber = '', ntn = '', overrides = {} } = {}) {
   const info = SELLER_TYPES[sellerType];
   if (!info) return [];
-  const base = CHECKLISTS[info.group] || [];
+  const base = CHECKLISTS[sellerType] || CHECKLISTS[info.group] || [];
   const override = overrides && typeof overrides === 'object' ? overrides[sellerType] : null;
   const rows = base.map(([key, required]) => {
     let effective = required;
     if (override && Object.prototype.hasOwnProperty.call(override, key)) effective = override[key];
     if (effective === 'if_sales_tax') effective = Boolean(String(salesTaxNumber || '').trim());
-    return { key, label: DOCS[key], required: effective === true, conditional: required === 'if_sales_tax' };
+    else if (effective === 'if_ntn') effective = Boolean(String(ntn || '').trim());
+    return { key, label: DOCS[key], required: effective === true, conditional: Boolean(CONDITIONS[required]), condition: CONDITIONS[required] || '' };
   });
-  rows.push({ key: 'additional', label: DOCS.additional, required: false, conditional: false });
+  rows.push({ key: 'additional', label: DOCS.additional, required: false, conditional: false, condition: '' });
   return rows;
 }
 

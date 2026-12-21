@@ -65,7 +65,7 @@ export function ApplicationDetailPage() {
   if (!a) return <p className="text-muted">Loading…</p>
 
   const decide = async (decision: string) => {
-    if (decision === 'reject' && publicNote.trim().length < 5) { action.setMessage({ tone: 'destructive', text: 'Write the reason for the applicant (public note).' }); return }
+    if (['reject', 'request_documents'].includes(decision) && publicNote.trim().length < 10) { action.setMessage({ tone: 'destructive', text: 'Write a message to the applicant first (at least 10 characters).' }); return }
     if (decision === 'approve' && !window.confirm('Approve this application and create the seller store?')) return
     const result = await action.run(() => mp.post(`applications/${id}/decision`, { action: decision, publicNote, internalNote, badge: badge || undefined }), `Application: ${decision.replace('_', ' ')}.`)
     if (result) { setPublicNote(''); setInternalNote(''); void app.reload() }
@@ -106,7 +106,7 @@ export function ApplicationDetailPage() {
       <Panel title="Business">
         <dl className="text-sm" style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 6 }}>
           <dt>Legal business name</dt><dd>{a.business?.legalBusinessName || '—'}</dd>
-          <dt>NTN</dt><dd>{a.business?.ntn || '—'}</dd>
+          <dt>NTN</dt><dd>{a.business?.ntn || (a.business?.unregisteredDeclared ? 'Not registered (declared by the seller)' : '—')}</dd>
           <dt>Sales tax (STRN)</dt><dd>{a.business?.salesTaxNumber || '—'}</dd>
           <dt>Registration / CUIN</dt><dd>{a.business?.registrationNumber || '—'}</dd>
           <dt>Incorporated</dt><dd>{day(a.business?.incorporationDate)}</dd>
@@ -129,7 +129,7 @@ export function ApplicationDetailPage() {
       <Panel title="Documents">
         {(a.checklist as Json[]).map((item) => (
           <div key={item.key} className="text-sm" style={{ padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-            <strong>{item.label}</strong> {item.required ? '(required)' : item.conditional ? '(needed if sales-tax registered)' : '(optional)'} — <StatusBadge status={item.status} />
+            <strong>{item.label}</strong> {item.required ? '(required)' : item.conditional ? `(needed ${item.condition})` : '(optional)'} — <StatusBadge status={item.status} />
           </div>
         ))}
         <h3 className="text-sm" style={{ marginTop: 16 }}>Uploaded files</h3>

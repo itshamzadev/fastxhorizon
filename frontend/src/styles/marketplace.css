@@ -64,7 +64,7 @@ a.fx-soldby__name:hover { text-decoration: underline; }
 .fx-seller__head h1 { margin: 0; font-family: var(--fx-serif); font-weight: 500; font-size: clamp(1.8rem, 3vw, 2.4rem); color: var(--fx-ink); }
 .fx-seller__subtitle { margin: 4px 0 0; color: var(--fx-muted); font-size: 14px; }
 @media (max-width: 900px) {
-  .fx-seller { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px; }
+  .fx-seller { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding-top: 16px; }
   .fx-seller__nav { position: static; flex-direction: row; gap: 4px; overflow-x: auto; padding-bottom: 8px; border-bottom: 1px solid var(--fx-line); scrollbar-width: none; }
   .fx-seller__nav::-webkit-scrollbar { display: none; }
   .fx-seller__group { flex-direction: row; gap: 4px; }
@@ -205,7 +205,8 @@ a.fx-sd-tile:hover { border-color: var(--fx-ink); }
 @media (max-width: 900px) {
   .fx-onb__layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .fx-onb__nav { position: static; min-width: 0; }
-  .fx-onb__steps { flex-direction: row; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  /* relative: the hidden "(done)" labels must scroll with the steps, not widen the page. */
+  .fx-onb__steps { position: relative; flex-direction: row; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .fx-onb__steps::-webkit-scrollbar { display: none; }
   .fx-onb__steps button { width: auto; white-space: nowrap; padding: 6px 10px 6px 6px; border: 1px solid var(--fx-line); border-radius: var(--fx-pill); font-size: 13px; }
   .fx-onb__num { flex-basis: 22px; height: 22px; font-size: 11px; }

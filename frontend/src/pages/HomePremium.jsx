@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Alert, Box, Button, CircularProgress } from '@mui/material';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import { Link as RouterLink } from 'react-router-dom';
+import SupportLink from '../components/SupportLink';
 import { seededShuffle, sessionSeed } from '../utils/mix';
 import { winterFeedParams } from '../utils/collections';
 import { optimizedMediaUrl, resolveMediaUrl } from '../utils/media';
@@ -339,7 +340,7 @@ export default function HomePremium({ products = [], randomProducts = [], addToC
           <h2>Need help choosing?</h2>
           <p>Ask about fabrics, sizing, availability or delivery. Our team will guide you before you order.</p>
           <div className="fx-cta__actions">
-            <RouterLink to="/support#contact" className="fx-btn fx-btn--light">Contact support</RouterLink>
+            <SupportLink className="fx-btn fx-btn--light" message="Assalam o Alaikum, I need help choosing a product.">Chat with support</SupportLink>
             <RouterLink to="/shipping-returns" className="fx-btn fx-btn--outline-light">Shipping &amp; returns</RouterLink>
           </div>
         </div>

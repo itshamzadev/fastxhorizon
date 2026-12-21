@@ -118,9 +118,7 @@ export function UserDetailPage() {
                   <li className="meta-list__row">
                     <span className="meta-list__label">Last login</span>
                     <span className="meta-list__value">
-                      {user.data.lastLoginAt === null
-                        ? 'Never signed in'
-                        : formatDateTime(user.data.lastLoginAt)}
+                      {formatDateTime(user.data.lastLoginAt)}
                     </span>
                   </li>
                   <li className="meta-list__row">

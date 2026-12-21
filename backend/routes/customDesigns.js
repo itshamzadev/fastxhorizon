@@ -5,7 +5,8 @@
 //   GET  /api/admin/custom-designs/:id/original                        → original file (admin)
 //   GET  /api/admin/custom-designs/:id/preview                         → preview (admin)
 //
-// Guests may upload (guest checkout), limited per IP. The original is never
+// Uploading works before signing in (the order itself needs an account),
+// limited per IP. The original is never
 // served publicly: only admins can download it.
 const express = require('express');
 const fs = require('fs');

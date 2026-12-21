@@ -36,6 +36,7 @@ import { WishlistProvider } from './context/WishlistContext';
 import WishlistPage from './pages/Wishlist';
 import RequireCustomerAuth from './components/RequireCustomerAuth';
 import { addWishlistItem, getCustomerToken, getGuestWishlistIds, getWishlist, mergeWishlist, removeWishlistItem, saveGuestWishlistIds } from './services/wishlist';
+import { maxLineQuantity, refreshCart, stockLimitText } from './utils/cart';
 import TikTokPixelPageViews from './analytics/TikTokPixelPageViews';
 import { trackProductEvent } from './analytics/tiktokEvents';
 import SeoMeta from './components/SeoMeta';
@@ -52,6 +53,7 @@ import './styles/tracking.css';
 import MetaPixelPageViews from './analytics/MetaPixelPageViews';
 import { trackMetaProduct } from './analytics/metaEvents';
 import MarketingConsentBanner from './components/MarketingConsentBanner';
+import WhatsAppButton from './components/WhatsAppButton';
 const DEMO_PRODUCTS = Array.isArray(window.__FASTXHORIZON_DEMO_PRODUCTS__)
   ? window.__FASTXHORIZON_DEMO_PRODUCTS__
   : [];
@@ -101,10 +103,23 @@ const theme = createTheme({
   },
 });
 
+function readSavedCart() {
+  try {
+    const legacyCartKey = ['f', 'u', 's', 'i', 'o', 'n', 'C', 'a', 'r', 't'].join('');
+    const storedCart = JSON.parse(localStorage.getItem('fastxhorizonCart') || localStorage.getItem(legacyCartKey));
+    return Array.isArray(storedCart) ? storedCart.filter(item => item && typeof item === 'object') : [];
+  } catch (storageError) {
+    console.warn('Unable to restore saved cart', storageError);
+    return [];
+  }
+}
+
 function App() {
   const [products, setProducts] = React.useState([]);
   const [homeProducts, setHomeProducts] = React.useState([]);
-  const [cart, setCart] = React.useState([]);
+  const [cart, setCart] = React.useState(readSavedCart);
+  const cartRef = React.useRef(cart);
+  cartRef.current = cart;
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(null);
   const [homeProductsLoading, setHomeProductsLoading] = React.useState(true);
@@ -122,18 +137,6 @@ function App() {
       return current === next ? current : next;
     }), 800);
     return () => clearInterval(interval);
-  }, []);
-
-  React.useEffect(() => {
-    try {
-      const legacyCartKey = ['f', 'u', 's', 'i', 'o', 'n', 'C', 'a', 'r', 't'].join('');
-      const storedCart = JSON.parse(localStorage.getItem('fastxhorizonCart') || localStorage.getItem(legacyCartKey));
-      if (Array.isArray(storedCart) && storedCart.length) {
-        setCart(storedCart);
-      }
-    } catch (storageError) {
-      console.warn('Unable to restore saved cart', storageError);
-    }
   }, []);
 
   React.useEffect(() => {
@@ -161,20 +164,13 @@ function App() {
         if (active) {
           setProducts(normalized);
 
-          let removedCount = 0;
-          setCart(prevCart => {
-            if (!Array.isArray(prevCart) || !prevCart.length) return prevCart;
-            const validIds = new Set(normalized.map(item => String(item.id)));
-            const sanitized = prevCart.filter(item => {
-              const itemId = item?._id || item?.id;
-              return itemId && validIds.has(String(itemId));
-            });
-            removedCount = prevCart.length - sanitized.length;
-            return sanitized;
-          });
-
-          if (removedCount > 0) {
-            notify({ severity: 'info', message: 'We refreshed your cart to remove items that are no longer available.' });
+          // An empty answer is a catalogue problem, not a reason to empty bags.
+          if (normalized.length) {
+            const { removed, repriced, reduced } = refreshCart(cartRef.current, normalized);
+            setCart(prevCart => (prevCart.length ? refreshCart(prevCart, normalized).items : prevCart));
+            if (removed > 0) notify({ severity: 'info', message: 'We refreshed your cart to remove items that are no longer available.' });
+            else if (reduced > 0) notify({ severity: 'info', message: 'We lowered a quantity in your cart to what is left in stock.' });
+            else if (repriced > 0) notify({ severity: 'info', message: 'Prices in your cart were updated to the current prices.' });
           }
         }
       } catch (err) {
@@ -286,7 +282,7 @@ function App() {
   const wishlistContext = React.useMemo(() => ({ wishlist, toggleWishlist, removeWishlist, wishlistPending, wishlistLoading, wishlistError }), [wishlist, toggleWishlist, removeWishlist, wishlistPending, wishlistLoading, wishlistError]);
 
   const addToCart = React.useCallback(
-    product => {
+    (product, { increase = true } = {}) => {
       if (!product) return;
       const canonicalId = product._id || product.id;
       const variantId = product.selectedVariantId || product.selectedVariant?._id || product.selectedVariant?.id || '';
@@ -301,19 +297,32 @@ function App() {
         notify({ severity: 'info', message: 'Open the product page to add your design first.' });
         return;
       }
-      if (cart.some(item => (item.cartKey || `${item.id || item._id}::${item.selectedVariantId || item.selectedVariant?._id || 'default'}`) === cartKey)) {
-        notify({ severity: 'info', message: 'Item is already in your cart.' });
+      const sameLine = item => (item.cartKey || `${item.id || item._id}::${item.selectedVariantId || item.selectedVariant?._id || 'default'}`) === cartKey;
+      const existing = cart.find(sameLine);
+      if (existing) {
+        // Buy now, or the same printed design again: open the bag as it is.
+        if (!increase || design) {
+          notify({ severity: 'info', message: 'Item is already in your cart.', replace: true });
+          return;
+        }
+        const max = maxLineQuantity(product);
+        const quantity = (Number(existing.quantity) || 1) + 1;
+        if (quantity > max) {
+          notify({ severity: 'info', message: `${stockLimitText(max)} ${max === 1 ? 'It is' : 'They are'} already in your cart.`, replace: true });
+          return;
+        }
+        setCart(prevCart => prevCart.map(item => (sameLine(item) ? { ...item, quantity } : item)));
+        notify({ severity: 'success', message: `Quantity in your cart: ${quantity}.`, replace: true });
         return;
       }
       const eventId = `cart:${canonicalId}:${Date.now()}`;
       trackProductEvent('AddToCart', product, { eventId });
       trackMetaProduct('AddToCart', product, { eventId });
       setCart(prevCart => {
-        const alreadyInCart = prevCart.some(item => (item.cartKey || `${item.id || item._id}::${item.selectedVariantId || item.selectedVariant?._id || 'default'}`) === cartKey);
-        if (alreadyInCart) {
+        if (prevCart.some(sameLine)) {
           return prevCart;
         }
-        notify({ severity: 'success', message: 'Added to cart!' });
+        notify({ severity: 'success', message: 'Added to cart!', replace: true });
         const normalized = { ...product, id: canonicalId, _id: canonicalId, cartKey };
         return [...prevCart, normalized];
       });
@@ -396,6 +405,7 @@ function App() {
             </Routes>
         </Box>
         <Footer />
+        <WhatsAppButton />
         </WishlistProvider>
         </CampaignProvider>
       </BrowserRouter>

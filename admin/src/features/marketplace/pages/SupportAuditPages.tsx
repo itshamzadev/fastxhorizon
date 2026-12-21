@@ -23,7 +23,7 @@ export function SellerTicketsPage() {
     <>
       <PageHeader title="Seller support" description="Tickets from sellers and applicants. Replies notify the seller in their portal." />
       {action.message && <Alert tone={action.message.tone}>{action.message.text}</Alert>}
-      {openId && t && (
+      {openId && t && t.id === openId && (
         <Panel title={`${t.number}: ${t.subject}`} actions={<Button size="sm" variant="ghost" onClick={() => setOpenId(null)}>Close view</Button>}>
           <p className="text-sm"><StatusBadge status={t.status} /> · {t.category.replace(/_/g, ' ')}</p>
           {(t.messages as Json[]).map((m) => (
@@ -48,7 +48,7 @@ export function SellerTicketsPage() {
         {list.error && <Alert tone="destructive">{list.error}</Alert>}
         {!list.data?.length ? <p className="text-muted">No tickets.</p> : (
           <TableRoot caption="Seller tickets"><THead><Tr><Th>Ticket</Th><Th>From</Th><Th>Topic</Th><Th>Status</Th><Th>Last message</Th><Th /></Tr></THead>
-            <TBody>{(list.data as Json[]).map((x) => <Tr key={x.id}><Td>{x.number}<div className="text-xs">{x.subject}</div></Td><Td>{x.merchant}</Td><Td>{x.category.replace(/_/g, ' ')}</Td><Td><StatusBadge status={x.status} /></Td><Td>{when(x.lastMessageAt)}</Td><Td><Button size="sm" onClick={() => setOpenId(x.id)}>Open</Button></Td></Tr>)}</TBody>
+            <TBody>{(list.data as Json[]).map((x) => <Tr key={x.id}><Td>{x.number}<div className="text-xs">{x.subject}</div></Td><Td>{x.merchant}</Td><Td>{x.category.replace(/_/g, ' ')}</Td><Td><StatusBadge status={x.status} /></Td><Td>{when(x.lastMessageAt)}</Td><Td><Button size="sm" onClick={() => { setReply(''); setOpenId(x.id) }}>Open</Button></Td></Tr>)}</TBody>
           </TableRoot>
         )}
       </Panel>

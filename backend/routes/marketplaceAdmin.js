@@ -178,8 +178,9 @@ router.patch('/settings', superAdmin, async (req, res, next) => {
 router.get('/official-store', can(P.read), async (req, res, next) => {
   try {
     const { merchant } = await ensureOfficialMerchant();
-    const [products, linked] = await Promise.all([Product.countDocuments({}), Product.countDocuments({ $or: [{ merchantId: merchant._id }, { merchantId: { $exists: false } }, { merchantId: null }] })]);
-    return res.json({ data: { ...require('./seller/portal').storeView(merchant.toObject()), legalName: merchant.legalName, protected: merchant.protected, commissionBps: 0, withdrawalsApplicable: false, productCount: linked, totalProducts: products } });
+    // Seller products are not part of this total.
+    const [linked, official] = await Promise.all([Product.countDocuments({ merchantId: merchant._id }), Product.countDocuments({ $or: [{ merchantId: merchant._id }, { merchantId: { $exists: false } }, { merchantId: null }] })]);
+    return res.json({ data: { ...require('./seller/portal').storeView(merchant.toObject()), legalName: merchant.legalName, protected: merchant.protected, commissionBps: 0, withdrawalsApplicable: false, productCount: linked, totalProducts: official } });
   } catch (error) { return next(error); }
 });
 
@@ -350,7 +351,7 @@ router.post('/documents/:id/review', can(P.sellers), async (req, res, next) => {
     ).lean();
     if (!doc) return res.status(409).json({ code: 'invalid_state', message: 'This document was replaced by a newer upload.' });
     void audit.fromAdmin(req, 'seller_document_reviewed', { merchantId: doc.merchantId, targetType: 'SellerDocument', targetId: doc._id, metadata: { docType: doc.docType, decision: to } });
-    if (to !== 'approved') void notify.toSeller({ userId: doc.userId, type: 'document_rejected', title: `Document needs attention: ${requirements.DOCS[doc.docType] || doc.docType}`, body: note, link: '/seller/onboarding', dedupeKey: `doc:${doc._id}:${to}:${doc.history.length}` });
+    if (to !== 'approved') void notify.toSeller({ userId: doc.userId, type: 'document_rejected', title: `Document needs attention: ${requirements.DOCS[doc.docType] || doc.docType}`, body: note, link: doc.merchantId ? '/seller/documents' : '/seller/onboarding', dedupeKey: `doc:${doc._id}:${to}:${doc.history.length}` });
     return res.json({ data: { id: String(doc._id), status: doc.status, reviewNote: doc.reviewNote } });
   } catch (error) { return next(error); }
 });
@@ -396,7 +397,7 @@ router.post('/bank-accounts/:id/decision', can(P.finance), async (req, res, next
     } else { bank.status = 'rejected'; bank.reviewNote = note; }
     await bank.save();
     void audit.fromAdmin(req, `seller_bank_${decision}`, { merchantId: bank.merchantId, targetType: 'SellerBankAccount', targetId: bank._id, metadata: { accountNumberMasked: bank.accountNumberMasked } });
-    void notify.toSeller({ userId: bank.userId, merchantId: bank.merchantId, type: `bank_${decision}`, title: decision === 'verify' ? 'Bank account verified' : 'Bank account not verified', body: decision === 'verify' ? `Payouts will go to ${bank.bankName} ${bank.accountNumberMasked}.` : note, link: '/seller/bank-accounts', dedupeKey: `bank:${bank._id}:${decision}` });
+    void notify.toSeller({ userId: bank.userId, merchantId: bank.merchantId, type: `bank_${decision}`, title: decision === 'verify' ? 'Bank account verified' : 'Bank account not verified', body: decision === 'verify' ? `Payouts will go to ${bank.bankName} ${bank.accountNumberMasked}.` : note, link: bank.merchantId ? '/seller/finance' : '/seller/onboarding', dedupeKey: `bank:${bank._id}:${decision}` });
     return res.json({ data: { id: String(bank._id), status: bank.status } });
   } catch (error) { return fail(res, error, next); }
 });
@@ -456,7 +457,11 @@ router.post('/merchants', superAdmin, async (req, res, next) => {
 
     const application = existing || new SellerApplication({ userId: user._id });
     const now = new Date();
+    // Keep whatever the customer already filled in on a draft application.
+    const draft = application.toObject().store || {};
+    const fromDraft = Object.fromEntries(['description', 'logo', 'banner', 'contactPhone', 'operatingAddress', 'returnAddress', 'pickupAddress'].filter((key) => draft[key]).map((key) => [key, draft[key]]));
     const merchant = await Merchant.create({
+      ...fromDraft,
       kind: 'third_party', protected: false, slug, name, displayName: name, legalName: application.personal?.legalName || '',
       ownerUserId: user._id, applicationId: application._id, sellerType, status: 'active', badge, withdrawalsApplicable: true,
       contactEmail: user.email, shippingMode: 'seller_managed', approvedAt: now, approvedBy: req.admin._id,
@@ -465,6 +470,10 @@ router.post('/merchants', superAdmin, async (req, res, next) => {
       application.set({ status: 'approved', sellerType, merchantId: merchant._id, decidedAt: now, decidedBy: req.admin._id, 'store.name': name, 'store.slug': slug, 'store.contactEmail': user.email });
       application.history.push({ action: 'created_by_admin', fromStatus: existing ? 'draft' : '', toStatus: 'approved', actor: 'admin', actorId: req.admin._id, actorEmail: req.admin.email, internalNote: 'Store opened directly by a Super Admin without onboarding documents, bank account or agreements.' });
       await application.save();
+      if (existing) {
+        if (application.bankAccountId) await SellerBankAccount.updateOne({ _id: application.bankAccountId }, { $set: { merchantId: merchant._id } });
+        await SellerDocument.updateMany({ applicationId: application._id }, { $set: { merchantId: merchant._id } });
+      }
     } catch (error) {
       await Merchant.deleteOne({ _id: merchant._id, kind: 'third_party' });
       throw error;
@@ -523,8 +532,12 @@ router.patch('/merchants/:id', can(P.sellers), async (req, res, next) => {
     }
     if (['seller_managed', 'platform_managed'].includes(req.body?.shippingMode)) set.shippingMode = req.body.shippingMode;
     if (req.body?.displayName) {
-      const name = String(req.body.displayName).trim().slice(0, 100);
+      const name = String(req.body.displayName).trim().replace(/\s+/g, ' ').slice(0, 100);
+      const squashed = requirements.squash(name);
+      if (squashed.length < 3) return res.status(400).json({ code: 'validation_error', message: 'Store name must have at least 3 letters or numbers.' });
       if (requirements.impersonatesPlatform(name)) return res.status(400).json({ code: 'validation_error', message: 'This name could be confused with FASTXHORIZON.' });
+      const others = await Merchant.find({ _id: { $ne: current._id } }).select('name displayName').lean();
+      if (others.some((m) => requirements.squash(m.name) === squashed || requirements.squash(m.displayName) === squashed)) return res.status(409).json({ code: 'conflict', message: 'Another store already uses this name.' });
       set.displayName = name;
     }
     const updated = await Merchant.findOneAndUpdate({ _id: current._id, kind: 'third_party' }, { $set: set }, { new: true }).lean();
@@ -685,7 +698,9 @@ router.post('/parent-orders/:orderNumber/split', can(P.orders), async (req, res,
 router.post('/orders/:id/refund', can(P.finance), async (req, res, next) => {
   try {
     if (!valid(req.params.id) || !valid(req.body?.lineId)) return res.status(404).json({ code: 'not_found', message: 'Order line not found.' });
-    const amountMinor = toMinor(Number(req.body?.amount));
+    const amount = sellerProducts.inputNumber(req.body?.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ code: 'validation_error', message: 'Enter the refund amount as a number, e.g. 1500.' });
+    const amountMinor = toMinor(amount);
     const reference = String(req.body?.reference || '').trim().slice(0, 120);
     if (!reference) return res.status(400).json({ code: 'validation_error', message: 'Enter the refund reference (bank / wallet transaction).' });
     const result = await ledger.refundLine({ sellerOrderId: req.params.id, lineId: req.body.lineId, quantity: Number.parseInt(req.body?.quantity, 10) || 0, amountMinor, restock: req.body?.restock === true, refundKey: `${req.params.id}:${reference}`, actor: adminActor(req) });
@@ -785,7 +800,7 @@ router.post('/withdrawals/:id/:action', can(P.finance), async (req, res, next) =
     const updated = await withdrawals.transition({ withdrawalId: req.params.id, action: req.params.action, admin: req.admin, note: req.body?.note, transactionReference: req.body?.transactionReference });
     void audit.fromAdmin(req, `withdrawal_${req.params.action}`, { merchantId: updated.merchantId, targetType: 'WithdrawalRequest', targetId: updated._id, metadata: { amount: formatPkr(updated.amountMinor), status: updated.status, reference: updated.transactionReference } });
     const merchant = await Merchant.findById(updated.merchantId).select('ownerUserId').lean();
-    void notify.toSeller({ userId: merchant?.ownerUserId, merchantId: updated.merchantId, type: `withdrawal_${updated.status}`, title: `Withdrawal ${updated.status.replace(/_/g, ' ')}`, body: `${formatPkr(updated.amountMinor)}${updated.transactionReference ? ` — reference ${updated.transactionReference}` : ''}${req.body?.note ? ` — ${String(req.body.note).slice(0, 300)}` : ''}`, link: '/seller/withdrawals', dedupeKey: `withdrawal:${updated._id}:${updated.status}` });
+    void notify.toSeller({ userId: merchant?.ownerUserId, merchantId: updated.merchantId, type: `withdrawal_${updated.status}`, title: `Withdrawal ${updated.status.replace(/_/g, ' ')}`, body: `${formatPkr(updated.amountMinor)}${updated.transactionReference ? ` — reference ${updated.transactionReference}` : ''}${req.body?.note ? ` — ${String(req.body.note).slice(0, 300)}` : ''}`, link: '/seller/finance', dedupeKey: `withdrawal:${updated._id}:${updated.status}` });
     return res.json({ data: withdrawals.view(updated) });
   } catch (error) { return fail(res, error, next); }
 });

@@ -20,7 +20,7 @@ function Tile({ label, value, to, tone }) {
 /** Things the seller should act on, most urgent first. */
 function todoItems(data) {
   const items = data.alerts.map(alert => ({ level: alert.level, text: alert.message, link: alert.link }));
-  if (data.products.rejected > 0) items.push({ level: 'warning', text: `${data.products.rejected} product(s) need changes before they can go live.`, link: '/seller/products?status=changes_requested' });
+  if (data.products.rejected > 0) items.push({ level: 'warning', text: `${data.products.rejected} product(s) need changes before they can go live.`, link: '/seller/products?status=needs_changes' });
   if (data.products.drafts > 0) items.push({ level: 'info', text: `${data.products.drafts} draft product(s) not yet submitted for review.`, link: '/seller/products?status=draft' });
   if (data.products.total === 0) items.push({ level: 'info', text: 'Add your first product to start selling.', link: '/seller/products/new' });
   const rank = { error: 0, warning: 1, info: 2 };
@@ -124,8 +124,8 @@ export default function Dashboard() {
             <div className="fx-sd-head"><h2 id="sd-products">Products</h2><Link to="/seller/products/new">Add product</Link></div>
             <div className="fx-sd-tiles">
               <Tile label="Live" value={data.products.published} to="/seller/products?status=published" />
-              <Tile label="In review" value={data.products.pending} to="/seller/products?status=pending_review" />
-              <Tile label="Needs changes" value={data.products.rejected} to="/seller/products?status=changes_requested" tone={data.products.rejected > 0 ? 'attention' : undefined} />
+              <Tile label="In review" value={data.products.pending} to="/seller/products?status=in_review" />
+              <Tile label="Needs changes" value={data.products.rejected} to="/seller/products?status=needs_changes" tone={data.products.rejected > 0 ? 'attention' : undefined} />
               <Tile label="Drafts" value={data.products.drafts} to="/seller/products?status=draft" />
               <Tile label="Out of stock" value={data.products.outOfStock} to="/seller/products?status=out_of_stock" tone={data.products.outOfStock > 0 ? 'attention' : undefined} />
             </div>

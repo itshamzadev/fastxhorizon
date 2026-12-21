@@ -10,7 +10,7 @@ export default function BecomeSeller() {
   const info = useMarketplaceInfo();
   const signedIn = Boolean(getCustomerToken());
   const open = Boolean(info?.marketplaceEnabled && info?.sellerRegistrationEnabled);
-  const startPath = signedIn ? '/seller/onboarding' : '/register';
+  const startPath = signedIn ? '/seller/onboarding' : '/register?returnTo=%2Fseller%2Fonboarding';
 
   return (
     <div className="fx-container fx-page">
@@ -60,7 +60,7 @@ export default function BecomeSeller() {
             <ol className="fx-sell-steps">
               <li>Create a customer account and verify your email.</li>
               <li>Choose your business structure and enter your personal and business details.</li>
-              <li>Upload the documents on your checklist (CNIC, NTN and, for registered businesses, registration papers).</li>
+              <li>Upload the documents on your checklist (CNIC, address and bank proof; for registered businesses also the NTN and registration papers).</li>
               <li>Add your store details and the bank account in your own or your business's name.</li>
               <li>Accept the seller agreement and submit. Our team reviews every application.</li>
               <li>Once approved, add products. Each product is reviewed before it appears in the shop.</li>

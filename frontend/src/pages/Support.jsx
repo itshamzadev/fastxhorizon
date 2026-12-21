@@ -11,10 +11,10 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
 import { useNotifier } from '../context/NotificationProvider';
 import { apiClient } from '../services/apiClient';
-import { CONTACT, hasContactChannel } from '../utils/contact';
+import { CONTACT, hasContactChannel, whatsappLink } from '../utils/contact';
 
 const faqs = [
-  { question: 'How are shipping details handled?', answer: 'We deliver across Pakistan. Shipping charges and delivery details are confirmed with your order; no fixed delivery time is promised.' },
+  { question: 'How are shipping details handled?', answer: 'We deliver across Pakistan. The delivery charge and tax are shown in your bag before you order, and delivery costs less when you pay online than with Cash on Delivery; no fixed delivery time is promised.' },
   { question: 'What is your return policy?', answer: 'If clothing colour runs, fades, transfers or the fabric arrives damaged, contact support promptly with your order number and clear photos. Do not wash, wear, alter or send the item back before approval.' },
   { question: 'How does jewellery ordering work?', answer: 'Jewellery can be ordered right away. Our team confirms availability after you order; if a piece cannot be supplied, you receive a full refund.' },
   { question: 'Which payment options can I use?', answer: 'The payment options available at checkout are the ones currently accepted. If you pay by bank or mobile-wallet transfer, add your Transaction ID or a screenshot so our team can verify it.' },
@@ -122,9 +122,10 @@ function Support() {
               <ul className="fx-assure fx-assure--plain">
                 {CONTACT.email && <li><EmailOutlinedIcon /><a className="fx-text-link" href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></li>}
                 {CONTACT.phone && <li><PhoneOutlinedIcon /><a className="fx-text-link" href={`tel:${CONTACT.phone.replace(/[^\d+]/g, '')}`}>{CONTACT.phone}</a></li>}
-                {CONTACT.whatsapp && <li><WhatsAppIcon /><a className="fx-text-link" href={CONTACT.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp {CONTACT.whatsapp}</a></li>}
+                {CONTACT.whatsapp && <li><WhatsAppIcon /><span>WhatsApp {CONTACT.whatsapp}</span></li>}
               </ul>
             )}
+            {CONTACT.whatsapp && <a className="fx-btn fx-btn--wa" href={whatsappLink(product ? `Assalam o Alaikum, I have a question about ${product.name}${product.sku ? ` (SKU ${product.sku})` : ''}.` : 'Assalam o Alaikum, I need help with FASTXHORIZON.')} target="_blank" rel="noopener noreferrer"><WhatsAppIcon />Chat on WhatsApp</a>}
           </div>
           {sentReference ? (
             <div className="fx-empty fx-support-sent" role="status" data-testid="support-sent" style={{ background: 'var(--fx-surface)' }}>

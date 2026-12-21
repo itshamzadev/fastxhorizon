@@ -33,11 +33,12 @@ interface Props {
   index: number
   count: number
   onSaved: (method: ManualMethod) => void
+  onDeleted: () => void
   onMove: (direction: -1 | 1) => void
 }
 
 /** One payment method: account details, verification, logo and on/off. */
-export function MethodEditor({ method, index, count, onSaved, onMove }: Props) {
+export function MethodEditor({ method, index, count, onSaved, onDeleted, onMove }: Props) {
   const [draft, setDraft] = useState<ManualMethod>(method)
   const [verifyNow, setVerifyNow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -134,6 +135,19 @@ export function MethodEditor({ method, index, count, onSaved, onMove }: Props) {
     }
   }
 
+  const remove = async () => {
+    if (!window.confirm(`Delete ${method.name}? It is removed from checkout and from this list. Past orders keep their payment details.`)) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      await apiClient.delete(`/admin/payments/methods/${method.key}`)
+      onDeleted()
+    } catch (error) {
+      setMessage({ tone: 'destructive', text: errorMessage(error) })
+      setBusy(false)
+    }
+  }
+
   const id = (name: string) => `pm-${method.key}-${name}`
   const problems = method.readinessProblems || []
 
@@ -222,6 +236,7 @@ export function MethodEditor({ method, index, count, onSaved, onMove }: Props) {
           <input type="file" hidden accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void uploadQr(file) }} />
         </label>
         {method.qrImageUrl && <Button variant="ghost" disabled={busy} onClick={() => void removeQr()}>Remove QR code</Button>}
+        <Button variant="danger-ghost" disabled={busy} onClick={() => void remove()}>Delete method</Button>
       </div>
     </div>
   )
