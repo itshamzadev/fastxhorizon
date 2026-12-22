@@ -475,6 +475,8 @@ run('Marketplace (isolated database)', () => {
 
     test('16-19 multi-vendor cart: one order, split per seller, 0 % official and 10 % third-party commission', async () => {
       productB = await sellerPublishedProduct(sellerB, { name: 'Corporate Cotton Shirt', price: 2500, stock: 4 });
+      // Approval is enough: the old checkout switches no longer block an order.
+      await setFlags({ ...ALL_ON, marketplaceCheckoutEnabled: false, thirdPartyPaymentCollectionEnabled: false });
       officialProduct = await Product.create({ name: 'Official Chiffon', description: 'Official', price: 3000, stock: 10, image: '/media/products/z.webp', category: 'Clothing', status: 'active' });
       const { token } = await customer('buyer1@fxh.test');
       const quote = ok(await request(app).post('/api/checkout/quote').send({ items: [{ productId: String(productA._id), quantity: 2 }, { productId: String(productB._id), quantity: 1 }, { productId: String(officialProduct._id), quantity: 1 }] })).body.data;
@@ -493,6 +495,7 @@ run('Marketplace (isolated database)', () => {
       expect(b).toMatchObject({ itemsGrossMinor: 250000, commissionMinor: 25000, sellerNetMinor: 225000 });
       expect(a.lines[0]).toMatchObject({ commissionBps: 1000, stockReserved: true });
       expect(a.shipTo.address).toContain('Lahore');
+      await setFlags(ALL_ON);
     }, 60_000);
 
     test('COD checkout needs an account; a PKR 1,000 seller sale gives PKR 100 commission and PKR 900 to the seller', async () => {

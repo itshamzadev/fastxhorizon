@@ -41,15 +41,13 @@ Admin → Marketplace → Settings (super admin only, with confirmation):
 |---|---|
 | `marketplaceEnabled` | Store pages, seller portal, "Become a Seller" links |
 | `sellerRegistrationEnabled` | New seller applications |
-| `sellerProductPublishingEnabled` | Sellers submitting products for approval |
-| `marketplaceCheckoutEnabled` | Seller products in cart and checkout |
+| `sellerProductPublishingEnabled` | Sellers submitting products for approval; an approved product of an active store can be ordered at once |
 | `sellerWithdrawalsEnabled` | Withdrawal requests |
 | `settlementProcessingEnabled` | Hourly release of held earnings |
-| `thirdPartyPaymentCollectionEnabled` | Reserved; keep off until a provider and legal review exist |
 
 `MARKETPLACE_FORCE_DISABLED=true` in the environment forces all flags off regardless of the database.
 
-Suggested opening order: set encryption key and storage volume → `marketplaceEnabled` → `sellerRegistrationEnabled` → review real applications → `sellerProductPublishingEnabled` → `marketplaceCheckoutEnabled` → `settlementProcessingEnabled` → `sellerWithdrawalsEnabled`.
+Suggested opening order: set encryption key and storage volume → `marketplaceEnabled` → `sellerRegistrationEnabled` → review real applications → `sellerProductPublishingEnabled` → `settlementProcessingEnabled` → `sellerWithdrawalsEnabled`.
 
 ## 3. Environment
 
@@ -101,7 +99,7 @@ A browser pass (Edge, 390px and desktop) on a throwaway database clone covered o
 
 - **Agreements**: nine texts, version 1.0. On the first start after the update, unchanged `DRAFT` texts are replaced once and a 14-day hold becomes 7 days; texts edited by an admin are kept. No lawyer has reviewed them (`legallyReviewed: false`).
 - **Tax**: no tax rules are configured. Rates are not invented; add them in Settings after professional advice.
-- **Payment collection for sellers** (`thirdPartyPaymentCollectionEnabled`): FASTXHORIZON collects COD and bank/wallet payments for seller items and pays sellers through withdrawals. Switch it on only after the legal review of this arrangement. Manual methods (UBL, JazzCash, Easypaisa) show in production only after an admin verifies them.
+- **Payment collection for sellers**: FASTXHORIZON collects COD and bank/wallet payments for seller items and pays sellers through withdrawals. The old `marketplaceCheckoutEnabled` and `thirdPartyPaymentCollectionEnabled` switches no longer block checkout (stored values are ignored). Manual methods (UBL, JazzCash, Easypaisa) show in production only after an admin verifies them.
 - **Notifications**: in-app only. Email is off until SMTP is configured; there is no SMS and no mobile OTP.
 - **MongoDB replica set**: recommended so finance writes can use transactions.
 

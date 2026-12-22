@@ -8,9 +8,7 @@ import type { Json } from '../shared'
 const FLAGS: Array<[string, string, string]> = [
   ['marketplaceEnabled', 'Marketplace (master switch)', 'Required by every other switch. Off hides all third-party stores and products.'],
   ['sellerRegistrationEnabled', 'Seller registration', 'Shows "Become a Seller" and lets customers apply.'],
-  ['sellerProductPublishingEnabled', 'Seller product publishing', 'Sellers can submit products and approved products go live.'],
-  ['marketplaceCheckoutEnabled', 'Multi-seller checkout', 'Customers can buy third-party products (orders are split per seller).'],
-  ['thirdPartyPaymentCollectionEnabled', 'Payment collection for seller products', 'FASTXHORIZON collects payment for seller items. Needs your payment provider and legal review first.'],
+  ['sellerProductPublishingEnabled', 'Seller product publishing', 'Sellers can submit products. An approved product of an active store goes live and can be ordered.'],
   ['sellerWithdrawalsEnabled', 'Seller withdrawals', 'Sellers can request payouts of their available balance.'],
   ['settlementProcessingEnabled', 'Automatic settlement release', 'Hourly job moves delivered earnings from pending to available after the hold period.'],
 ]

@@ -2,7 +2,7 @@ const Merchant = require('../../models/merchant');
 const SellerOrder = require('../../models/sellerOrder');
 const Order = require('../../models/order');
 const { toMinor, commissionOf } = require('./money');
-const { getFlags, commissionBps } = require('./settings');
+const { commissionBps } = require('./settings');
 const { getOfficialMerchantId } = require('./officialStore');
 const ledger = require('./ledger');
 const notify = require('./notify');
@@ -18,7 +18,9 @@ class MarketplaceOrderError extends Error {
 /**
  * Loads the merchants of the products in a cart and checks every
  * third-party product can be sold right now. Official products (no
- * merchantId, or the official merchant) are never affected.
+ * merchantId, or the official merchant) are never affected. An approved
+ * product of an active store can always be ordered: there is no separate
+ * checkout switch (the marketplace master switch hides the products).
  */
 async function loadCartMerchants(productMap, { paymentMethod } = {}) {
   const officialId = await getOfficialMerchantId();
@@ -27,9 +29,6 @@ async function loadCartMerchants(productMap, { paymentMethod } = {}) {
     .filter((id) => id && (!officialId || id !== String(officialId))))];
   if (!thirdPartyIds.length) return { officialId, merchants: new Map(), hasThirdParty: false };
 
-  const flags = await getFlags();
-  if (!flags.marketplaceCheckoutEnabled) throw new MarketplaceOrderError('Some products in your cart are not available for checkout yet.');
-  if (!flags.thirdPartyPaymentCollectionEnabled) throw new MarketplaceOrderError('Payment for marketplace seller products is not available yet.');
   const merchants = await Merchant.find({ _id: { $in: thirdPartyIds } }).lean();
   const byId = new Map(merchants.map((merchant) => [String(merchant._id), merchant]));
   for (const product of productMap.values()) {

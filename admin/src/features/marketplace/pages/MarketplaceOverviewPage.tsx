@@ -8,7 +8,7 @@ import type { Json } from '../shared'
 
 const FLAG_LABELS: Record<string, string> = {
   marketplaceEnabled: 'Marketplace (master switch)', sellerRegistrationEnabled: 'Seller registration', sellerProductPublishingEnabled: 'Seller product publishing',
-  marketplaceCheckoutEnabled: 'Multi-seller checkout', sellerWithdrawalsEnabled: 'Seller withdrawals', settlementProcessingEnabled: 'Automatic settlement release', thirdPartyPaymentCollectionEnabled: 'Payment collection for seller products',
+  sellerWithdrawalsEnabled: 'Seller withdrawals', settlementProcessingEnabled: 'Automatic settlement release',
 }
 
 export function MarketplaceOverviewPage() {
