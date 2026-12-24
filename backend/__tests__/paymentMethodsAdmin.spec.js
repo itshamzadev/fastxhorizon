@@ -40,7 +40,8 @@ test('a new method starts hidden, then shows at checkout once verified and enabl
   expect(live.automatic.enabled).toBe(false); // card stays "Coming soon"
   expect(live.charges).toEqual({ codDelivery: 500, onlineDelivery: 300, taxPercent: 2 });
   const evidence = [{ fieldId: 'paymentScreenshot', name: 'r.png', mimeType: 'image/png', data: `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64')}` }];
-  expect(validateProof(config.toObject().manualMethods[0], { transactionId: 'TID1234567' }, evidence).reference).toBe('TID1234567');
+  expect(validateProof(config.toObject().manualMethods[0], { transactionId: 'TID1234567', senderName: 'Ali Khan' }, evidence).reference).toBe('TID1234567');
+  expect(validateProof(config.toObject().manualMethods[0], { transactionId: 'TID7654321', senderName: 'Ali Khan' }, []).reference).toBe('TID7654321');
 });
 
 test('invalid and duplicate methods are refused', async () => {

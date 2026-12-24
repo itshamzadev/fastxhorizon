@@ -192,9 +192,10 @@ export function ProofFields({ method, values, evidence, onValue, onEvidence, onE
               <label key={field.id} className={`fx-upload${attached ? ' is-attached' : ''}`} data-testid="proof-upload">
                 <UploadFileOutlinedIcon aria-hidden="true" />
                 <span>
-                  <strong>{field.label}{field.required ? ' *' : ''}</strong>
-                  <span>{attached ? `${attached.name} attached` : field.helpText || 'Upload a screenshot or PDF of your payment'}</span>
+                  <strong>{field.label}{field.required ? ' *' : ' (optional)'}</strong>
+                  <span>{attached ? `${attached.name} attached` : field.required ? field.helpText || 'Upload a screenshot or PDF of your payment' : 'Optional: add a screenshot or PDF of your payment if you have one.'}</span>
                 </span>
+                {attached && !field.required && <button type="button" className="fx-upload__remove" data-testid="proof-upload-remove" onClick={event => { event.preventDefault(); onEvidence((evidence || []).filter(item => item.fieldId !== field.id)); }}>Remove</button>}
                 <input hidden type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={async event => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
@@ -233,6 +234,7 @@ export function proofProblem(method, values, evidence) {
     if (field.type === 'file') { if (field.required && !(evidence || []).some(file => file.fieldId === field.id)) return `${field.label} is required.`; continue; }
     const value = String(values?.[field.id] || '').trim();
     if (field.required && !value) return `${field.label} is required.`;
+    if (field.id === 'senderName' && value && value.replace(/[^\p{L}]/gu, '').length < 2) return 'Enter the sender account name (the name on the account you paid from).';
     if (field.id === referenceId && value && !isValidReference(value)) return 'Enter the transaction ID exactly as shown on your receipt (6–40 letters or numbers).';
   }
   return '';

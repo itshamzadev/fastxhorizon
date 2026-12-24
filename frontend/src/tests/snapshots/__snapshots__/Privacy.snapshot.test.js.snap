@@ -44,7 +44,7 @@ exports[`Privacy snapshot matches the rendered markup 1`] = `
             Your orders, returns, reviews, wallet entries and messages to us.
           </li>
           <li>
-            The transaction ID and receipt you send for a bank or mobile wallet payment.
+            The transaction ID, sender account name and (if you add one) the receipt you send for a bank or mobile wallet payment.
           </li>
           <li>
             Your chat messages with stores. Our staff can read them to keep the chat safe and to settle complaints.

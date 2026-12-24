@@ -267,7 +267,10 @@ export function OrderDetailPage() {
                   <ul role="list" className="meta-list">
                     <li className="meta-list__row"><span className="meta-list__label">Method</span><span className="meta-list__value">{paymentDetails.data.methodKey}</span></li>
                     <li className="meta-list__row"><span className="meta-list__label">Verification</span><span className="meta-list__value">{paymentDetails.data.state}</span></li>
-                    {Object.entries(paymentDetails.data.values).map(([key, value]) => <li className="meta-list__row" key={key}><span className="meta-list__label">{key}</span><span className="meta-list__value">{String(value)}</span></li>)}
+                    <li className="meta-list__row"><span className="meta-list__label">Transaction ID</span><span className="meta-list__value" style={{ fontFamily: 'monospace' }}>{String(paymentDetails.data.values.transactionId || '—')}</span></li>
+                    <li className="meta-list__row"><span className="meta-list__label">Sender name</span><span className="meta-list__value">{String(paymentDetails.data.values.senderName || 'Not provided')}</span></li>
+                    {Object.entries(paymentDetails.data.values).filter(([key]) => key !== 'transactionId' && key !== 'senderName').map(([key, value]) => <li className="meta-list__row" key={key}><span className="meta-list__label">{key}</span><span className="meta-list__value">{String(value)}</span></li>)}
+                    <li className="meta-list__row"><span className="meta-list__label">Receipt</span><span className="meta-list__value">{paymentDetails.data.evidence.length ? `${paymentDetails.data.evidence.length} attached` : 'No receipt uploaded'}</span></li>
                   </ul>
                   {paymentDetails.data.evidence.map((file) => file.data?.startsWith('data:image/') ? <img key={file.index} src={file.data} alt="Customer payment proof" style={{ display: 'block', maxWidth: '100%', maxHeight: 360, objectFit: 'contain', marginTop: 16, borderRadius: 8 }} /> : null)}
                 </>}

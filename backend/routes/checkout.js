@@ -291,7 +291,8 @@ router.post('/create-order', requireCustomer, async (req, res) => {
     if (!enabled || (paymentMethod === 'manual' && !method)) return res.status(400).json({ error: 'Selected payment type is currently unavailable.' });
     // The admin on/off ordering switch no longer blocks checkout.
     if (paymentMethod === 'automatic') return res.status(400).json({ error: 'Automatic payment is not operational yet.' });
-    if (paymentMethod === 'manual' && (!req.body?.paymentValues || !req.body?.paymentEvidence)) return res.status(400).json({ error: 'Manual payment details are required.' });
+    // The transaction ID and sender name are required; the receipt is optional.
+    if (paymentMethod === 'manual' && !req.body?.paymentValues) return res.status(400).json({ error: 'Enter the transaction ID and the sender account name.' });
     // Manual proof is validated on the server (fields, transaction reference,
     // real file type and size) before any stock is reserved.
     let proof = null;

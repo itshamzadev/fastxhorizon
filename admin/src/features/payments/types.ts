@@ -58,7 +58,7 @@ export interface PaymentSubmission {
   amount: number
   currency: string
   state: SubmissionState
-  methodSnapshot?: { name?: string; accountTitle?: string; accountNumber?: string; mobileNumber?: string; iban?: string; accountType?: AccountType }
+  methodSnapshot?: { name?: string; accountTitle?: string; accountNumber?: string; mobileNumber?: string; iban?: string; accountType?: AccountType; referenceFieldId?: string; fields?: Array<{ id: string; label: string }> }
   values?: Record<string, string>
   evidence?: Array<{ fieldId?: string; name: string; mimeType: string; size: number }>
   attempt?: number

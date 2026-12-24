@@ -263,7 +263,7 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], account = 
         {form.paymentMethod === 'automatic' && <><SectionTitle icon={<CreditCardOutlinedIcon />} title="Card payment" /><div className="fx-note">Your card payment will be processed securely online.</div></>}
         {form.paymentMethod === 'cod' && <><SectionTitle icon={<LocalShippingOutlinedIcon />} title="Cash on Delivery" /><div className="fx-note" data-testid="cod-note">Pay in cash when your order is delivered to your address.{payable && <> Amount to pay the rider: <strong data-testid="cod-amount">{payable}</strong>.</>} Our team confirms the order before it is dispatched.</div></>}
         {form.paymentMethod === 'manual' && <>
-          <SectionTitle icon={<AccountBalanceWalletOutlinedIcon />} title={selected ? `Pay with ${selected.name}` : 'Bank transfer / mobile wallet'} caption="Transfer the exact amount, then add the transaction ID and upload your receipt. Your payment stays pending until our team confirms it." />
+          <SectionTitle icon={<AccountBalanceWalletOutlinedIcon />} title={selected ? `Pay with ${selected.name}` : 'Bank transfer / mobile wallet'} caption="Transfer the exact amount, then enter the transaction ID and the sender account name. A receipt screenshot is optional. Your payment stays pending until our team confirms it." />
           {selected && <>
             <AccountDetails method={selected} amount={due} amountLoading={quote.loading} />
             <ProofFields method={selected} values={form.paymentValues} evidence={form.paymentEvidence} onValue={setPaymentValue} onEvidence={files => setField('paymentEvidence', files)} onError={fail} />
@@ -277,7 +277,7 @@ function CheckoutForm({ onSubmit, submitting = false, cartItems = [], account = 
           <dt>Deliver to</dt><dd>{form.shippingAddress}{form.shippingCity.trim() ? `, ${form.shippingCity.trim()}` : ''}</dd>
           <dt>Payment</dt><dd>{paymentLabel}</dd>
           {walletUsed > 0 && method !== 'wallet' && <><dt>From wallet</dt><dd>{formatPrice(walletUsed)}</dd></>}
-          {method === 'manual' && selected && <><dt>Payment proof</dt><dd>Transaction ID {String(form.paymentValues[selected.referenceFieldId || 'transactionId'] || '').replace(/\s+/g, '').toUpperCase()} · receipt attached · status after placing: pending verification</dd></>}
+          {method === 'manual' && selected && <><dt>Payment proof</dt><dd>Transaction ID {String(form.paymentValues[selected.referenceFieldId || 'transactionId'] || '').replace(/\s+/g, '').toUpperCase()}{form.paymentValues.senderName ? ` · sender ${String(form.paymentValues.senderName).trim()}` : ''} · {(form.paymentEvidence || []).length ? 'receipt attached' : 'no receipt (optional)'} · status after placing: pending verification</dd></>}
           {quote.loading ? <><dt>Amount payable</dt><dd>Calculating…</dd></> : typeof due === 'number' && <><dt>{method === 'wallet' ? 'Paid from wallet' : 'Amount payable'}</dt><dd>PKR {(method === 'wallet' ? walletUsed : due).toLocaleString('en-PK')}</dd></>}
         </dl>
       </>}

@@ -524,6 +524,106 @@ run('Marketplace (isolated database)', () => {
       expect((await request(app).post('/api/checkout/create-order').set('x-auth-token', 'expired').send({ ...body, idempotencyKey: `x-${key}` })).status).toBe(401);
     }, 60_000);
 
+    test('manual payment: transaction ID and sender name required, receipt optional, pending until an admin verifies, 10% commission', async () => {
+      const PaymentSubmission = require('../models/paymentSubmission');
+      await PaymentSubmission.createIndexes(); // unique transaction reference
+      const adminApi = (m, u) => request(app)[m](u).set('Cookie', adminCookie);
+      const mp = require('../services/manualPayments');
+      // Stored the OLD way (receipt required, sender optional), as on live
+      // methods saved before this change: the server rule must still apply.
+      const oldFields = [
+        { id: 'transactionId', label: 'Transaction ID / reference', type: 'text', required: true, order: 0, enabled: true },
+        { id: 'paymentScreenshot', label: 'Payment receipt', type: 'file', required: true, order: 1, enabled: true, acceptedMimeTypes: [...mp.EVIDENCE_MIMES], maxFileSizeBytes: 5242880 },
+        { id: 'senderName', label: 'Sender account name', type: 'text', required: false, order: 2, enabled: true },
+      ];
+      const account = { accountTitle: 'FASTXHORIZON', channel: 'MANUAL_TRANSFER', enabled: true, detailsVerified: true, version: 1 };
+      const methods = [
+        { ...account, key: 'jazzcash', name: 'JazzCash', provider: 'jazzcash', mobileNumber: '03001234567', accountType: 'BUSINESS_WALLET', order: 0, fields: oldFields },
+        { ...account, key: 'easypaisa', name: 'Easypaisa', provider: 'easypaisa', mobileNumber: '03001234568', accountType: 'BUSINESS_WALLET', order: 1, fields: oldFields.filter((field) => field.id !== 'senderName') },
+        { ...account, key: 'ubl-bank', name: 'UBL Bank Transfer', provider: 'ubl', accountNumber: '0123456789012', accountType: 'CORPORATE_BANK', order: 2, fields: mp.defaultProofFields() },
+      ];
+      await PaymentConfiguration.updateOne({ key: 'v1' }, { $set: { manualEnabled: true, codEnabled: true, manualMethods: methods } });
+      const product = await sellerPublishedProduct(sellerA, { name: 'Manual Pay Kurta', price: 1000, stock: 10 });
+      const { token } = await customer('buyer-manual@fxh.test');
+      const receipt = [{ fieldId: 'paymentScreenshot', name: 'r.png', mimeType: 'image/png', data: `data:image/png;base64,${png.toString('base64')}` }];
+      const place = (methodKey, paymentValues, paymentEvidence) => request(app).post('/api/checkout/create-order').set('x-auth-token', token).send({
+        items: [{ productId: String(product._id), quantity: 1 }], name: 'Manual Buyer', email: 'buyer-manual@fxh.test', phone: '03004445577', shippingAddress: '9 Test Road, Karachi',
+        paymentMethod: 'manual', methodKey, paymentValues, ...(paymentEvidence === undefined ? {} : { paymentEvidence }), idempotencyKey: `manual-${crypto.randomUUID()}`,
+      });
+      try {
+        // Checkout shows every method with the same rule.
+        const shown = ok(await request(app).get('/api/payments/config')).body.data.manual.methods;
+        expect(shown.map((m) => m.key)).toEqual(['jazzcash', 'easypaisa', 'ubl-bank']);
+        for (const m of shown) expect(Object.fromEntries(m.fields.map((field) => [field.id, field.required]))).toEqual({ transactionId: true, paymentScreenshot: false, senderName: true });
+
+        // 1. Without a receipt (no paymentEvidence at all): accepted, pending.
+        const stockBefore = (await Product.findById(product._id).lean()).stock;
+        const noReceipt = ok(await place('jazzcash', { transactionId: 'TIDMAN0001', senderName: 'Ali Khan' }), 201).body;
+        expect(noReceipt).toMatchObject({ paymentStatus: 'pending', paymentLifecycle: 'PENDING_PAYMENT_VERIFICATION', subtotal: 1000, shipping: 300, tax: 20, total: 1320 });
+        const order = await Order.findOne({ orderNumber: noReceipt.orderNumber }).lean();
+        expect(order).toMatchObject({ paymentMethod: 'manual', paymentStatus: 'pending' });
+        const submission = await PaymentSubmission.findById(order.paymentSubmissionId).lean();
+        expect(submission).toMatchObject({ state: 'PENDING_VERIFICATION', values: { transactionId: 'TIDMAN0001', senderName: 'Ali Khan' }, evidence: [] });
+        expect((await Product.findById(product._id).lean()).stock).toBe(stockBefore - 1);
+        // 10% commission on the seller line: Rs 1,000 -> Rs 100 commission, Rs 900 to the seller.
+        const sub = await SellerOrder.findOne({ parentOrderId: order._id }).lean();
+        expect(sub).toMatchObject({ merchantKind: 'third_party', itemsGrossMinor: 100000, commissionMinor: 10000, sellerNetMinor: 90000, paymentVerified: false });
+        expect(sub.lines[0]).toMatchObject({ commissionBps: 1000 });
+        // An empty receipt list works the same, on a method saved without a sender field and on a bank method.
+        ok(await place('easypaisa', { transactionId: 'TIDMAN0002', senderName: 'Sara Ahmed' }, []), 201);
+
+        // 2. With a receipt: accepted, receipt stored.
+        const withReceipt = ok(await place('ubl-bank', { transactionId: 'TIDMAN0003', senderName: 'Bilal Raza' }, receipt), 201).body;
+        const withReceiptOrder = await Order.findOne({ orderNumber: withReceipt.orderNumber }).lean();
+        expect((await PaymentSubmission.findById(withReceiptOrder.paymentSubmissionId).lean()).evidence).toHaveLength(1);
+
+        // 3. Missing transaction ID or sender name: clear errors, nothing reserved.
+        const stockMid = (await Product.findById(product._id).lean()).stock;
+        const noTid = await place('jazzcash', { senderName: 'Ali Khan' });
+        expect([noTid.status, noTid.body.error]).toEqual([400, 'Transaction ID / reference is required.']);
+        const noSender = await place('jazzcash', { transactionId: 'TIDMAN0004' });
+        expect([noSender.status, noSender.body.error]).toEqual([400, 'Sender account name is required.']);
+        const noSenderOther = await place('easypaisa', { transactionId: 'TIDMAN0004' }, []);
+        expect([noSenderOther.status, noSenderOther.body.error]).toEqual([400, 'Sender account name is required.']);
+        const noValues = await place('jazzcash', undefined);
+        expect(noValues.status).toBe(400);
+        expect(noValues.body.error).toMatch(/transaction ID and the sender account name/);
+
+        // 4. Duplicate transaction ID (any spacing or case, any method): refused.
+        const dup = await place('easypaisa', { transactionId: 'tidman 0001', senderName: 'Someone Else' });
+        expect([dup.status, dup.body.code]).toEqual([409, 'duplicate_reference']);
+
+        // 5. Invalid receipt files: refused.
+        const svg = await place('jazzcash', { transactionId: 'TIDMAN0005', senderName: 'Ali Khan' }, [{ ...receipt[0], mimeType: 'image/svg+xml', data: `data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}` }]);
+        expect(svg.status).toBe(400);
+        const fakePng = await place('jazzcash', { transactionId: 'TIDMAN0005', senderName: 'Ali Khan' }, [{ ...receipt[0], data: `data:image/png;base64,${Buffer.from('%PDF-1.4 not a png').toString('base64')}` }]);
+        expect([fakePng.status, fakePng.body.error]).toEqual([400, 'The payment receipt file type does not match its contents.']);
+        expect((await Product.findById(product._id).lean()).stock).toBe(stockMid);
+
+        // 6. The admin review shows the transaction ID, the sender name and the receipt state.
+        const reviews = ok(await adminApi('get', '/api/admin/payments/reviews?state=PENDING_VERIFICATION')).body.data;
+        const listed = reviews.find((item) => item.orderNumber === noReceipt.orderNumber);
+        expect(listed).toMatchObject({ values: { transactionId: 'TIDMAN0001', senderName: 'Ali Khan' }, evidence: [] });
+        const detail = ok(await adminApi('get', `/api/admin/payments/reviews/${submission._id}`)).body.data;
+        expect(detail.submission).toMatchObject({ state: 'PENDING_VERIFICATION', values: { senderName: 'Ali Khan' }, evidence: [] });
+        expect((await adminApi('get', `/api/admin/payments/reviews/${submission._id}/evidence/0`)).status).toBe(404);
+        const withDetail = ok(await adminApi('get', `/api/admin/orders/${withReceiptOrder._id}/payment-details`)).body.data;
+        expect(withDetail.evidence).toHaveLength(1);
+        expect(withDetail.values).toMatchObject({ transactionId: 'TIDMAN0003', senderName: 'Bilal Raza' });
+        const withId = String(withReceiptOrder.paymentSubmissionId);
+        expect((await adminApi('get', `/api/admin/payments/reviews/${withId}/evidence/0`)).status).toBe(200);
+        expect(ok(await adminApi('get', `/api/admin/orders/${order._id}/payment-details`)).body.data.evidence).toEqual([]);
+
+        // Nothing was approved automatically; an admin approves the order without a receipt.
+        expect(await PaymentSubmission.countDocuments({ orderNumber: { $in: [noReceipt.orderNumber, withReceipt.orderNumber] }, state: 'VERIFIED' })).toBe(0);
+        ok(await adminApi('post', `/api/admin/payments/reviews/${submission._id}/decision`).send({ state: 'VERIFIED', fundsConfirmed: true, receivedAmount: 1320 }));
+        expect(await Order.findById(order._id).lean()).toMatchObject({ paymentStatus: 'verified' });
+        expect(await SellerOrder.findOne({ parentOrderId: order._id }).lean()).toMatchObject({ paymentVerified: true, commissionMinor: 10000, sellerNetMinor: 90000 });
+      } finally {
+        await PaymentConfiguration.updateOne({ key: 'v1' }, { $set: { manualEnabled: false, manualMethods: [] } });
+      }
+    }, 60_000);
+
     test('22 checkout idempotency: the same key never creates a second order or sub-orders', async () => {
       const { token } = await customer('buyer-idem@fxh.test');
       const key = `idem-${crypto.randomUUID()}`;
@@ -726,7 +826,7 @@ run('Marketplace (isolated database)', () => {
         const method = { key: 'jazzcash', name: 'JazzCash', accountTitle: 'FASTXHORIZON', mobileNumber: '03001234567', accountType: 'BUSINESS_WALLET', channel: 'MANUAL_TRANSFER', enabled: true, detailsVerified: true, order: 0, version: 1, fields: require('../services/manualPayments').defaultProofFields() };
         await PaymentConfiguration.updateOne({ key: 'v1' }, { $set: { manualEnabled: true, manualMethods: [method] } });
         const receipt = [{ fieldId: 'paymentScreenshot', name: 'r.png', mimeType: 'image/png', data: `data:image/png;base64,${png.toString('base64')}` }];
-        const send = (t, amount, transactionId) => as(t)('post', '/api/payments/wallet-topups').send({ amount, methodKey: 'jazzcash', values: { transactionId }, evidence: receipt });
+        const send = (t, amount, transactionId) => as(t)('post', '/api/payments/wallet-topups').send({ amount, methodKey: 'jazzcash', values: { transactionId, senderName: 'Topup Customer' }, evidence: receipt });
         try {
           expect((await request(app).post('/api/payments/wallet-topups').send({ amount: 500 })).status).toBe(401);
           expect((await send(token, 50, 'TID100001')).status).toBe(400); // below the minimum

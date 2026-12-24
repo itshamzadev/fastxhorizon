@@ -190,7 +190,7 @@ const PAYMENT_TEMPLATES = [
     intro: () => 'We were unable to match your payment to the funds received. Your order is on hold until a valid payment proof is verified.',
     extra: (v) => [
       { type: 'notice', tone: 'danger', title: 'Reason', text: v.reason || 'See the order page for details.' },
-      { type: 'paragraph', text: 'How to resubmit: sign in to your FASTXHORIZON account, open the order and upload the correct receipt with the exact transaction ID. If you believe this is a mistake, reply to this email.' },
+      { type: 'paragraph', text: 'How to resubmit: sign in to your FASTXHORIZON account, open the order and enter the exact transaction ID and the sender account name (adding a receipt is optional). If you believe this is a mistake, reply to this email.' },
     ],
   }),
   paymentTemplate({

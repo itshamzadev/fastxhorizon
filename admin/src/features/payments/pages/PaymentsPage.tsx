@@ -74,13 +74,13 @@ function Reviews({ methods }: { methods: ManualMethod[] }) {
       {items && items.length === 0 && <p className="text-muted">No payment submissions match these filters.</p>}
       {items && items.length > 0 && <div style={{ overflowX: 'auto' }}>
         <table className="table" style={{ width: '100%' }}>
-          <thead><tr><th>Order</th><th>Method</th><th>Amount</th><th>Transaction ID</th><th>State</th><th>Submitted</th><th /></tr></thead>
+          <thead><tr><th>Order</th><th>Method</th><th>Amount</th><th>Transaction ID / sender</th><th>State</th><th>Submitted</th><th /></tr></thead>
           <tbody>
             {items.map((item) => <tr key={item._id}>
               <td><strong>{item.kind === 'wallet_topup' ? `${item.orderNumber} · FXH Wallet top-up` : `#${item.orderNumber}`}</strong><br /><span className="text-sm text-muted">{item.email}</span></td>
               <td>{item.methodSnapshot?.name || methodName(item.methodKey)}{(item.attempt || 1) > 1 && <><br /><span className="text-sm text-muted">Attempt {item.attempt}</span></>}</td>
               <td>{formatCurrency(item.amount, { precise: true })}</td>
-              <td style={{ fontFamily: 'monospace' }}>{item.values?.transactionId || '—'}</td>
+              <td><span style={{ fontFamily: 'monospace' }}>{item.values?.[item.methodSnapshot?.referenceFieldId || 'transactionId'] || '—'}</span><br /><span className="text-sm text-muted">{item.values?.senderName || 'Sender not provided'} · {(item.evidence || []).length ? 'Receipt attached' : 'No receipt uploaded'}</span></td>
               <td><Badge tone={item.state === 'VERIFIED' ? 'success' : item.state === 'REJECTED' ? 'destructive' : 'warning'} dot>{STATE_LABEL[item.state] || item.state}</Badge></td>
               <td className="text-sm">{formatDateTime(item.createdAt)}</td>
               <td><Button size="sm" variant={item.state === 'PENDING_VERIFICATION' ? 'primary' : 'secondary'} onClick={() => setOpen(item._id)}>{item.state === 'PENDING_VERIFICATION' ? 'Review' : 'View'}</Button></td>

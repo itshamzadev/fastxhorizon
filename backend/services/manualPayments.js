@@ -62,6 +62,37 @@ function methodReadinessProblems(method, { allowUnverified = unverifiedMethodsAl
   return problems;
 }
 
+const SENDER_NAME_FIELD = 'senderName';
+const senderNameField = order => ({ id: SENDER_NAME_FIELD, label: 'Sender account name', type: 'text', required: true, placeholder: 'Name on the sending account', helpText: 'The name on the account you sent the money from.', order, enabled: true });
+const referenceField = (id, order) => ({ id, label: 'Transaction ID / reference', type: 'text', required: true, placeholder: 'e.g. 012345678901', helpText: 'Copy it exactly from your transfer receipt or SMS.', order, enabled: true });
+
+/**
+ * The proof rule for every manual method, whatever its saved field settings:
+ * the transaction ID and the sender account name are required, and a
+ * receipt/screenshot is optional. Applied when the method is shown and when
+ * proof is validated, so methods saved with an older rule (receipt required,
+ * sender name optional) follow it without rewriting stored data.
+ */
+function applyProofPolicy(input) {
+  if (!input) return input;
+  // A Mongoose subdocument is turned into a plain object; plain objects are used as they are.
+  const method = input.$__ && typeof input.toObject === 'function' ? input.toObject() : input;
+  const referenceFieldId = method.referenceFieldId || DEFAULT_REFERENCE_FIELD;
+  const source = (method.fields || []).map(field => ({ ...field }));
+  const maxOrder = Math.max(-1, ...source.map(field => Number(field.order) || 0));
+  let fields = source.map(field => {
+    if (field.id === referenceFieldId || field.id === SENDER_NAME_FIELD) return { ...field, type: field.type === 'file' ? 'text' : field.type, required: true, enabled: true };
+    if (field.type === 'file') return { ...field, required: false };
+    return field;
+  });
+  if (!fields.some(field => field.id === referenceFieldId)) fields = [referenceField(referenceFieldId, 0), ...fields];
+  if (!fields.some(field => field.id === SENDER_NAME_FIELD)) fields.push(senderNameField(maxOrder + 1));
+  const fileIds = new Set(fields.filter(field => field.type === 'file').map(field => field.id));
+  // A group that could only be met by a file would make the receipt required again.
+  const requiredAnyOf = (method.requiredAnyOf || []).map(group => (Array.isArray(group) ? group.filter(id => !fileIds.has(id)) : [])).filter(group => group.length);
+  return { ...method, referenceFieldId, fields, requiredAnyOf };
+}
+
 /** Whether customers may use the method right now (enabled AND verified, or the local-testing override). */
 function isMethodLive(method) {
   return Boolean(method?.enabled) && methodReadinessProblems(method).length === 0;
@@ -71,7 +102,8 @@ function isMethodLive(method) {
 const isTestingOnly = method => Boolean(method?.enabled) && method?.detailsVerified !== true;
 
 /** The customer-facing view of a method. Admin-only fields are left out. */
-function publicMethod(method) {
+function publicMethod(rawMethod) {
+  const method = applyProofPolicy(rawMethod);
   return {
     id: String(method._id || method.key),
     key: method.key,
@@ -98,11 +130,11 @@ function publicMethod(method) {
   };
 }
 
-/** Proof fields every new method starts with: transaction ID, receipt and sender name. */
+/** Proof fields every new method starts with: transaction ID and sender name (required), receipt (optional). */
 const defaultProofFields = () => [
-  { id: DEFAULT_REFERENCE_FIELD, label: 'Transaction ID / reference', type: 'text', required: true, placeholder: 'e.g. 012345678901', helpText: 'Copy it exactly from your transfer receipt or SMS.', order: 0, enabled: true },
-  { id: 'paymentScreenshot', label: 'Payment receipt', type: 'file', required: true, helpText: 'Screenshot or PDF of the completed transfer.', order: 1, enabled: true, acceptedMimeTypes: [...EVIDENCE_MIMES], maxFileSizeBytes: MAX_EVIDENCE_BYTES },
-  { id: 'senderName', label: 'Sender account name', type: 'text', required: false, placeholder: 'Name on the sending account', helpText: 'Helps us match your transfer.', order: 2, enabled: true },
+  referenceField(DEFAULT_REFERENCE_FIELD, 0),
+  senderNameField(1),
+  { id: 'paymentScreenshot', label: 'Payment receipt', type: 'file', required: false, helpText: 'Optional: a screenshot or PDF of the completed transfer.', order: 2, enabled: true, acceptedMimeTypes: [...EVIDENCE_MIMES], maxFileSizeBytes: MAX_EVIDENCE_BYTES },
 ];
 
 /** URL-safe method key from its name, e.g. "JazzCash QR" -> "jazzcash-qr". */
@@ -183,9 +215,11 @@ function validateValues(method, values, evidence) {
 }
 
 /** Validates a whole proof submission for a method. */
-function validateProof(method, values, evidence) {
+function validateProof(rawMethod, values, evidence) {
+  const method = applyProofPolicy(rawMethod);
   const safeEvidence = validateEvidence(evidence, method.fields || []);
   const result = validateValues(method, values || {}, safeEvidence);
+  if (String(result.values[SENDER_NAME_FIELD] || '').replace(/[^\p{L}]/gu, '').length < 2) throw new PaymentValidationError('Enter the sender account name (the name on the account you paid from).');
   return { ...result, evidence: safeEvidence };
 }
 
@@ -193,5 +227,5 @@ module.exports = {
   ACCOUNT_TYPES, PROVIDERS, CHANNELS, ACTIVE_STATES, EVIDENCE_MIMES, DEFAULT_REFERENCE_FIELD,
   PaymentValidationError, isValidIban, normalizeIban, normalizeMobile, isValidPkMobile,
   normalizeReference, referenceFingerprint, methodReadinessProblems, publicMethod, unverifiedMethodsAllowed, isMethodLive, isTestingOnly,
-  defaultProofFields, methodKeyFromName, sniffMime, validateEvidence, validateValues, validateProof,
+  defaultProofFields, applyProofPolicy, SENDER_NAME_FIELD, methodKeyFromName, sniffMime, validateEvidence, validateValues, validateProof,
 };

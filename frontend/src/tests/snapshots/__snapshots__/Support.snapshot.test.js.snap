@@ -341,7 +341,7 @@ exports[`Support snapshot matches the rendered markup 1`] = `
                     <div
                       class="MuiAccordionDetails-root css-15v22id-MuiAccordionDetails-root"
                     >
-                      The payment options available at checkout are the ones currently accepted. If you pay by bank or mobile-wallet transfer, add your Transaction ID or a screenshot so our team can verify it.
+                      The payment options available at checkout are the ones currently accepted. If you pay by bank or mobile-wallet transfer, enter the Transaction ID and the sender account name so our team can verify it. A screenshot of the payment is optional.
                     </div>
                   </div>
                 </div>

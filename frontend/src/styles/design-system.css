@@ -801,6 +801,8 @@ a.fx-line__name:hover { text-decoration: underline; text-underline-offset: 3px; 
 .fx-upload:hover { border-color: var(--fx-ink); }
 .fx-upload > svg { flex: none; color: var(--fx-accent); }
 .fx-upload strong { display: block; color: var(--fx-ink); font-size: 14px; }
+.fx-upload__remove { margin-left: auto; flex: none; padding: 6px 10px; border: 1px solid var(--fx-line-strong); border-radius: var(--fx-radius); background: transparent; color: var(--fx-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.fx-upload__remove:hover { border-color: var(--fx-ink); }
 .fx-upload span span { display: block; color: var(--fx-muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .fx-upload.is-attached { border-style: solid; border-color: var(--fx-success); background: var(--fx-success-soft); }
 .fx-paystatus { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--fx-sand); color: var(--fx-ink); }

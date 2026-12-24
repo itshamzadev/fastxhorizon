@@ -49,7 +49,7 @@ function OrderSuccess() {
         {stateMeta.paymentSubmissionState === 'PENDING_VERIFICATION' && (
           <div className="fx-note" style={{ maxWidth: 560, textAlign: 'center' }} data-testid="payment-pending-note">
             <span className="fx-paystatus fx-paystatus--wait">Payment pending verification</span>
-            <p style={{ margin: '8px 0 0' }}>We have your transaction ID and receipt. Our team confirms the payment once it is received in our account. You can check the status, or resubmit proof if asked, from <RouterLink to="/account">your account</RouterLink>.</p>
+            <p style={{ margin: '8px 0 0' }}>We have your transaction ID and sender name. Our team confirms the payment once it is received in our account. You can check the status, or resubmit proof if asked, from <RouterLink to="/account">your account</RouterLink>.</p>
           </div>
         )}
 

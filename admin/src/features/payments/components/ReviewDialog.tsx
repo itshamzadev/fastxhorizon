@@ -72,6 +72,9 @@ export function ReviewDialog({ id, onClose, onDecided }: Props) {
   const snapshot = submission?.methodSnapshot || {}
   const topup = submission?.kind === 'wallet_topup'
   const person = topup ? detail?.customer : detail?.order
+  const values: Record<string, string> = submission?.values || {}
+  const referenceKey = String(snapshot.referenceFieldId || 'transactionId')
+  const fieldLabel = (key: string) => snapshot.fields?.find((field) => field.id === key)?.label || key
 
   const footer = !submission ? null : !pending ? <Button variant="ghost" onClick={onClose}>Close</Button> : mode === 'view' ? <>
     <Button variant="danger-ghost" onClick={() => setMode('reject')}>Reject…</Button>
@@ -99,15 +102,17 @@ export function ReviewDialog({ id, onClose, onDecided }: Props) {
           <dt className="text-muted">{topup ? 'Top-up amount' : 'Order amount'}</dt><dd style={{ margin: 0 }}><strong>{formatCurrency(submission.amount, { precise: true })}</strong></dd>
           <dt className="text-muted">Customer</dt><dd style={{ margin: 0 }}>{person?.name} · {submission.email}{person?.phone ? ` · ${person.phone}` : ''}</dd>
           <dt className="text-muted">Paid to</dt><dd style={{ margin: 0 }}>{snapshot.accountTitle} {snapshot.accountNumber || snapshot.mobileNumber || ''} {snapshot.iban ? `· ${snapshot.iban}` : ''}</dd>
-          {Object.entries(submission.values || {}).map(([key, value]) => <Fragment key={key}><dt className="text-muted">{key === 'transactionId' ? 'Transaction ID' : key === 'senderName' ? 'Sender name' : key}</dt><dd style={{ margin: 0, fontFamily: key === 'transactionId' ? 'monospace' : undefined }}>{String(value)}</dd></Fragment>)}
+          <dt className="text-muted">Transaction ID</dt><dd style={{ margin: 0 }} data-testid="review-transaction-id">{values[referenceKey] ? <span style={{ fontFamily: 'monospace' }}>{values[referenceKey]}</span> : <span className="text-muted">Not provided</span>}</dd>
+          <dt className="text-muted">Sender name</dt><dd style={{ margin: 0 }} data-testid="review-sender-name">{values.senderName ? values.senderName : <span className="text-muted">Not provided</span>}</dd>
+          {Object.entries(values).filter(([key]) => key !== referenceKey && key !== 'senderName').map(([key, value]) => <Fragment key={key}><dt className="text-muted">{fieldLabel(key)}</dt><dd style={{ margin: 0 }}>{String(value)}</dd></Fragment>)}
           <dt className="text-muted">Submitted</dt><dd style={{ margin: 0 }}>{formatDateTime(submission.createdAt)}</dd>
           {submission.receivedAmount != null && <><dt className="text-muted">Received</dt><dd style={{ margin: 0 }}>{formatCurrency(submission.receivedAmount, { precise: true })}</dd></>}
           {submission.verificationNote && <><dt className="text-muted">Note</dt><dd style={{ margin: 0 }}>{submission.verificationNote}</dd></>}
           {submission.rejectionReason && <><dt className="text-muted">Rejection reason</dt><dd style={{ margin: 0 }}>{submission.rejectionReason}</dd></>}
         </dl>
         <div>
-          <h4 style={{ margin: '0 0 8px' }}>Receipts</h4>
-          {(submission.evidence || []).length === 0 ? <p className="text-sm text-muted">No receipt uploaded.</p>
+          <h4 style={{ margin: '0 0 8px' }}>Receipt</h4>
+          {(submission.evidence || []).length === 0 ? <p className="text-sm text-muted" data-testid="review-no-receipt">No receipt uploaded. The receipt is optional: verify with the transaction ID and sender name against the account statement.</p>
             : <div style={{ display: 'grid', gap: 12 }}>{(submission.evidence || []).map((file, index) => <Receipt key={index} submissionId={submission._id} index={index} name={file.name} />)}</div>}
         </div>
         {pending && mode === 'view' && <Alert tone="warning">A receipt can be edited or fake. Approve only after you see this exact amount credited in the receiving account.{topup ? ' Approving adds this amount to the customer’s FXH Wallet at once.' : ''}</Alert>}
