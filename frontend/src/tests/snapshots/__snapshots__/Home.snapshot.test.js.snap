@@ -40,6 +40,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
           >
             <a
               class="fx-btn"
+              data-discover="true"
               href="/collections/new-winter-collection"
             >
               Shop the Winter Collection
@@ -57,6 +58,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
             </a>
             <a
               class="fx-btn fx-btn--ghost"
+              data-discover="true"
               href="/shop?categoryPath=jewellery"
             >
               Explore jewellery
@@ -457,6 +459,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
       >
         <a
           class="fx-spot__feature"
+          data-discover="true"
           href="/collections/new-winter-collection"
         >
           <img
@@ -615,6 +618,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
       >
         <a
           class="fx-spot__feature"
+          data-discover="true"
           href="/shop?categoryPath=jewellery"
         >
           <img
@@ -773,6 +777,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
       >
         <a
           class="fx-spot__feature"
+          data-discover="true"
           href="/shop?categoryPath=beauty-personal-care"
         >
           <span
@@ -939,6 +944,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
         </div>
         <a
           class="fx-link"
+          data-discover="true"
           href="/shop"
         >
           View all
@@ -980,6 +986,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
           </p>
           <a
             class="fx-btn fx-btn--light"
+            data-discover="true"
             href="/shop?categoryPath=jewellery"
           >
             Shop jewellery
@@ -1038,6 +1045,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
             Clear steps from checkout to your door. Questions at any point? 
             <a
               class="fx-text-link"
+              data-discover="true"
               href="/support"
             >
               Our support team
@@ -1105,6 +1113,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
         </div>
         <a
           class="fx-link"
+          data-discover="true"
           href="/shop"
         >
           Open the shop
@@ -1148,6 +1157,7 @@ exports[`Home snapshot matches the rendered markup (loaded, empty products) 1`] 
           </a>
           <a
             class="fx-btn fx-btn--outline-light"
+            data-discover="true"
             href="/shipping-returns"
           >
             Shipping & returns

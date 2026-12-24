@@ -81,8 +81,8 @@ export function MarketplaceOrderDetailPage() {
   }
   const doRefund = async () => {
     if (!refund) return
-    if (!window.confirm(`Refund Rs. ${refund.amount} for this line? Commission on the refunded part is reversed in the seller ledger.${refund.toWallet ? ' The amount is added to the customer’s wallet now.' : ''}`)) return
-    if (await action.run(() => mp.post(`orders/${id}/refund`, { lineId: refund.lineId, quantity: Number(refund.quantity), amount: Number(refund.amount), reference: refund.reference, restock: refund.restock, toWallet: refund.toWallet }), 'Refund recorded.')) { setRefund(null); void order.reload() }
+    if (!window.confirm(`Refund Rs. ${refund.amount} for this line? Commission on the refunded part is reversed in the seller ledger. A customer with an account gets the amount in their FXH Wallet now.`)) return
+    if (await action.run(() => mp.post(`orders/${id}/refund`, { lineId: refund.lineId, quantity: Number(refund.quantity), amount: Number(refund.amount), reference: refund.reference, restock: refund.restock }), 'Refund recorded.')) { setRefund(null); void order.reload() }
   }
   const returnDecision = async (returnId: string, decision: string) => {
     const text = decision === 'reject' ? askNote('Reason (shown to customer and seller)') : window.prompt('Note (optional)')
@@ -109,7 +109,7 @@ export function MarketplaceOrderDetailPage() {
             <Tr key={l.id}>
               <Td>{l.name}<div className="text-xs text-muted">{l.sku}</div></Td><Td>{l.quantity}</Td><Td>{money(l.grossMinor)}</Td>
               <Td>{money(l.commissionMinor)} ({l.commissionBps / 100}%)</Td><Td>{money(l.sellerNetMinor)}</Td><Td>{l.refundedQuantity} · {money(l.refundedMinor)}</Td>
-              <Td><Button size="sm" variant="ghost" onClick={() => setRefund({ lineId: l.id, name: l.name, quantity: l.quantity - l.refundedQuantity, amount: ((l.grossMinor - l.refundedMinor) / 100).toFixed(2), reference: '', restock: false, toWallet: false })}>Refund</Button></Td>
+              <Td><Button size="sm" variant="ghost" onClick={() => setRefund({ lineId: l.id, name: l.name, quantity: l.quantity - l.refundedQuantity, amount: ((l.grossMinor - l.refundedMinor) / 100).toFixed(2), reference: '', restock: false })}>Refund</Button></Td>
             </Tr>
           ))}</TBody>
         </TableRoot>
@@ -118,14 +118,13 @@ export function MarketplaceOrderDetailPage() {
             <strong className="text-sm">Refund {refund.name}</strong>
             <label className="text-sm">Qty <input type="number" min={0} style={{ width: 70 }} value={refund.quantity} onChange={(e) => setRefund({ ...refund, quantity: e.target.value })} /></label>
             <label className="text-sm">Amount (Rs.) <input style={{ width: 110 }} value={refund.amount} onChange={(e) => setRefund({ ...refund, amount: e.target.value })} /></label>
-            <label className="text-sm">Reference * <input value={refund.reference} onChange={(e) => setRefund({ ...refund, reference: e.target.value })} placeholder={refund.toWallet ? 'For example: return checked 21 Dec' : 'Bank / wallet transaction id'} /></label>
+            <label className="text-sm">Note * <input value={refund.reference} onChange={(e) => setRefund({ ...refund, reference: e.target.value })} placeholder="For example: return checked 21 Dec" /></label>
             <label className="text-sm"><input type="checkbox" checked={refund.restock} onChange={(e) => setRefund({ ...refund, restock: e.target.checked })} /> Return to stock</label>
-            <label className="text-sm"><input type="checkbox" checked={refund.toWallet} onChange={(e) => setRefund({ ...refund, toWallet: e.target.checked })} /> To the customer&apos;s wallet</label>
             <Button size="sm" variant="danger" disabled={action.busy || !refund.reference} onClick={() => void doRefund()}>Record refund</Button>
             <Button size="sm" variant="ghost" onClick={() => setRefund(null)}>Cancel</Button>
           </div>
         )}
-        <p className="text-xs text-muted" style={{ marginTop: 8 }}>With “To the customer’s wallet” the amount is added to the wallet straight away. Otherwise recording a refund does not send money: pay the customer first through the original payment channel, then record the reference here. The same reference is never applied twice.</p>
+        <p className="text-xs text-muted" style={{ marginTop: 8 }}>Refunds go to the customer’s FXH Wallet straight away, never to a bank account. Only an old order placed without an account is paid back outside the site: pay first, then record the transaction id here. The same reference is never applied twice.</p>
       </Panel>
       {(ADMIN_NEXT[o.status] || []).length > 0 && (
         <Panel title="Change status">

@@ -70,6 +70,8 @@ export function ReviewDialog({ id, onClose, onDecided }: Props) {
   const submission = detail?.submission
   const pending = submission?.state === 'PENDING_VERIFICATION'
   const snapshot = submission?.methodSnapshot || {}
+  const topup = submission?.kind === 'wallet_topup'
+  const person = topup ? detail?.customer : detail?.order
 
   const footer = !submission ? null : !pending ? <Button variant="ghost" onClick={onClose}>Close</Button> : mode === 'view' ? <>
     <Button variant="danger-ghost" onClick={() => setMode('reject')}>Reject…</Button>
@@ -83,18 +85,19 @@ export function ReviewDialog({ id, onClose, onDecided }: Props) {
   </>
 
   return (
-    <Dialog open={Boolean(id)} onClose={onClose} title={submission ? `Payment for #${submission.orderNumber}` : 'Payment submission'} size="lg" footer={footer}>
+    <Dialog open={Boolean(id)} onClose={onClose} title={submission ? (topup ? `FXH Wallet top-up ${submission.orderNumber}` : `Payment for #${submission.orderNumber}`) : 'Payment submission'} size="lg" footer={footer}>
       {error && <Alert tone="destructive">{error}</Alert>}
       {!submission && !error && <p className="text-muted">Loading…</p>}
       {submission && <div style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Badge tone={submission.state === 'VERIFIED' ? 'success' : submission.state === 'REJECTED' ? 'destructive' : 'warning'} dot>{STATE_LABEL[submission.state] || submission.state}</Badge>
           <Badge tone="neutral">{snapshot.name || submission.methodKey}</Badge>
+          {topup && <Badge tone="info">FXH Wallet top-up</Badge>}
           {(submission.attempt || 1) > 1 && <Badge tone="info">Attempt {submission.attempt}</Badge>}
         </div>
         <dl className="meta-list" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px', margin: 0 }}>
-          <dt className="text-muted">Order amount</dt><dd style={{ margin: 0 }}><strong>{formatCurrency(submission.amount, { precise: true })}</strong></dd>
-          <dt className="text-muted">Customer</dt><dd style={{ margin: 0 }}>{detail?.order?.name} · {submission.email}{detail?.order?.phone ? ` · ${detail.order.phone}` : ''}</dd>
+          <dt className="text-muted">{topup ? 'Top-up amount' : 'Order amount'}</dt><dd style={{ margin: 0 }}><strong>{formatCurrency(submission.amount, { precise: true })}</strong></dd>
+          <dt className="text-muted">Customer</dt><dd style={{ margin: 0 }}>{person?.name} · {submission.email}{person?.phone ? ` · ${person.phone}` : ''}</dd>
           <dt className="text-muted">Paid to</dt><dd style={{ margin: 0 }}>{snapshot.accountTitle} {snapshot.accountNumber || snapshot.mobileNumber || ''} {snapshot.iban ? `· ${snapshot.iban}` : ''}</dd>
           {Object.entries(submission.values || {}).map(([key, value]) => <Fragment key={key}><dt className="text-muted">{key === 'transactionId' ? 'Transaction ID' : key === 'senderName' ? 'Sender name' : key}</dt><dd style={{ margin: 0, fontFamily: key === 'transactionId' ? 'monospace' : undefined }}>{String(value)}</dd></Fragment>)}
           <dt className="text-muted">Submitted</dt><dd style={{ margin: 0 }}>{formatDateTime(submission.createdAt)}</dd>
@@ -107,7 +110,7 @@ export function ReviewDialog({ id, onClose, onDecided }: Props) {
           {(submission.evidence || []).length === 0 ? <p className="text-sm text-muted">No receipt uploaded.</p>
             : <div style={{ display: 'grid', gap: 12 }}>{(submission.evidence || []).map((file, index) => <Receipt key={index} submissionId={submission._id} index={index} name={file.name} />)}</div>}
         </div>
-        {pending && mode === 'view' && <Alert tone="warning">A receipt can be edited or fake. Approve only after you see this exact amount credited in the receiving account.</Alert>}
+        {pending && mode === 'view' && <Alert tone="warning">A receipt can be edited or fake. Approve only after you see this exact amount credited in the receiving account.{topup ? ' Approving adds this amount to the customer’s FXH Wallet at once.' : ''}</Alert>}
         {pending && mode === 'approve' && <div style={{ display: 'grid', gap: 12 }}>
           <Field id="received" label="Amount actually received (PKR)" required hint={`Must equal ${formatCurrency(submission.amount, { precise: true })}.`}><Input id="received" inputMode="decimal" value={received} onChange={(event) => setReceived(event.target.value.replace(/[^0-9.]/g, ''))} /></Field>
           <Checkbox id="funds-confirmed" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} label="I checked the bank / wallet statement and the funds have arrived in the receiving account." />

@@ -22,10 +22,7 @@ if (!MONGO_URI || !WEAVIATE_HOST || !WEAVIATE_API_KEY) {
 }
 
 async function main() {
-  await mongoose.connect(MONGO_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  });
+  await mongoose.connect(MONGO_URI);
 
   const client = weaviate.client({
     scheme: 'https',

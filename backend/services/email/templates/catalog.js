@@ -200,7 +200,7 @@ const PAYMENT_TEMPLATES = [
   paymentTemplate({
     id: 'refund.completed', eventKey: 'refund.completed', name: 'Refund completed', status: 'Refund completed', tone: 'success',
     subject: (v) => `Refund completed for order #${v.orderNumber}`, heading: () => 'Your refund has been completed.',
-    intro: () => 'We have made the repayment for your order. Depending on your bank or wallet, it may take a short time to appear. A credit note is sent separately for your records.',
+    intro: (v) => (v.methodName === 'FXH Wallet' ? 'The refund for your order has been added to your FXH Wallet. You can use it at checkout straight away, for all or part of an order. A credit note is sent separately for your records.' : 'We have made the repayment for your order. Depending on your bank or wallet, it may take a short time to appear. A credit note is sent separately for your records.'),
   }),
 ];
 

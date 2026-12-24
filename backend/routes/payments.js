@@ -21,6 +21,7 @@ const {
 } = require('../services/manualPayments');
 const { CHARGES } = require('../utils/orderCharges');
 const { storeQrImage } = require('../services/paymentQr');
+const walletService = require('../services/wallet');
 
 const router = express.Router();
 const STATES = new Set(['PENDING_SUBMISSION', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED', 'CANCELLED']);
@@ -122,6 +123,60 @@ router.post('/submit', auth, async (req, res, next) => {
     void enqueueAdminNotification({ type: 'payment_submitted', title: 'Payment proof submitted', body: `Order #${order.orderNumber} — ${method.name} — PKR ${Number(order.total).toLocaleString('en-PK')} awaiting verification`, orderId: order._id, data: { orderId: String(order._id), orderNumber: order.orderNumber, submissionId: String(created._id) }, dedupeKey: `payment:${created._id}:submitted` }).catch(() => {});
     void emailEvents.paymentSubmitted(created.toObject ? created.toObject() : created, updated.toObject ? updated.toObject() : updated);
     return res.status(201).json({ data: { id: String(created._id), orderNumber: order.orderNumber, state: created.state, paymentStatus: updated.paymentStatus }, message: 'Payment proof submitted and is pending verification.' });
+  } catch (error) { return sendError(res, error, next); }
+});
+
+// ---------------------------------------------------------------------------
+// FXH Wallet top-up: the customer sends money to one of the live receiving
+// accounts and submits the proof. Nothing is added to the wallet until an
+// admin has seen the money arrive and approved it in the payment reviews.
+// ---------------------------------------------------------------------------
+
+function topupView(item) {
+  return { id: String(item._id), number: item.orderNumber, amount: item.amount, state: item.state, methodName: item.methodSnapshot?.name || item.methodKey, rejectionReason: item.state === 'REJECTED' ? item.rejectionReason : '', submittedAt: item.createdAt, decidedAt: item.decidedAt };
+}
+
+async function signedInCustomer(req) {
+  if (!mongoose.Types.ObjectId.isValid(req.user?.id)) return null;
+  return User.findById(req.user.id).select('email name').lean();
+}
+
+router.get('/wallet-topups', auth, async (req, res, next) => {
+  try {
+    const user = await signedInCustomer(req);
+    if (!user) return res.status(401).json({ code: 'unauthorized', message: 'Please sign in again.' });
+    const items = await PaymentSubmission.find({ kind: 'wallet_topup', userId: user._id }).sort({ createdAt: -1 }).limit(20).select('-evidence -values -activeReference').lean();
+    return res.json({ data: { min: walletService.TOPUP_MIN, max: walletService.TOPUP_MAX, items: items.map(topupView) } });
+  } catch (error) { return next(error); }
+});
+
+router.post('/wallet-topups', auth, async (req, res, next) => {
+  try {
+    const { amount: rawAmount, methodKey, values = {}, evidence = [] } = req.body || {};
+    const user = await signedInCustomer(req);
+    if (!user) return res.status(401).json({ code: 'unauthorized', message: 'Please sign in again.' });
+    const amount = walletService.topupAmount(rawAmount);
+    if (!amount) return res.status(400).json({ code: 'validation_error', message: `Enter a whole amount from Rs. ${walletService.TOPUP_MIN} to Rs. ${walletService.TOPUP_MAX.toLocaleString('en-PK')}.` });
+    if (await PaymentSubmission.countDocuments({ kind: 'wallet_topup', userId: user._id, state: 'PENDING_VERIFICATION' }) >= walletService.MAX_PENDING_TOPUPS) return res.status(429).json({ code: 'too_many_pending', message: 'You already have top-ups waiting to be checked. Please wait until they are verified.' });
+    const config = await getConfig();
+    const method = (config.manualMethods || []).find(item => item.key === methodKey && isMethodLive(item));
+    if (!config.manualEnabled || !method) return res.status(400).json({ code: 'payment_method_unavailable', message: 'That payment method is unavailable.' });
+    const proof = validateProof(method, values, evidence);
+    // The same transaction can never be used for an order and a top-up, or twice.
+    if (proof.fingerprint && await PaymentSubmission.exists({ activeReference: proof.fingerprint })) return res.status(409).json({ code: 'duplicate_reference', message: 'This transaction reference has already been submitted.' });
+    let created;
+    try {
+      created = await PaymentSubmission.create({
+        kind: 'wallet_topup', userId: user._id, orderNumber: `TU-${Date.now().toString().slice(-8)}${crypto.randomInt(10, 100)}`, email: user.email, methodKey: method.key, amount, currency: 'PKR',
+        state: 'PENDING_VERIFICATION', methodSnapshot: publicMethod(method), values: proof.values, evidence: proof.evidence,
+        referenceFingerprint: proof.fingerprint, activeReference: proof.fingerprint, history: [{ action: 'submitted', actor: 'customer' }],
+      });
+    } catch (error) {
+      if (error?.code === 11000) return res.status(409).json({ code: 'duplicate_reference', message: 'This transaction reference has already been submitted.' });
+      throw error;
+    }
+    void enqueueAdminNotification({ type: 'payment_submitted', title: 'FXH Wallet top-up to verify', body: `${created.orderNumber} — ${method.name} — PKR ${amount.toLocaleString('en-PK')} awaiting verification`, data: { submissionId: String(created._id), number: created.orderNumber }, dedupeKey: `payment:${created._id}:submitted` }).catch(() => {});
+    return res.status(201).json({ data: topupView(created), message: 'Top-up submitted. It is added to your FXH Wallet once the payment is verified.' });
   } catch (error) { return sendError(res, error, next); }
 });
 
@@ -394,6 +449,10 @@ admin.get('/reviews/:id', requireAdminPermission('payments.read'), async (req, r
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Submission not found.' });
     const submission = await PaymentSubmission.findById(req.params.id).select('-evidence.data -activeReference').lean();
     if (!submission) return res.status(404).json({ code: 'not_found', message: 'Submission not found.' });
+    if (submission.kind === 'wallet_topup') {
+      const customer = await User.findById(submission.userId).select('name email phone').lean();
+      return res.json({ data: { submission, order: null, customer: customer ? { name: customer.name, email: customer.email, phone: customer.phone || '' } : null, attempts: [] } });
+    }
     const order = await Order.findById(submission.orderId).select('orderNumber name phone email total paymentStatus paymentLifecycle paymentSubmissionId createdAt').lean();
     const attempts = await PaymentSubmission.find({ orderId: submission.orderId }).sort({ createdAt: 1 }).select('state attempt createdAt rejectionReason methodKey').lean();
     return res.json({ data: { submission, order, attempts } });
@@ -432,7 +491,7 @@ admin.post('/reviews/:id/decision', requireAdminPermission('payments.manage'), a
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ code: 'not_found', message: 'Submission not found.' });
     const note = String(req.body?.note || '').trim().slice(0, 500);
     const reason = String(req.body?.reason || '').trim().slice(0, 500);
-    const current = await PaymentSubmission.findById(req.params.id).select('state amount orderId orderNumber methodKey').lean();
+    const current = await PaymentSubmission.findById(req.params.id).select('kind userId state amount orderId orderNumber methodKey').lean();
     if (!current) return res.status(404).json({ code: 'not_found', message: 'Submission not found.' });
     let receivedAmount = null;
     if (state === 'VERIFIED') {
@@ -440,7 +499,7 @@ admin.post('/reviews/:id/decision', requireAdminPermission('payments.manage'), a
       receivedAmount = Number(req.body?.receivedAmount);
       if (!Number.isFinite(receivedAmount) || receivedAmount <= 0) return res.status(400).json({ code: 'validation_error', message: 'Enter the amount actually received.' });
       if (Math.round(receivedAmount * 100) !== Math.round(Number(current.amount) * 100)) return res.status(400).json({ code: 'amount_mismatch', message: `Received amount must equal the order amount (PKR ${Number(current.amount).toLocaleString('en-PK')}). Reject the payment or contact the customer instead.` });
-      if (await PaymentSubmission.exists({ orderId: current.orderId, state: 'VERIFIED', _id: { $ne: current._id } })) return res.status(409).json({ code: 'already_verified', message: 'Another payment for this order is already verified.' });
+      if (current.kind !== 'wallet_topup' && await PaymentSubmission.exists({ orderId: current.orderId, state: 'VERIFIED', _id: { $ne: current._id } })) return res.status(409).json({ code: 'already_verified', message: 'Another payment for this order is already verified.' });
     } else if (reason.length < 5) return res.status(400).json({ code: 'validation_error', message: 'Enter a rejection reason the customer will see (at least 5 characters).' });
 
     const set = { state, decidedBy: req.admin._id, decidedAt: new Date(), verificationNote: note, rejectionReason: state === 'REJECTED' ? reason : '', receivedAmount };
@@ -448,6 +507,19 @@ admin.post('/reviews/:id/decision', requireAdminPermission('payments.manage'), a
     if (state === 'REJECTED') update.$unset = { activeReference: '' };
     const submission = await PaymentSubmission.findOneAndUpdate({ _id: current._id, state: 'PENDING_VERIFICATION' }, update, { new: true });
     if (!submission) return res.status(409).json({ code: 'conflict', message: 'Payment is no longer awaiting verification.' });
+    if (submission.kind === 'wallet_topup') {
+      if (state === 'VERIFIED') {
+        try {
+          await walletService.credit(submission.userId, submission.amount, { type: 'topup', key: `topup:${submission._id}`, note: `Top-up ${submission.orderNumber} (${submission.methodSnapshot?.name || submission.methodKey})`, by: req.admin.email || '' });
+        } catch (error) {
+          // Never leave a verified top-up without its wallet credit.
+          await PaymentSubmission.updateOne({ _id: submission._id, state }, { $set: { state: 'PENDING_VERIFICATION', decidedBy: null, decidedAt: null, receivedAmount: null }, $pop: { history: 1 } });
+          throw error;
+        }
+      }
+      await audit(req, `manual_payment_${state.toLowerCase()}`, { submissionId: String(submission._id), kind: 'wallet_topup', orderNumber: submission.orderNumber, userId: String(submission.userId), methodKey: submission.methodKey, amount: submission.amount, receivedAmount, note, reason: state === 'REJECTED' ? reason : '' });
+      return res.json({ data: { id: String(submission._id), state, kind: 'wallet_topup' } });
+    }
     const order = await Order.findOneAndUpdate({ _id: submission.orderId, paymentSubmissionId: submission._id, paymentStatus: 'pending' }, { $set: { paymentStatus: state === 'VERIFIED' ? 'verified' : 'failed', paymentLifecycle: state, updatedAt: new Date() } }, { new: true });
     if (!order) {
       // Roll the submission back so the order and submission never disagree.

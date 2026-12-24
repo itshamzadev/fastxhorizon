@@ -68,39 +68,36 @@ MerchantSchema.index({ ownerUserId: 1 }, { unique: true, partialFilterExpression
 // At most one official merchant can ever exist.
 MerchantSchema.index({ kind: 1 }, { unique: true, partialFilterExpression: { kind: 'official' }, name: 'one_official_merchant' });
 
-function guardProtected(next) {
+function guardProtected() {
   const update = this.getUpdate ? this.getUpdate() : null;
-  if (!update) return next();
+  if (!update) return;
   const set = { ...(update.$set || {}), ...update };
   const query = this.getQuery();
   // Updates that could weaken the official store are refused unless they
   // explicitly exclude it from the query.
   const touchesStatus = ['status', 'kind', 'protected', 'badge', 'commissionBpsOverride'].some((key) => Object.prototype.hasOwnProperty.call(set, key));
-  if (!touchesStatus) return next();
-  if (query && query.kind === 'third_party') return next();
+  if (!touchesStatus) return;
+  if (query && query.kind === 'third_party') return;
   this.where({ protected: { $ne: true } });
-  return next();
 }
 
 MerchantSchema.pre('findOneAndUpdate', guardProtected);
 MerchantSchema.pre('updateOne', guardProtected);
 MerchantSchema.pre('updateMany', guardProtected);
-MerchantSchema.pre('deleteOne', { document: false, query: true }, function preventDelete(next) { this.where({ protected: { $ne: true } }); next(); });
-MerchantSchema.pre('deleteMany', function preventDelete(next) { this.where({ protected: { $ne: true } }); next(); });
-MerchantSchema.pre('findOneAndDelete', function preventDelete(next) { this.where({ protected: { $ne: true } }); next(); });
-MerchantSchema.pre('deleteOne', { document: true, query: false }, function preventDocDelete(next) {
-  if (this.protected) return next(new Error('OFFICIAL_STORE_PROTECTED'));
-  return next();
+MerchantSchema.pre('deleteOne', { document: false, query: true }, function preventDelete() { this.where({ protected: { $ne: true } }); });
+MerchantSchema.pre('deleteMany', function preventDelete() { this.where({ protected: { $ne: true } }); });
+MerchantSchema.pre('findOneAndDelete', function preventDelete() { this.where({ protected: { $ne: true } }); });
+MerchantSchema.pre('deleteOne', { document: true, query: false }, function preventDocDelete() {
+  if (this.protected) throw new Error('OFFICIAL_STORE_PROTECTED');
 });
-MerchantSchema.pre('save', function protectOfficial(next) {
+MerchantSchema.pre('save', function protectOfficial() {
   if (!this.isNew && this.protected) {
-    if (this.isModified('kind') && this.kind !== 'official') return next(new Error('OFFICIAL_STORE_PROTECTED'));
-    if (this.isModified('status') && this.status !== 'active') return next(new Error('OFFICIAL_STORE_PROTECTED'));
-    if (this.isModified('protected') && !this.protected) return next(new Error('OFFICIAL_STORE_PROTECTED'));
-    if (this.isModified('badge') && this.badge !== 'official') return next(new Error('OFFICIAL_STORE_PROTECTED'));
+    if (this.isModified('kind') && this.kind !== 'official') throw new Error('OFFICIAL_STORE_PROTECTED');
+    if (this.isModified('status') && this.status !== 'active') throw new Error('OFFICIAL_STORE_PROTECTED');
+    if (this.isModified('protected') && !this.protected) throw new Error('OFFICIAL_STORE_PROTECTED');
+    if (this.isModified('badge') && this.badge !== 'official') throw new Error('OFFICIAL_STORE_PROTECTED');
   }
-  if (this.kind === 'third_party' && this.badge === 'official') return next(new Error('OFFICIAL_BADGE_RESERVED'));
-  return next();
+  if (this.kind === 'third_party' && this.badge === 'official') throw new Error('OFFICIAL_BADGE_RESERVED');
 });
 
 module.exports = mongoose.model('Merchant', MerchantSchema);

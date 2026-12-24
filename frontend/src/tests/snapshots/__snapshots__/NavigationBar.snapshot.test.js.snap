@@ -35,6 +35,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         <a
           aria-label="FastXHorizon home"
           class="fx-header__logo fx-header__desktop-only"
+          data-discover="true"
           href="/"
         >
           <img
@@ -67,6 +68,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
       <a
         aria-label="FastXHorizon home"
         class="fx-header__logo fx-header__mobile-logo"
+        data-discover="true"
         href="/"
         style="justify-self: center;"
       >
@@ -124,6 +126,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         <a
           aria-label="Track order"
           class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__desktop-only css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-discover="true"
           data-mui-internal-clone-element="true"
           href="/track-order"
           tabindex="0"
@@ -146,6 +149,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         <a
           aria-label="Sign in"
           class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__desktop-only css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-discover="true"
           data-mui-internal-clone-element="true"
           href="/login"
           tabindex="0"
@@ -168,6 +172,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         <a
           aria-label="Wishlist"
           class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn fx-header__desktop-only css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-discover="true"
           data-mui-internal-clone-element="true"
           href="/wishlist"
           tabindex="0"
@@ -199,6 +204,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         <a
           aria-label="Shopping bag, 0 items"
           class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium fx-icon-btn css-78trlr-MuiButtonBase-root-MuiIconButton-root"
+          data-discover="true"
           data-mui-internal-clone-element="true"
           href="/cart"
           tabindex="0"
@@ -275,6 +281,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         >
           <a
             class="fx-nav__link"
+            data-discover="true"
             href="/collections/new-winter-collection"
           >
             Winter Collection
@@ -287,6 +294,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
             aria-expanded="false"
             aria-haspopup="true"
             class="fx-nav__link"
+            data-discover="true"
             href="/shop?categoryPath=clothing"
           >
             Clothing
@@ -310,6 +318,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
             aria-expanded="false"
             aria-haspopup="true"
             class="fx-nav__link"
+            data-discover="true"
             href="/shop?categoryPath=jewellery"
           >
             Jewellery
@@ -333,6 +342,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
             aria-expanded="false"
             aria-haspopup="true"
             class="fx-nav__link"
+            data-discover="true"
             href="/shop?categoryPath=beauty-personal-care"
           >
             Beauty & Personal Care
@@ -354,6 +364,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         >
           <a
             class="fx-nav__link"
+            data-discover="true"
             href="/shop?categoryPath=watches"
           >
             Watches
@@ -364,6 +375,7 @@ exports[`NavigationBar snapshot matches the rendered markup 1`] = `
         >
           <a
             class="fx-nav__link"
+            data-discover="true"
             href="/shop"
           >
             Shop All

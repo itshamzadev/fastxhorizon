@@ -90,12 +90,14 @@ exports[`OrderSuccess snapshot matches the rendered markup 1`] = `
       >
         <a
           class="fx-btn"
+          data-discover="true"
           href="/shop"
         >
           Continue shopping
         </a>
         <a
           class="fx-btn fx-btn--ghost"
+          data-discover="true"
           href="/track-order"
         >
           Track this order

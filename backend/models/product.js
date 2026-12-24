@@ -256,10 +256,9 @@ productSchema.pre('validate', async function() {
     if (officialId) this.merchantId = officialId;
 });
 
-productSchema.pre('save', function(next) {
+productSchema.pre('save', function() {
     this.updatedAt = new Date();
     this._shouldSyncPinecone = this.isNew || PINECONE_SYNC_FIELDS.some(field => this.isModified(field));
-    next();
 });
 
 // Keep the nested category assignment consistent when a writer that only
@@ -272,55 +271,44 @@ productSchema.pre('save', async function() {
     await reconcileProductCategory(this);
 });
 
-productSchema.post('save', function(doc, next) {
+productSchema.post('save', async function(doc) {
     const shouldSync = doc._shouldSyncPinecone;
     delete doc._shouldSyncPinecone;
-    if (!shouldSync) return next();
-
-    ensureProductSyncedWithPinecone(doc)
-        .catch(err => {
-            console.error('Pinecone sync (save) failed:', err);
-        })
-        .finally(() => next());
+    if (!shouldSync) return;
+    await ensureProductSyncedWithPinecone(doc).catch(err => {
+        console.error('Pinecone sync (save) failed:', err);
+    });
 });
 
-productSchema.pre('findOneAndUpdate', function(next) {
+productSchema.pre('findOneAndUpdate', function() {
     const update = this.getUpdate() || {};
     const directUpdates = { ...update, ...(update.$set || {}) };
     const keys = Object.keys(directUpdates);
     this._shouldSyncPinecone = PINECONE_SYNC_FIELDS.some(field => keys.includes(field));
-    next();
 });
 
-productSchema.post('findOneAndUpdate', function(doc, next) {
+productSchema.post('findOneAndUpdate', async function(doc) {
     const shouldSync = this._shouldSyncPinecone;
     delete this._shouldSyncPinecone;
-    if (!shouldSync || !doc) return next();
-
-    ensureProductSyncedWithPinecone(doc)
-        .catch(err => {
-            console.error('Pinecone sync (update) failed:', err);
-        })
-        .finally(() => next());
+    if (!shouldSync || !doc) return;
+    await ensureProductSyncedWithPinecone(doc).catch(err => {
+        console.error('Pinecone sync (update) failed:', err);
+    });
 });
 
-productSchema.post('deleteOne', { document: true, query: false }, function(next) {
+productSchema.post('deleteOne', { document: true, query: false }, async function() {
     const id = this && this._id;
-    if (!id) return next();
-    removeProductFromPinecone(id)
-        .catch(err => {
-            console.error('Pinecone removal (deleteOne) failed:', err);
-        })
-        .finally(() => next());
+    if (!id) return;
+    await removeProductFromPinecone(id).catch(err => {
+        console.error('Pinecone removal (deleteOne) failed:', err);
+    });
 });
 
-productSchema.post('findOneAndDelete', function(doc, next) {
-    if (!doc) return next();
-    removeProductFromPinecone(doc._id)
-        .catch(err => {
-            console.error('Pinecone removal (findOneAndDelete) failed:', err);
-        })
-        .finally(() => next());
+productSchema.post('findOneAndDelete', async function(doc) {
+    if (!doc) return;
+    await removeProductFromPinecone(doc._id).catch(err => {
+        console.error('Pinecone removal (findOneAndDelete) failed:', err);
+    });
 });
 
 const Product = mongoose.model('Product', productSchema);

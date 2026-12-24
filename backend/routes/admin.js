@@ -10,6 +10,7 @@ const { publicAdmin } = require('../services/adminSecurity');
 const StorefrontSetting = require('../models/storefrontSetting');
 const NewsletterSubscriber = require('../models/newsletterSubscriber');
 const Refund = require('../models/refund');
+const walletService = require('../services/wallet');
 const Category = require('../models/category');
 const CatalogImport = require('../models/catalogImport');
 const PaymentConfiguration = require('../models/paymentConfiguration');
@@ -797,7 +798,7 @@ router.post('/pricing/publish', requireAdminPermission('products.publish'), asyn
     const candidates = await Product.find({ _id: { $in: ids } }).select('name category image sellingPrice pricingStatus status').lean();
     const eligible = candidates.filter((product) => Number(product.sellingPrice) > 0 && product.name && product.category && product.image && ['APPROVED', 'MANUAL_OVERRIDE'].includes(product.pricingStatus));
     if (eligible.length !== ids.length) return res.status(409).json({ code: 'conflict', message: 'Only products with approved pricing and complete public information can be published.', eligible: eligible.map((product) => String(product._id)) });
-    await Product.updateMany({ _id: { $in: ids } }, [{ $set: { status: 'active', price: '$sellingPrice', updatedAt: new Date() } }]);
+    await Product.updateMany({ _id: { $in: ids } }, [{ $set: { status: 'active', price: '$sellingPrice', updatedAt: new Date() } }], { updatePipeline: true });
     await audit(req, 'products_published', true, { count: ids.length, productIds: ids });
     return res.json({ data: { published: ids.length } });
   } catch (error) { return next(error); }
@@ -956,9 +957,15 @@ router.get('/orders/:id/payment-details', requireAdminPermission('payments.read'
 
 router.patch('/orders/:id', requireAdminPermission('orders.manage'), async (req, res, next) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id) || !ORDER_STATUSES.has(req.body?.status)) return res.status(400).json({ code: 'validation_error', message: 'A valid order status is required.' }); const order = await Order.findById(req.params.id); if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' }); if (order.marketplace) return res.status(409).json({ code: 'marketplace_order', message: 'This order contains marketplace seller items. Manage each seller sub-order from Marketplace → Orders.' }); const current = orderStatus(order); const target = req.body.status; const progress = { pending: 0, processing: 1, shipped: 2, delivered: 3 }; if (target !== current && (current === 'cancelled' || (target !== 'cancelled' && progress[target] < progress[current]))) return res.status(409).json({ code: 'conflict', message: `Cannot move an order from ${current} to ${target}. Fulfillment status can only move forward.` }); if (target === 'cancelled') order.statusIndex = -1; else if (target === 'pending') order.statusIndex = 0; else if (target === 'processing') order.statusIndex = Math.max(order.statusIndex, 1); else if (target === 'shipped') order.statusIndex = Math.max(order.statusIndex, 6); else if (target === 'delivered') order.statusIndex = Math.max(order.statusIndex, 9); order.updatedAt = new Date(); await order.save(); if (target === 'cancelled') await require('../services/wallet').returnForOrder(order); if (target === 'cancelled' && current !== 'cancelled') { try { await enqueueOrderStockEvents(order, 'ORDER_CANCELLED'); } catch (eventError) { await markOrderStockSyncFailed(order, eventError); } } await audit(req, 'order_status_changed', true, { orderId: req.params.id, from: current, to: target }); void emailEvents.orderStatusChanged(order.toObject(), current, target); return res.json({ data: orderView(order) });
+    if (!mongoose.Types.ObjectId.isValid(req.params.id) || !ORDER_STATUSES.has(req.body?.status)) return res.status(400).json({ code: 'validation_error', message: 'A valid order status is required.' }); const order = await Order.findById(req.params.id); if (!order) return res.status(404).json({ code: 'not_found', message: 'Order not found.' }); if (order.marketplace) return res.status(409).json({ code: 'marketplace_order', message: 'This order contains marketplace seller items. Manage each seller sub-order from Marketplace → Orders.' }); const current = orderStatus(order); const target = req.body.status; const progress = { pending: 0, processing: 1, shipped: 2, delivered: 3 }; if (target !== current && (current === 'cancelled' || (target !== 'cancelled' && progress[target] < progress[current]))) return res.status(409).json({ code: 'conflict', message: `Cannot move an order from ${current} to ${target}. Fulfillment status can only move forward.` }); if (target === 'cancelled') order.statusIndex = -1; else if (target === 'pending') order.statusIndex = 0; else if (target === 'processing') order.statusIndex = Math.max(order.statusIndex, 1); else if (target === 'shipped') order.statusIndex = Math.max(order.statusIndex, 6); else if (target === 'delivered') order.statusIndex = Math.max(order.statusIndex, 9); order.updatedAt = new Date(); await order.save(); if (target === 'cancelled') await walletService.returnForOrder(order); if (target === 'cancelled' && current !== 'cancelled') { const walletRefund = await refundCancelledToWallet(order, req); if (walletRefund?.created) void emailEvents.refundCompleted(walletRefund.refund.toObject(), order.toObject()); } if (target === 'cancelled' && current !== 'cancelled') { try { await enqueueOrderStockEvents(order, 'ORDER_CANCELLED'); } catch (eventError) { await markOrderStockSyncFailed(order, eventError); } } await audit(req, 'order_status_changed', true, { orderId: req.params.id, from: current, to: target }); void emailEvents.orderStatusChanged(order.toObject(), current, target); return res.json({ data: orderView(order) });
   } catch (error) { return next(error); }
 });
+
+/** A cancelled order whose money was collected goes back to the FXH Wallet. */
+function refundCancelledToWallet(order, req) {
+  if (order.paymentStatus !== 'verified' || !order.userId || !(order.total > 0)) return null;
+  return walletService.refundOrderToWallet({ order, amount: Math.ceil(order.total), reason: 'Order cancelled.', adminId: req.admin._id, by: req.admin.email });
+}
 
 router.patch('/orders/:id/availability', requireAdminPermission('orders.manage'), async (req, res, next) => {
   try {
@@ -971,13 +978,21 @@ router.patch('/orders/:id/availability', requireAdminPermission('orders.manage')
     order.availabilityStatus = status;
     await order.save();
     let startedRefund = null;
+    let walletRefund = null;
     if (status === 'UNAVAILABLE' && order.paymentStatus === 'verified') {
-      const existing = await Refund.findOne({ orderId: order._id, state: { $in: ['REFUND_PENDING', 'REFUND_PROCESSING', 'REFUNDED'] } });
-      if (!existing) startedRefund = await Refund.create({ orderId: order._id, amount: order.total, currency: order.currency || 'PKR', reason: 'Availability could not be confirmed for one or more items.', method: 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
+      const reason = 'Availability could not be confirmed for one or more items.';
+      // Customers with an account get the money back in their FXH Wallet at once
+      // (rounded up to the next whole rupee, in the customer's favour).
+      if (order.userId && order.total > 0) walletRefund = await walletService.refundOrderToWallet({ order, amount: Math.ceil(order.total), reason, adminId: req.admin._id, by: req.admin.email });
+      else {
+        const existing = await Refund.findOne({ orderId: order._id, state: { $in: ['REFUND_PENDING', 'REFUND_PROCESSING', 'REFUNDED'] } });
+        if (!existing) startedRefund = await Refund.create({ orderId: order._id, amount: order.total, currency: order.currency || 'PKR', reason, method: 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
+      }
     }
     await audit(req, 'order_availability_updated', true, { orderId: req.params.id, status });
     void emailEvents.availabilityDecided(order.toObject(), status);
     if (startedRefund) void emailEvents.refundInitiated(startedRefund.toObject(), order.toObject());
+    if (walletRefund?.created) void emailEvents.refundCompleted(walletRefund.refund.toObject(), order.toObject());
     return res.json({ data: { id: String(order._id), availabilityStatus: order.availabilityStatus, refundWorkflowStarted: status === 'UNAVAILABLE' && order.paymentStatus === 'verified' } });
   } catch (error) { return next(error); }
 });
@@ -992,7 +1007,18 @@ router.post('/orders/:id/refund', requireAdminPermission('refunds.manage'), asyn
     if (!Number.isFinite(amount) || amount <= 0 || amount > order.total) return res.status(400).json({ code: 'validation_error', message: 'Refund amount must be greater than zero and no more than the collected amount.' });
     const existing = await Refund.findOne({ orderId: order._id, state: { $in: ['REFUND_PENDING', 'REFUND_PROCESSING', 'REFUNDED'] } });
     if (existing) return res.status(409).json({ code: 'conflict', message: 'A refund workflow already exists for this order.' });
-    const refund = await Refund.create({ orderId: order._id, amount, currency: order.currency || 'PKR', reason: String(req.body?.reason || '').trim().slice(0, 500) || 'Customer refund requested.', method: req.body?.method === 'PAYMENT_REVERSAL' ? 'PAYMENT_REVERSAL' : 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
+    const reason = String(req.body?.reason || '').trim().slice(0, 500) || 'Customer refund requested.';
+    // A customer with an account is always refunded into the FXH Wallet, never
+    // to a bank account. Only legacy guest orders are paid back outside the site.
+    if (order.userId) {
+      if (!Number.isInteger(amount)) return res.status(400).json({ code: 'validation_error', message: 'FXH Wallet refunds are whole rupees.' });
+      const { refund, created } = await walletService.refundOrderToWallet({ order, amount, reason, adminId: req.admin._id, by: req.admin.email });
+      if (!created) return res.status(409).json({ code: 'conflict', message: 'A refund workflow already exists for this order.' });
+      await audit(req, 'refund_to_wallet', true, { orderId: String(order._id), refundId: String(refund._id), amount });
+      void emailEvents.refundCompleted(refund.toObject(), (await Order.findById(order._id).lean()) || order.toObject());
+      return res.status(201).json({ data: refund });
+    }
+    const refund = await Refund.create({ orderId: order._id, amount, currency: order.currency || 'PKR', reason, method: req.body?.method === 'PAYMENT_REVERSAL' ? 'PAYMENT_REVERSAL' : 'MANUAL_REPAYMENT', initiatedBy: req.admin._id });
     await audit(req, 'refund_initiated', true, { orderId: String(order._id), refundId: String(refund._id), amount });
     void emailEvents.refundInitiated(refund.toObject(), order.toObject());
     return res.status(201).json({ data: refund });
@@ -1005,6 +1031,16 @@ router.patch('/refunds/:id', requireAdminPermission('refunds.manage'), async (re
     if (!['REFUND_PROCESSING', 'REFUNDED', 'REFUND_FAILED'].includes(state)) return res.status(400).json({ code: 'validation_error', message: 'Invalid refund state.' });
     const refund = await Refund.findOne({ _id: req.params.id, state: { $in: ['REFUND_PENDING', 'REFUND_PROCESSING'] } });
     if (!refund) return res.status(409).json({ code: 'conflict', message: 'Refund is already completed or unavailable.' });
+    if (refund.method === 'WALLET') {
+      // A wallet refund that stopped half way: finishing it credits the wallet once.
+      if (state !== 'REFUNDED') return res.status(409).json({ code: 'conflict', message: 'An FXH Wallet refund can only be completed.' });
+      const walletOrder = await Order.findById(refund.orderId);
+      if (!walletOrder?.userId) return res.status(409).json({ code: 'conflict', message: 'The order of this refund has no customer account.' });
+      await walletService.finishWalletRefund(refund, walletOrder, { adminId: req.admin._id, by: req.admin.email });
+      await audit(req, 'refund_state_updated', true, { refundId: req.params.id, state });
+      void emailEvents.refundCompleted(refund.toObject(), (await Order.findById(refund.orderId).lean()) || walletOrder.toObject());
+      return res.json({ data: refund });
+    }
     if (state === 'REFUNDED' && !String(req.body?.reference || '').trim()) return res.status(400).json({ code: 'validation_error', message: 'A real repayment or reversal reference is required to mark a refund completed.' });
     refund.state = state;
     refund.reference = String(req.body?.reference || '').trim().slice(0, 160);

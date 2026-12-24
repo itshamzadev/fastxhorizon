@@ -26,6 +26,12 @@ describe('production Super Admin bootstrap guard', () => {
     expect(() => validateBootstrapEnvironment({ ...base, MONGO_URI: 'mongodb://mongo.example.com:27017/db', PRODUCTION_MONGO_PRIVATE_NETWORK: 'true' })).toThrow(/private MongoDB/);
   });
 
+  test('accepts an IPv6 unique local host and rejects public names that start with fc or fd', () => {
+    expect(() => validateBootstrapEnvironment({ ...base, MONGO_URI: 'mongodb://[fd00::1]:27017/db' })).not.toThrow();
+    expect(() => validateBootstrapEnvironment({ ...base, MONGO_URI: 'mongodb://fdb.example.com:27017/db' })).toThrow(/private MongoDB/);
+    expect(() => validateBootstrapEnvironment({ ...base, MONGO_URI: 'mongodb://fcluster.example.com:27017/db' })).toThrow(/private MongoDB/);
+  });
+
   test('requires a strong production password', () => {
     expect(isStrongProductionPassword('weakpassword')).toBe(false);
     expect(isStrongProductionPassword('Strong-Admin-2026!')).toBe(true);

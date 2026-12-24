@@ -95,7 +95,7 @@ exports[`ShippingReturns snapshot matches the rendered markup 1`] = `
           If the report was not correct
         </h2>
         <p>
-          There is no return or refund. If the product has already come back to us in its original condition, its price is added to your FASTXHORIZON Wallet.
+          There is no return or refund. If the product has already come back to us in its original condition, its price is added to your FXH Wallet.
         </p>
       </section>
       <section>
@@ -111,15 +111,15 @@ exports[`ShippingReturns snapshot matches the rendered markup 1`] = `
           Refund time
         </h2>
         <p>
-          We check the returned product first. Your refund is sent within 3 working days after the check, to your payment account or your FASTXHORIZON Wallet.
+          We check the returned product first. Your refund is added to your FXH Wallet within 3 working days after the check. If a paid order is cancelled, its money goes to your FXH Wallet straight away.
         </p>
       </section>
       <section>
         <h2>
-          FASTXHORIZON Wallet
+          FXH Wallet
         </h2>
         <p>
-          The wallet is in your account. You can use its balance to pay for your next order, in full or in part. If that order is cancelled, the money goes back to the wallet.
+          The FXH Wallet is in your account. Refunds go into it, and you can top it up yourself by bank or mobile wallet transfer. Use its balance to pay for any order, in full or in part. If that order is cancelled, the money goes back to the wallet.
         </p>
       </section>
       <section>

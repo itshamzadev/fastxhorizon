@@ -812,20 +812,18 @@ router.post('/orders/:id/refund', can(P.finance), async (req, res, next) => {
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ code: 'validation_error', message: 'Enter the refund amount as a number, e.g. 1500.' });
     const amountMinor = toMinor(amount);
     const reference = String(req.body?.reference || '').trim().slice(0, 120);
-    const toWallet = req.body?.toWallet === true;
-    let customerId = null;
-    if (toWallet) {
-      const sub = await SellerOrder.findById(req.params.id).select('parentOrderId').lean();
-      customerId = sub ? (await Order.findById(sub.parentOrderId).select('userId').lean())?.userId : null;
-      if (!customerId) return res.status(409).json({ code: 'no_account', message: 'This customer has no account, so there is no wallet.' });
-      if (!Number.isInteger(amount)) return res.status(400).json({ code: 'validation_error', message: 'Wallet amounts are whole rupees.' });
-    }
-    if (!reference) return res.status(400).json({ code: 'validation_error', message: 'Enter the refund reference (bank / wallet transaction).' });
+    // A customer with an account is always refunded into the FXH Wallet, never
+    // to a bank account. Only a legacy guest order is paid back outside the site.
+    const sub = await SellerOrder.findById(req.params.id).select('parentOrderId').lean();
+    const customerId = sub ? (await Order.findById(sub.parentOrderId).select('userId').lean())?.userId || null : null;
+    const toWallet = Boolean(customerId);
+    if (toWallet && !Number.isInteger(amount)) return res.status(400).json({ code: 'validation_error', message: 'FXH Wallet refunds are whole rupees.' });
+    if (!reference) return res.status(400).json({ code: 'validation_error', message: toWallet ? 'Enter a refund note, for example: return checked 21 Dec.' : 'Enter the refund reference (bank / wallet transaction).' });
     const result = await ledger.refundLine({ sellerOrderId: req.params.id, lineId: req.body.lineId, quantity: Number.parseInt(req.body?.quantity, 10) || 0, amountMinor, restock: req.body?.restock === true, refundKey: `${req.params.id}:${reference}`, actor: adminActor(req) });
-    if (toWallet) await wallet.credit(customerId, amount, { key: `refund:${req.params.id}:${reference}`, note: `Refund: ${reference}`, by: req.admin.email });
-    void audit.fromAdmin(req, 'marketplace_refund', { targetType: 'SellerOrder', targetId: req.params.id, metadata: { lineId: req.body.lineId, amount: formatPkr(amountMinor), reference, ...result } });
+    if (toWallet) await wallet.credit(customerId, amount, { type: 'refund', key: `refund:${req.params.id}:${reference}`, note: `Refund: ${reference}`, by: req.admin.email });
+    void audit.fromAdmin(req, 'marketplace_refund', { targetType: 'SellerOrder', targetId: req.params.id, metadata: { lineId: req.body.lineId, amount: formatPkr(amountMinor), reference, toWallet, ...result } });
     const order = await SellerOrder.findById(req.params.id).lean();
-    return res.json({ data: { ...result, order: await adminSubOrderView(order) } });
+    return res.json({ data: { ...result, toWallet, order: await adminSubOrderView(order) } });
   } catch (error) { return fail(res, error, next); }
 });
 

@@ -37,12 +37,14 @@ exports[`About snapshot matches the rendered markup 1`] = `
           >
             <a
               class="fx-btn"
+              data-discover="true"
               href="/shop"
             >
               Shop the collection
             </a>
             <a
               class="fx-btn fx-btn--ghost"
+              data-discover="true"
               href="/owners"
             >
               Meet the leadership
@@ -213,6 +215,7 @@ exports[`About snapshot matches the rendered markup 1`] = `
             Every order is handled by our own team, from confirmation to delivery. If something is not right, our 
             <a
               class="fx-text-link"
+              data-discover="true"
               href="/support"
             >
               customer support
@@ -220,6 +223,7 @@ exports[`About snapshot matches the rendered markup 1`] = `
              team will help, and our 
             <a
               class="fx-text-link"
+              data-discover="true"
               href="/shipping-returns"
             >
               shipping & returns policy

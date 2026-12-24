@@ -68,6 +68,8 @@ function buildApp() {
   a.use('/api/seller', require('../routes/seller'));
   a.use('/api/admin/marketplace', require('../routes/marketplaceAdmin'));
   a.use('/api/admin', require('../routes/admin'));
+  a.use('/api/payments', require('../routes/payments').publicRouter);
+  a.use('/api/admin/payments', require('../routes/payments').adminRouter);
   a.use((error, req, res, next) => { console.error(error); res.status(500).json({ error: error.message }); }); // eslint-disable-line no-unused-vars
   return a;
 }
@@ -717,6 +719,90 @@ run('Marketplace (isolated database)', () => {
         expect((await walletOf(token)).balance).toBe(0);
         expect((await Product.findById(product._id).lean()).stock).toBe(8); // refused orders release their stock
       }, 30_000);
+
+      test('FXH Wallet top-up: added only after an admin verifies the exact amount', async () => {
+        const { user, token } = await customer('topup@fxh.test');
+        const other = await customer('topup-other@fxh.test');
+        const method = { key: 'jazzcash', name: 'JazzCash', accountTitle: 'FASTXHORIZON', mobileNumber: '03001234567', accountType: 'BUSINESS_WALLET', channel: 'MANUAL_TRANSFER', enabled: true, detailsVerified: true, order: 0, version: 1, fields: require('../services/manualPayments').defaultProofFields() };
+        await PaymentConfiguration.updateOne({ key: 'v1' }, { $set: { manualEnabled: true, manualMethods: [method] } });
+        const receipt = [{ fieldId: 'paymentScreenshot', name: 'r.png', mimeType: 'image/png', data: `data:image/png;base64,${png.toString('base64')}` }];
+        const send = (t, amount, transactionId) => as(t)('post', '/api/payments/wallet-topups').send({ amount, methodKey: 'jazzcash', values: { transactionId }, evidence: receipt });
+        try {
+          expect((await request(app).post('/api/payments/wallet-topups').send({ amount: 500 })).status).toBe(401);
+          expect((await send(token, 50, 'TID100001')).status).toBe(400); // below the minimum
+          expect((await send(token, 500.5, 'TID100001')).status).toBe(400); // whole rupees only
+          const sent = ok(await send(token, 2500, 'TID100001'), 201).body.data;
+          expect(sent).toMatchObject({ amount: 2500, state: 'PENDING_VERIFICATION' });
+          expect(sent.number).toMatch(/^TU-\d{10}$/);
+          // The same transaction cannot be used twice, by anyone, or for an order.
+          expect((await send(token, 2500, 'TID100001')).body.code).toBe('duplicate_reference');
+          expect((await send(other.token, 2500, 'tid 100001')).body.code).toBe('duplicate_reference');
+          expect((await walletOf(token)).balance).toBe(0);
+          expect(ok(await as(token)('get', '/api/payments/wallet-topups')).body.data.items).toHaveLength(1);
+          expect(ok(await as(other.token)('get', '/api/payments/wallet-topups')).body.data.items).toHaveLength(0);
+
+          const decide = (id, body, cookie = adminCookie) => request(app).post(`/api/admin/payments/reviews/${id}/decision`).set('Cookie', cookie).send(body);
+          const detail = ok(await adminApi('get', `/api/admin/payments/reviews/${sent.id}`)).body.data;
+          expect(detail).toMatchObject({ order: null, customer: { email: 'topup@fxh.test' }, submission: { kind: 'wallet_topup', amount: 2500 } });
+          expect((await decide(sent.id, { state: 'VERIFIED', fundsConfirmed: true, receivedAmount: 2400 })).body.code).toBe('amount_mismatch');
+          expect((await decide(sent.id, { state: 'VERIFIED', fundsConfirmed: true, receivedAmount: 2500 }, limitedAdminCookie)).status).toBe(403);
+          ok(await decide(sent.id, { state: 'VERIFIED', fundsConfirmed: true, receivedAmount: 2500 }));
+          expect((await decide(sent.id, { state: 'VERIFIED', fundsConfirmed: true, receivedAmount: 2500 })).status).toBe(409); // the same click twice
+          const view = await walletOf(token);
+          expect(view.balance).toBe(2500);
+          expect(view.entries).toHaveLength(1);
+          expect(view.entries[0]).toMatchObject({ type: 'topup', amount: 2500, balanceAfter: 2500 });
+
+          // A rejected top-up adds nothing, and its reference can be sent again.
+          const second = ok(await send(token, 1000, 'TID200002'), 201).body.data;
+          ok(await decide(second.id, { state: 'REJECTED', reason: 'No transfer with this ID arrived.' }));
+          expect((await walletOf(token)).balance).toBe(2500);
+          ok(await send(token, 1000, 'TID200002'), 201);
+          // At most three top-ups wait at once.
+          ok(await send(token, 1000, 'TID300003'), 201);
+          ok(await send(token, 1000, 'TID400004'), 201);
+          expect((await send(token, 1000, 'TID500005')).status).toBe(429);
+          expect(user).toBeTruthy();
+        } finally {
+          await PaymentConfiguration.updateOne({ key: 'v1' }, { $set: { manualEnabled: false, manualMethods: [] } });
+        }
+      }, 60_000);
+
+      test('refunds go to the FXH Wallet: on request, on cancellation, once only', async () => {
+        const { token } = await customer('refund-wallet@fxh.test');
+        await require('../models/refund').createIndexes(); // the database was dropped after the models were built
+        const product = await Product.create({ name: 'Refund shawl', description: 'Official', price: 1000, stock: 9, image: '/media/products/r.webp', category: 'Clothing', status: 'active' });
+        const line = [{ productId: String(product._id), quantity: 1 }];
+        const place = async () => {
+          const placed = ok(await checkout(token, line), 201).body;
+          await Order.updateOne({ orderNumber: placed.orderNumber }, { $set: { paymentStatus: 'verified', paymentLifecycle: 'VERIFIED' } });
+          return Order.findOne({ orderNumber: placed.orderNumber }).lean();
+        };
+        // An admin refund: straight into the wallet, never twice.
+        const first = await place();
+        const refund = () => adminApi('post', `/api/admin/orders/${first._id}/refund`).send({ amount: 800, reason: 'Damaged', method: 'MANUAL_REPAYMENT' });
+        const results = await Promise.all([refund(), refund()]);
+        expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+        const made = results.find((r) => r.status === 201).body.data;
+        expect(made).toMatchObject({ method: 'WALLET', state: 'REFUNDED', reference: 'FXH Wallet', amount: 800 });
+        expect(await Order.findById(first._id).lean()).toMatchObject({ paymentStatus: 'refunded' });
+        expect((await adminApi('post', `/api/admin/orders/${first._id}/refund`).send({ amount: 10.5 })).status).toBe(409);
+        let view = await walletOf(token);
+        expect(view.balance).toBe(800);
+        expect(view.entries[0]).toMatchObject({ type: 'refund', amount: 800 });
+        // Cancelling a paid order puts its money in the wallet at once.
+        const second = await place();
+        ok(await adminApi('patch', `/api/admin/orders/${second._id}`).send({ status: 'cancelled' }));
+        ok(await adminApi('patch', `/api/admin/orders/${second._id}`).send({ status: 'cancelled' })); // again: nothing more
+        view = await walletOf(token);
+        expect(view.balance).toBe(800 + second.total);
+        expect(view.entries.filter((e) => e.type === 'refund')).toHaveLength(2);
+        // An unpaid (cash on delivery) order that is cancelled gives nothing back.
+        const unpaid = ok(await checkout(token, line), 201).body;
+        const unpaidOrder = await Order.findOne({ orderNumber: unpaid.orderNumber }).lean();
+        ok(await adminApi('patch', `/api/admin/orders/${unpaidOrder._id}`).send({ status: 'cancelled' }));
+        expect((await walletOf(token)).balance).toBe(800 + second.total);
+      }, 60_000);
 
       test('a seller order: 3 days to dispatch, 7 days to return, refund to the wallet once', async () => {
         const kurta = await sellerPublishedProduct(sellerA, { name: 'Rules Kurta', price: 1000, stock: 5 });

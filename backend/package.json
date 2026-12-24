@@ -4,13 +4,16 @@
   "version": "1.1.1",
   "description": "A backend server for FASTXHORIZON - a MERN stack e-commerce website",
   "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "nodemon index.js",
     "start:prod": "node index.js",
     "build": "node index.js",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
+    "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "admin:create": "node scripts/create-admin.js",
     "db:release:initial": "node database/cli/release.js --type=initial",
     "db:release": "node database/cli/release.js --type=incremental",
@@ -83,12 +86,12 @@
     "express": "^4.19.2",
     "express-validator": "^7.2.0",
     "faiss-node": "^0.5.1",
-    "firebase-admin": "^13.5.0",
+    "firebase-admin": "^14.7.0",
     "http-proxy-middleware": "^3.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.16.3",
+    "mongoose": "^9.13.6",
     "multer": "^2.5.0",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^11.1.0",
     "pdfkit": "^0.17.2",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.5",
@@ -99,9 +102,27 @@
   },
   "devDependencies": {
     "exit-x": "^0.2.2",
-    "jest": "^30.0.4",
-    "jest-circus": "^30.0.4",
+    "jest": "^30.5.2",
+    "jest-circus": "^30.5.2",
     "nodemon": "^3.1.4",
     "supertest": "^7.1.1"
+  },
+  "overrides": {
+    "weaviate-ts-client": {
+      "uuid": "^11.1.1"
+    },
+    "test-exclude": {
+      "glob": "^15.0.10",
+      "minimatch": "^11.0.22"
+    },
+    "jest-config": {
+      "glob": "^15.0.10"
+    },
+    "@jest/reporters": {
+      "glob": "^15.0.10"
+    },
+    "jest-runtime": {
+      "glob": "^15.0.10"
+    }
   }
 }

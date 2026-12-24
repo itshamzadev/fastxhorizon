@@ -77,7 +77,7 @@ function Reviews({ methods }: { methods: ManualMethod[] }) {
           <thead><tr><th>Order</th><th>Method</th><th>Amount</th><th>Transaction ID</th><th>State</th><th>Submitted</th><th /></tr></thead>
           <tbody>
             {items.map((item) => <tr key={item._id}>
-              <td><strong>#{item.orderNumber}</strong><br /><span className="text-sm text-muted">{item.email}</span></td>
+              <td><strong>{item.kind === 'wallet_topup' ? `${item.orderNumber} · FXH Wallet top-up` : `#${item.orderNumber}`}</strong><br /><span className="text-sm text-muted">{item.email}</span></td>
               <td>{item.methodSnapshot?.name || methodName(item.methodKey)}{(item.attempt || 1) > 1 && <><br /><span className="text-sm text-muted">Attempt {item.attempt}</span></>}</td>
               <td>{formatCurrency(item.amount, { precise: true })}</td>
               <td style={{ fontFamily: 'monospace' }}>{item.values?.transactionId || '—'}</td>

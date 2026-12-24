@@ -147,13 +147,13 @@ The customer sends the order number, a short description and clear photos. If th
 If the product is correct but the customer wants another size, colour or product, only an exchange is possible. It must come back exactly as it was sent: unused, with its tags and packing.
 
 4. Wrong reports
-If the report was not true, there is no return or refund. If such a product has already come back to us in its original condition, its price is added to the customer's FASTXHORIZON Wallet.
+If the report was not true, there is no return or refund. If such a product has already come back to us in its original condition, its price is added to the customer's FXH Wallet.
 
 5. Delivery cost of a return
 The side that made the mistake pays: the seller for a damaged, wrong or wrongly described product, the customer in every other case.
 
 6. Refund time
-We check the returned product first. The refund is sent within ${REFUND_WORKING_DAYS} working days after the check, to the customer's account or FASTXHORIZON Wallet.
+We check the returned product first. The refund is added to the customer's FXH Wallet within ${REFUND_WORKING_DAYS} working days after the check. A customer who checked out without an account is paid back to the payment account.
 
 7. Not returnable
 Used, washed or altered products, opened beauty and personal care products, and products made specially for the customer, unless they arrived damaged or wrong.

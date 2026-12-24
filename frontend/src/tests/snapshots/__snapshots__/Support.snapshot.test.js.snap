@@ -71,6 +71,7 @@ exports[`Support snapshot matches the rendered markup 1`] = `
           Colour or fabric issue? Contact us with your order number and photos before washing or returning the item. 
           <a
             class="fx-text-link"
+            data-discover="true"
             href="/shipping-returns"
           >
             Read the policy

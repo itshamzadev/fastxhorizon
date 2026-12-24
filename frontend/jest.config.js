@@ -3,7 +3,9 @@ module.exports = {
   setupFiles: ['<rootDir>/jest.setup.js'],
   setupFilesAfterEnv: ['@testing-library/jest-dom/extend-expect'],
   moduleNameMapper: {
-    '\\.(css|less|png|jpg|svg)$': 'identity-obj-proxy'
+    '\\.(css|less|png|jpg|svg)$': 'identity-obj-proxy',
+    // This Jest does not read package "exports"; point react-router v7's subpath at its CommonJS build.
+    '^react-router/dom$': '<rootDir>/node_modules/react-router/dist/development/dom-export.js',
   },
   transform: {
     '^.+\\.(js|jsx)$': 'babel-jest'

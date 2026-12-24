@@ -19,10 +19,7 @@ if (!MONGO_URI)          throw new Error('Missing MONGO_URI in .env');
 if (!GOOGLE_AI_API_KEY)  throw new Error('Missing GOOGLE_AI_API_KEY in .env');
 
 async function main() {
-  await mongoose.connect(MONGO_URI, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  });
+  await mongoose.connect(MONGO_URI);
   console.log('✅ MongoDB connected');
   const Product = mongoose.model(
     'Product',

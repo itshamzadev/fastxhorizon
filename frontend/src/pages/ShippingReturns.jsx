@@ -34,7 +34,7 @@ const sections = [
   },
   {
     title: 'If the report was not correct',
-    text: ['There is no return or refund. If the product has already come back to us in its original condition, its price is added to your FASTXHORIZON Wallet.'],
+    text: ['There is no return or refund. If the product has already come back to us in its original condition, its price is added to your FXH Wallet.'],
   },
   {
     title: 'Who pays the courier',
@@ -42,11 +42,11 @@ const sections = [
   },
   {
     title: 'Refund time',
-    text: ['We check the returned product first. Your refund is sent within 3 working days after the check, to your payment account or your FASTXHORIZON Wallet.'],
+    text: ['We check the returned product first. Your refund is added to your FXH Wallet within 3 working days after the check. If a paid order is cancelled, its money goes to your FXH Wallet straight away.'],
   },
   {
-    title: 'FASTXHORIZON Wallet',
-    text: ['The wallet is in your account. You can use its balance to pay for your next order, in full or in part. If that order is cancelled, the money goes back to the wallet.'],
+    title: 'FXH Wallet',
+    text: ['The FXH Wallet is in your account. Refunds go into it, and you can top it up yourself by bank or mobile wallet transfer. Use its balance to pay for any order, in full or in part. If that order is cancelled, the money goes back to the wallet.'],
   },
   {
     title: 'What cannot be returned',

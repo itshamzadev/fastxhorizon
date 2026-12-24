@@ -13,6 +13,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
       >
         <a
           aria-label="FastXHorizon home"
+          data-discover="true"
           href="/"
         >
           <img
@@ -57,6 +58,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
         <ul>
           <li>
             <a
+              data-discover="true"
               href="/collections/new-winter-collection"
             >
               Winter Collection
@@ -64,6 +66,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/shop?categoryPath=clothing"
             >
               Clothing
@@ -71,6 +74,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/shop?categoryPath=jewellery"
             >
               Jewellery
@@ -78,6 +82,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/shop?categoryPath=beauty-personal-care"
             >
               Beauty & Personal Care
@@ -85,6 +90,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/shop?categoryPath=watches"
             >
               Watches
@@ -92,6 +98,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/shop"
             >
               Shop all
@@ -108,6 +115,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
         <ul>
           <li>
             <a
+              data-discover="true"
               href="/track-order"
             >
               Track order
@@ -115,6 +123,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/support"
             >
               Customer support
@@ -122,6 +131,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/support#faq"
             >
               FAQ
@@ -129,6 +139,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/shipping-returns"
             >
               Shipping & returns
@@ -136,6 +147,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/account"
             >
               My account
@@ -143,6 +155,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           </li>
           <li>
             <a
+              data-discover="true"
               href="/wishlist"
             >
               Wishlist
@@ -162,6 +175,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           <ul>
             <li>
               <a
+                data-discover="true"
                 href="/about"
               >
                 About FASTXHORIZON
@@ -169,6 +183,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
             </li>
             <li>
               <a
+                data-discover="true"
                 href="/owners"
               >
                 Owners & leadership
@@ -176,6 +191,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
             </li>
             <li>
               <a
+                data-discover="true"
                 href="/terms"
               >
                 Terms & conditions
@@ -183,6 +199,7 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
             </li>
             <li>
               <a
+                data-discover="true"
                 href="/privacy"
               >
                 Privacy policy
@@ -237,16 +254,19 @@ exports[`Footer snapshot matches the rendered markup 1`] = `
           aria-label="Policies"
         >
           <a
+            data-discover="true"
             href="/privacy"
           >
             Privacy
           </a>
           <a
+            data-discover="true"
             href="/terms"
           >
             Terms
           </a>
           <a
+            data-discover="true"
             href="/shipping-returns"
           >
             Shipping & returns

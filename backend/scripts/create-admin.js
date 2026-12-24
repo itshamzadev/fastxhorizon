@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const net = require('net');
 const readline = require('readline');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
@@ -16,10 +17,16 @@ function isPrivateIp(hostname) {
   return parts[0] === 10 || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168);
 }
 
+// IPv6 unique local addresses (fc00::/7). URL gives an IPv6 host in brackets.
+function isPrivateIpv6(hostname) {
+  const host = hostname.replace(/^\[|\]$/g, '');
+  return net.isIPv6(host) && /^f[cd]/i.test(host);
+}
+
 function isPrivateMongoHost(hostname, env) {
   const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
   if (!host || ['localhost', '127.0.0.1', '::1'].includes(host)) return false;
-  if (isPrivateIp(host) || host === '::' || host.startsWith('fc') || host.startsWith('fd')) return true;
+  if (isPrivateIp(host) || isPrivateIpv6(host)) return true;
   const allowlist = String(env.MONGO_PRIVATE_HOST_ALLOWLIST || '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean);
   if (allowlist.includes(host)) return true;
   return !host.includes('.') && env.PRODUCTION_MONGO_PRIVATE_NETWORK === 'true';

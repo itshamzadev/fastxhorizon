@@ -29,8 +29,8 @@ const sections = [
     ],
   },
   {
-    title: 'FASTXHORIZON Wallet',
-    text: ['Refunds and store credit can be added to your wallet. The balance is for paying orders on this website. It cannot be transferred to another customer.'],
+    title: 'FXH Wallet',
+    text: ['Refunds are added to your FXH Wallet. You can also top it up by bank or mobile wallet transfer; a top-up is added once our team has confirmed that the money arrived. The balance is for paying orders on this website. It is not paid out as cash and cannot be transferred to another customer.'],
   },
   {
     title: 'Returns and refunds',

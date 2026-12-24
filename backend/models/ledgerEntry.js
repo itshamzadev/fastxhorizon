@@ -51,13 +51,12 @@ LedgerEntrySchema.index({ merchantId: 1, bucket: 1 });
 LedgerEntrySchema.index({ merchantId: 1, createdAt: -1 });
 LedgerEntrySchema.index({ sellerOrderId: 1 });
 
-function immutable(next) { next(new Error('LEDGER_IMMUTABLE')); }
+function immutable() { throw new Error('LEDGER_IMMUTABLE'); }
 ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace', 'deleteOne', 'deleteMany', 'findOneAndDelete'].forEach((op) => {
   LedgerEntrySchema.pre(op, immutable);
 });
-LedgerEntrySchema.pre('save', function onlyInsert(next) {
-  if (!this.isNew) return next(new Error('LEDGER_IMMUTABLE'));
-  return next();
+LedgerEntrySchema.pre('save', function onlyInsert() {
+  if (!this.isNew) throw new Error('LEDGER_IMMUTABLE');
 });
 
 module.exports = mongoose.model('LedgerEntry', LedgerEntrySchema);

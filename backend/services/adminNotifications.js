@@ -4,20 +4,21 @@ const AdminDevice = require('../models/adminDevice');
 const AdminNotification = require('../models/adminNotification');
 const Outbox = require('../models/adminNotificationOutbox');
 
-let firebaseApp;
+let firebaseMessaging;
+/** FCM messaging, or null when notifications are off or Firebase cannot start. */
 function getFirebase() {
-  if (firebaseApp !== undefined) return firebaseApp;
-  firebaseApp = null;
-  if (process.env.FIREBASE_NOTIFICATIONS_ENABLED !== 'true') return firebaseApp;
+  if (firebaseMessaging !== undefined) return firebaseMessaging;
+  firebaseMessaging = null;
+  if (process.env.FIREBASE_NOTIFICATIONS_ENABLED !== 'true') return firebaseMessaging;
   try {
-    const admin = require('firebase-admin');
-    if (!admin.apps.length) {
-      const privateKey = String(process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n');
-      admin.initializeApp({ credential: admin.credential.cert({ projectId: process.env.FIREBASE_PROJECT_ID, clientEmail: process.env.FIREBASE_CLIENT_EMAIL, privateKey }) });
-    }
-    firebaseApp = admin;
+    // firebase-admin 14 has only the modular API (no admin.apps / admin.credential).
+    const { initializeApp, getApps, cert } = require('firebase-admin/app');
+    const { getMessaging } = require('firebase-admin/messaging');
+    const privateKey = String(process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+    const app = getApps()[0] || initializeApp({ credential: cert({ projectId: process.env.FIREBASE_PROJECT_ID, clientEmail: process.env.FIREBASE_CLIENT_EMAIL, privateKey }) });
+    firebaseMessaging = getMessaging(app);
   } catch (error) { console.error('FCM initialization unavailable:', error.message); }
-  return firebaseApp;
+  return firebaseMessaging;
 }
 
 function safeKey(value) { return crypto.createHash('sha256').update(String(value)).digest('hex'); }
@@ -32,7 +33,7 @@ async function processOutbox(id) {
     await Promise.all(adminIds.map((adminId) => AdminNotification.updateOne({ adminId, dedupeKey: `${entry.dedupeKey}:${adminId}` }, { $setOnInsert: { adminId, type: entry.type, title: entry.title, body: entry.body, orderId: entry.orderId, data: entry.data, dedupeKey: `${entry.dedupeKey}:${adminId}` } }, { upsert: true })));
     const fcm = getFirebase();
     if (fcm && devices.length) {
-      const result = await fcm.messaging().sendEachForMulticast({ tokens: devices.map((item) => item.fcmToken), notification: { title: entry.title, body: entry.body }, data: Object.fromEntries(Object.entries(entry.data || {}).map(([key, value]) => [key, String(value)])), android: { priority: 'high', notification: { channelId: 'orders-high' } } });
+      const result = await fcm.sendEachForMulticast({ tokens: devices.map((item) => item.fcmToken), notification: { title: entry.title, body: entry.body }, data: Object.fromEntries(Object.entries(entry.data || {}).map(([key, value]) => [key, String(value)])), android: { priority: 'high', notification: { channelId: 'orders-high' } } });
       const invalid = [];
       result.responses.forEach((response, index) => { if (!response.success && ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(response.error?.code)) invalid.push(devices[index]._id); });
       if (invalid.length) await AdminDevice.updateMany({ _id: { $in: invalid } }, { $set: { enabled: false } });

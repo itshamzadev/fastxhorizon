@@ -1,7 +1,11 @@
 const mongoose = require('mongoose');
 
 const schema = new mongoose.Schema({
-  orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
+  // 'order': proof for an order. 'wallet_topup': money sent to add to the
+  // customer's FXH Wallet; it has no order, and orderNumber holds its TU- number.
+  kind: { type: String, enum: ['order', 'wallet_topup'], default: 'order', index: true },
+  orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required() { return this.kind !== 'wallet_topup'; }, default: null, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
   orderNumber: { type: String, required: true, index: true },
   email: { type: String, required: true, lowercase: true, index: true },
   methodKey: { type: String, required: true },

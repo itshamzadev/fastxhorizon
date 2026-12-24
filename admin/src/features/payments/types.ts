@@ -49,7 +49,9 @@ export interface HistoryEntry { action: string; at: string; actor: string; admin
 
 export interface PaymentSubmission {
   _id: string
-  orderId: string
+  /** 'wallet_topup': money for the customer's FXH Wallet; orderNumber is its TU- number. */
+  kind?: 'order' | 'wallet_topup'
+  orderId: string | null
   orderNumber: string
   email: string
   methodKey: string
@@ -71,6 +73,7 @@ export interface PaymentSubmission {
 export interface SubmissionDetail {
   submission: PaymentSubmission
   order: { orderNumber: string; name: string; phone: string; email: string; total: number; paymentStatus: string; paymentLifecycle: string; createdAt: string } | null
+  customer?: { name: string; email: string; phone: string } | null
   attempts: Array<{ _id: string; state: SubmissionState; attempt?: number; createdAt: string; rejectionReason?: string; methodKey: string }>
 }
 

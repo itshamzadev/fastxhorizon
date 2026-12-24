@@ -188,9 +188,11 @@ async function paymentDecided(submission, order, state) {
   });
 }
 
+const refundMethodName = (method) => (method === 'WALLET' ? 'FXH Wallet' : method === 'PAYMENT_REVERSAL' ? 'Payment reversal' : 'Manual repayment');
+
 async function refundInitiated(refund, order) {
   return guard('refundInitiated', async () => {
-    const vars = { customerName: firstName(order.name), orderNumber: order.orderNumber, amount: refund.amount, currency: refund.currency || 'PKR', methodName: refund.method === 'PAYMENT_REVERSAL' ? 'Payment reversal' : 'Manual repayment', viewUrl: orderViewUrl(order) };
+    const vars = { customerName: firstName(order.name), orderNumber: order.orderNumber, amount: refund.amount, currency: refund.currency || 'PKR', methodName: refundMethodName(refund.method), viewUrl: orderViewUrl(order) };
     await safeEnqueue({ templateId: 'refund.initiated', to: order.email, eventAt: refund.initiatedAt || new Date(), idempotencyKey: `refund:${refund._id}:initiated`, related: related(order, { refundId: refund._id }), vars });
     await notifyInternal({ eventKey: 'internal.refund_requested', group: 'payments', dedupeKey: `refund:${refund._id}:initiated`, tone: 'warning', title: `Refund started — #${order.orderNumber}`, summary: `A refund of ${money(refund.amount, refund.currency || 'PKR')} was started. Mark it completed only after the repayment has actually been made.`, rows: [['Order', `#${order.orderNumber}`], ['Amount', money(refund.amount, refund.currency || 'PKR')], ['Reason', refund.reason]], link: adminUrl(`/dashboard/orders/${order._id}`) });
   });
@@ -198,7 +200,7 @@ async function refundInitiated(refund, order) {
 
 async function refundCompleted(refund, order) {
   return guard('refundCompleted', async () => {
-    const vars = { customerName: firstName(order.name), orderNumber: order.orderNumber, amount: refund.amount, currency: refund.currency || 'PKR', methodName: refund.method === 'PAYMENT_REVERSAL' ? 'Payment reversal' : 'Manual repayment', refundReference: refund.reference ? `••••${String(refund.reference).slice(-4)}` : '', viewUrl: orderViewUrl(order) };
+    const vars = { customerName: firstName(order.name), orderNumber: order.orderNumber, amount: refund.amount, currency: refund.currency || 'PKR', methodName: refundMethodName(refund.method), refundReference: refund.method === 'WALLET' ? '' : refund.reference ? `••••${String(refund.reference).slice(-4)}` : '', viewUrl: orderViewUrl(order) };
     await safeEnqueue({ templateId: 'refund.completed', to: order.email, eventAt: refund.completedAt || new Date(), idempotencyKey: `refund:${refund._id}:completed`, related: related(order, { refundId: refund._id }), vars });
     const { issueCreditNote, formatDate } = require('./invoices');
     const { invoice } = await issueCreditNote(order, refund);
