@@ -5,8 +5,9 @@ production admin panel. Written 24 Dec 2026.
 =====================================================================
 
 STATUS IN ONE SENTENCE
-  The code is implemented, tested and pushed to a feature branch. It is NOT
-  merged, NOT deployed and NOT activated in production. Seller email stays
+  The code is implemented, tested and pushed to main (on the owner's
+  instruction, without a pull request). It is NOT activated in production,
+  and it is deployed only if Coolify auto-deploys main. Seller email stays
   OFF until every step marked REQUIRED below is completed and a Super Admin
   activates it in the admin panel.
 
@@ -23,26 +24,29 @@ RULES FOR WHOEVER CARRIES THIS OUT
   - Do not edit the production database by hand. No migration is needed.
 
 ---------------------------------------------------------------------
-1. BRANCH, COMMITS, PULL REQUEST
+1. BRANCH AND COMMITS
 ---------------------------------------------------------------------
   Repository : itshamzadev/fastxhorizon
-  Branch     : feature/seller-email-automation   (base: main)
+  Branch     : main (fast-forwarded from feature/seller-email-automation,
+               no force push; the feature branch is also on GitHub)
   Commits on top of the earlier feature/fxh-admin-app work:
     edf9f0e41168167e479df94c16c1761fab62e662
         Security fixes, dependency upgrades and the FXH Wallet
     92011a527a3193595f5867fc2d7bbe6833149784
         Seller email automation (off by default)   <- the implementation
-    (one more commit adds this setup.txt and mail-setup.txt)
+    5a10790ecae7361ebff9e5d2af009d001810b51b
+        setup.txt, mail-setup.txt, seller filter in Email History
+    (plus a final commit that updates this file for main)
 
-  IMPORTANT: feature/fxh-admin-app was never pushed before. This branch
-  therefore also contains its 18 earlier commits (marketplace rules, seller
-  agreements 1.0, customer wallet, fake-product reports, store chat, approved
-  seller products). Merging this PR deploys all of that too. Review it as one
-  release.
+  IMPORTANT: feature/fxh-admin-app was never pushed before. main therefore
+  also received its 18 earlier commits (marketplace rules, seller agreements
+  1.0, customer wallet, fake-product reports, store chat, approved seller
+  products). Deploying main deploys all of that too. Treat it as one release.
 
-  Merge only after a human reviews and approves the pull request. Merging to
-  main may trigger an automatic Coolify deployment if auto-deploy is enabled
-  for main: check that BEFORE merging (see section 6).
+  If Coolify auto-deploy is enabled for main, the push itself started a
+  deployment. Check the Coolify deployment logs and health (section 6 e-g).
+  To undo: redeploy the previous successful deployment in Coolify, or revert
+  on main (git revert, never force push).
 
 ---------------------------------------------------------------------
 2. WHAT WAS IMPLEMENTED
@@ -204,12 +208,12 @@ RULES FOR WHOEVER CARRIES THIS OUT
                             commits; no seller email change)
 
   Deployment order:
-    a. Make sure Coolify auto-deploy on "main" is understood. If it is on,
-       merging deploys immediately. Merge only when ready to deploy.
+    a. The code is already on main. If Coolify auto-deploy on main is on,
+       it was deployed when pushed: go straight to step e and check health.
     b. Take a MongoDB backup (recommended: this release also upgrades
        mongoose/mongodb driver and adds indexes).
     c. Set EMAIL_SELLERS_FROM on the backend application (section 5).
-    d. Merge the approved pull request into main (or deploy the branch).
+    d. (Done) Code is on main.
     e. Redeploy the backend. Wait for health:
          GET https://api.fastxhorizon.com/health -> ok
        Check the logs: no startup errors. Index builds happen
@@ -413,7 +417,8 @@ RULES FOR WHOEVER CARRIES THIS OUT
 14. REQUIRED vs OPTIONAL
 ---------------------------------------------------------------------
   REQUIRED before seller email can send:
-    [ ] PR reviewed, approved and merged (or branch deployed)
+    [x] Code pushed to main
+    [ ] main deployed on Coolify and healthy
     [ ] MongoDB backup taken
     [ ] sellers@fastxhorizon.com created in Google Workspace and allowed by
         the SMTP relay
@@ -468,7 +473,7 @@ RULES FOR WHOEVER CARRIES THIS OUT
   [x] Recipient isolation (owner's account email; re-checked before send)
   [x] Tests for templates, triggers, isolation, authorization, idempotency,
       cutoff, retry and regression; all suites pass
-  [x] Branch feature/seller-email-automation pushed; pull request prepared
+  [x] Pushed to main (fast-forward, no force push)
 
   Production activation: NOT done. It needs sections 6 to 11 completed and
   verified.
