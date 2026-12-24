@@ -18,7 +18,7 @@ const mongoose = require('mongoose');
  */
 const STATUSES = ['queued', 'scheduled', 'processing', 'smtp_accepted', 'retry_scheduled', 'uncertain', 'failed', 'bounced', 'suppressed', 'cancelled'];
 const TERMINAL = ['smtp_accepted', 'failed', 'bounced', 'suppressed', 'cancelled'];
-const CATEGORIES = ['security', 'account', 'payment', 'order', 'billing', 'support', 'internal', 'report', 'marketing', 'system', 'test'];
+const CATEGORIES = ['security', 'account', 'payment', 'order', 'billing', 'support', 'internal', 'report', 'marketing', 'system', 'test', 'seller'];
 
 const historySchema = new mongoose.Schema({
   at: { type: Date, default: Date.now },
@@ -72,6 +72,9 @@ const schema = new mongoose.Schema({
     messageId: { type: mongoose.Schema.Types.ObjectId, default: null },
     campaignId: { type: mongoose.Schema.Types.ObjectId, default: null },
     subscriberId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    // Seller email: the store owner the email belongs to, and the store.
+    sellerUserId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    merchantId: { type: mongoose.Schema.Types.ObjectId, default: null },
   },
   // Environment + database that created the job. A worker never sends jobs
   // created elsewhere (e.g. production jobs inside a restored local copy).

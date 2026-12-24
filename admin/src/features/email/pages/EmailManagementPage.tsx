@@ -9,6 +9,7 @@ import { AutomationsTab, TemplatesTab } from '../components/ContentTabs'
 import { JobsTab } from '../components/JobsTab'
 import { CampaignsTab } from '../components/CampaignsTab'
 import { InternalTab, ReportsTab, SettingsTab } from '../components/OperationsTabs'
+import { SellerEmailsTab } from '../components/SellerEmailsTab'
 import '../email.css'
 
 const TABS = [
@@ -23,6 +24,7 @@ const TABS = [
   { value: 'campaigns', label: 'Marketing Campaigns' },
   { value: 'reports', label: 'Scheduled Reports' },
   { value: 'internal', label: 'Internal Notifications' },
+  { value: 'sellers', label: 'Seller Emails' },
   { value: 'settings', label: 'Settings & Security' },
 ] as const
 
@@ -40,7 +42,7 @@ export function EmailManagementPage() {
     <div className="email-page">
       <PageHeader
         title="Email Management"
-        description="Google Workspace email: senders, automations, templates, queue, campaigns, reports and security."
+        description="Google Workspace email: senders, automations, templates, queue, campaigns, reports, seller emails and security."
         actions={<Button variant="secondary" iconLeft={<RefreshCw size={14} aria-hidden="true" />} onClick={() => void queryClient.invalidateQueries({ queryKey: ['email-management'] })}>Refresh</Button>}
       />
       <Tabs label="Email Management sections" items={TABS} value={tab} onChange={setTab} className="email-tabs" />
@@ -56,6 +58,7 @@ export function EmailManagementPage() {
         {tab === 'campaigns' && <CampaignsTab />}
         {tab === 'reports' && <ReportsTab />}
         {tab === 'internal' && <InternalTab />}
+        {tab === 'sellers' && <SellerEmailsTab onOpenTemplates={() => setTab('templates')} />}
         {tab === 'settings' && <SettingsTab />}
       </div>
     </div>

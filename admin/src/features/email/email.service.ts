@@ -228,6 +228,42 @@ export interface SettingsInfo {
   safety: { environment: string; origin: string; transportMode: string; devAllowlistCount: number; testRecipientsRule: string; payloadKeyConfigured: boolean; adminAllowList: boolean }
 }
 
+export interface SellerEmailInfo {
+  active: boolean
+  effective: boolean
+  globalActive: boolean
+  activatedAt: string | null
+  activatedBy: string
+  activationCutoffAt: string | null
+  deactivatedAt: string | null
+  deactivatedBy: string
+  deactivationReason: string
+  sender: {
+    key: 'sellers'
+    label: string
+    name: string
+    address: string
+    source: 'dedicated' | 'fallback' | 'none'
+    fallbackKey: string
+    envKey: string
+    fallbackEnvKey: string
+    purpose: string
+    configured: boolean
+    problems: string[]
+    verified: boolean
+    ready: boolean
+    requiresVerification: boolean
+    verification: { testedAt: string | null; testJobId: string | null; testedAddress: string; testRecipient: string; confirmedAt: string | null; confirmedBy: string }
+    testJob: { status: JobStatus; acceptedAt: string | null; failureReason: string } | null
+  }
+  replyTo: string
+  checklist: Checklist
+  automations: Array<{ key: string; label: string; group: string; groupLabel: string; enabled: boolean; templateId: string }>
+  last24h: Record<string, number>
+  environmentKeys: string[]
+  note: string
+}
+
 export interface Suppression { id: string; email: string; reason: string; scope: string; source: string; detail: string; createdAt: string }
 export interface AuditEntry { id: string; action: string; success: boolean; email: string; ip: string; createdAt: string; metadata: Record<string, unknown> }
 
@@ -287,6 +323,11 @@ export const emailService = {
   activate: (body: Confirmation & { confirm: string }) => post<{ active: boolean; activationCutoffAt: string }>('/settings/activate', body),
   deactivate: async (reason: string, cancelPending: boolean) => (await apiClient.post<{ data: { active: boolean; cancelledPending: number }; message: string }>(`${BASE}/settings/deactivate`, { reason, cancelPending }, ACTION)),
   saveSettings: (body: Confirmation & { rateLimits?: Partial<SettingsInfo['rateLimits']>; retentionDays?: number }) => put<{ saved: string[] }>('/settings', body),
+
+  sellerEmails: () => get<SellerEmailInfo>('/seller'),
+  activateSellerEmails: (body: Confirmation & { confirm: string }) => post<{ active: boolean; activationCutoffAt: string }>('/seller/activate', body),
+  deactivateSellerEmails: async (reason: string, cancelPending: boolean) => (await apiClient.post<{ data: { active: boolean; cancelledPending: number }; message: string }>(`${BASE}/seller/deactivate`, { reason, cancelPending }, ACTION)),
+  testSellerTemplate: (id: string, to: string) => post<{ emailJobId: string; status: string; to: string; from: string }>(`/seller/templates/${encodeURIComponent(id)}/test`, { to }),
 
   suppressions: async (search = '', page = 1) => (await apiClient.get<{ data: Suppression[]; meta: { page: number; total: number } }>(`${BASE}/suppressions`, { query: { search, page } })),
   addSuppression: (email: string, scope: 'marketing' | 'all', detail: string) => post<Suppression>('/suppressions', { email, scope, detail }),

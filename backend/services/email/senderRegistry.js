@@ -49,11 +49,58 @@ function identities() {
   });
 }
 
+/**
+ * Seller sender (sellers@). Deliberately NOT one of the eight identities
+ * above: it never counts toward the global activation checklist, so adding it
+ * cannot interrupt existing production email. It is usable only when
+ *   - EMAIL_SELLERS_FROM is set to a valid company address, or
+ *   - EMAIL_SELLERS_FALLBACK_IDENTITY explicitly names one of the eight
+ *     existing (already verified) identities to send seller email from.
+ * Without either, seller email has no sender and stays disabled.
+ */
+const SELLER_IDENTITY = { key: 'sellers', label: 'Seller communication', envKey: 'EMAIL_SELLERS_FROM', fallbackEnvKey: 'EMAIL_SELLERS_FALLBACK_IDENTITY', name: 'FASTXHORIZON Sellers', mode: 'automated', purpose: 'Seller account, product, order, settlement, withdrawal and support notifications for marketplace sellers.' };
+const SELLER_FALLBACK_ALLOWED = ['general', 'notifications', 'system'];
+
+function sellerIdentity() {
+  const dedicated = env(SELLER_IDENTITY.envKey).toLowerCase();
+  const fallbackKey = env(SELLER_IDENTITY.fallbackEnvKey).toLowerCase();
+  const problems = [];
+  let address = '';
+  let source = 'none';
+  let name = env('EMAIL_SELLERS_FROM_NAME', SELLER_IDENTITY.name);
+  if (dedicated) {
+    address = dedicated;
+    source = 'dedicated';
+    if (!EMAIL_PATTERN.test(address)) problems.push('EMAIL_SELLERS_FROM is not a valid email address.');
+    else if (!address.endsWith(`@${allowedSenderDomain()}`)) problems.push(`EMAIL_SELLERS_FROM must belong to ${allowedSenderDomain()}.`);
+  } else if (fallbackKey) {
+    source = 'fallback';
+    const base = IDENTITIES.find((item) => item.key === fallbackKey);
+    if (!base || !SELLER_FALLBACK_ALLOWED.includes(fallbackKey)) problems.push(`EMAIL_SELLERS_FALLBACK_IDENTITY must be one of: ${SELLER_FALLBACK_ALLOWED.join(', ')}.`);
+    else {
+      address = addressFor(base);
+      if (!EMAIL_PATTERN.test(address) || !address.endsWith(`@${allowedSenderDomain()}`)) problems.push(`The fallback identity ${fallbackKey} has an invalid address.`);
+    }
+  } else {
+    problems.push('Seller sender not configured: set EMAIL_SELLERS_FROM (for example sellers@fastxhorizon.com) after creating it in Google Workspace.');
+  }
+  return {
+    key: SELLER_IDENTITY.key, label: SELLER_IDENTITY.label, name, address, mode: SELLER_IDENTITY.mode, purpose: SELLER_IDENTITY.purpose,
+    manualAllowed: false, envKey: SELLER_IDENTITY.envKey, fallbackEnvKey: SELLER_IDENTITY.fallbackEnvKey, fallbackKey: source === 'fallback' ? fallbackKey : '',
+    source, configured: source !== 'none' && !problems.length, optional: true, problems,
+  };
+}
+
 function getIdentity(key) {
-  const identity = identities().find((item) => item.key === key);
+  const identity = key === SELLER_IDENTITY.key ? sellerIdentity() : identities().find((item) => item.key === key);
   if (!identity) throw new SenderPolicyError(`Unknown sender identity "${key}".`);
   if (identity.problems.length) throw new SenderPolicyError(`Sender ${identity.address} is misconfigured: ${identity.problems.join(' ')}`);
   return identity;
+}
+
+/** Like getIdentity, but returns null instead of throwing (admin views). */
+function findIdentity(key) {
+  try { return getIdentity(key); } catch { return null; }
 }
 
 /**
@@ -76,4 +123,4 @@ function formatFrom(identity) {
   return { name, address: identity.address };
 }
 
-module.exports = { IDENTITIES, EMAIL_PATTERN, SenderPolicyError, identities, getIdentity, resolveSender, manualSender, replyToAddress, formatFrom };
+module.exports = { IDENTITIES, SELLER_IDENTITY, SELLER_FALLBACK_ALLOWED, EMAIL_PATTERN, SenderPolicyError, identities, sellerIdentity, getIdentity, findIdentity, resolveSender, manualSender, replyToAddress, formatFrom };

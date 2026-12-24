@@ -8,6 +8,7 @@
 .email-actions--end { justify-content: flex-end; margin-top: 0; }
 .email-actions--between { justify-content: space-between; }
 .email-muted { color: var(--color-text-muted, #6b6b6b); font-size: 0.85rem; margin: 2px 0 0; }
+.email-subheading { font-size: 0.95rem; font-weight: 600; margin: 12px 0 4px; }
 .email-error { color: var(--color-destructive, #b42318); font-size: 0.85rem; }
 .email-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; word-break: break-word; }
 .email-kv { display: grid; gap: 6px; margin: 0; }

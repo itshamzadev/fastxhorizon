@@ -108,6 +108,7 @@ async function recordDeliveredEarnings(sellerOrderId, { now = new Date() } = {})
     for (const log of line.refundLog || []) entries.push(...refundEntries({ ...order, releasedAt: null }, line, log, rules));
   }
   const recorded = await post(entries);
+  if (recorded) void require('../email/sellerEvents').earningsRecorded(order._id);
   return { recorded, holdUntil: order.holdUntil };
 }
 
@@ -135,6 +136,7 @@ async function releaseDueEarnings({ now = new Date(), limit = 200 } = {}) {
     // eslint-disable-next-line no-await-in-loop
     const result = await SellerOrder.updateOne({ _id: order._id, releasedAt: null }, { $set: { releasedAt: now } });
     released += result.modifiedCount;
+    if (result.modifiedCount && pending > 0) void require('../email/sellerEvents').earningsReleased(order, pending, now);
   }
   return { released };
 }

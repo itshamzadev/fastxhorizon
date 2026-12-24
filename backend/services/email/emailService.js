@@ -10,6 +10,8 @@
  *   - the event's automation must be enabled
  *   - events that happened before the activation cutoff are never emailed
  *     (no historical floods)
+ *   - seller emails also need the separate seller activation, its cutoff
+ *     and a verified seller sender (see sellerGate.js)
  *   - one email per idempotency key (unique index)
  *   - the sender comes from the template, never from the caller
  *   - secrets are sealed (encrypted) and never stored in readable form
@@ -23,9 +25,10 @@ const { resolveSender, replyToAddress, EMAIL_PATTERN } = require('./senderRegist
 const { isAutomationEnabled } = require('./automations');
 const { getSettings } = require('./settingsStore');
 const { seal } = require('./secureVars');
+const { sellerBlockReason } = require('./sellerGate');
 
-const PRIORITY = { security: 1, test: 1, payment: 2, billing: 2, account: 3, order: 3, support: 4, internal: 4, system: 4, report: 5, marketing: 6 };
-const DEFAULT_EXPIRY_HOURS = { security: 24, test: 2, payment: 72, billing: 168, account: 72, order: 72, support: 72, internal: 24, system: 24, report: 48, marketing: 168 };
+const PRIORITY = { security: 1, test: 1, payment: 2, billing: 2, account: 3, order: 3, support: 4, seller: 4, internal: 4, system: 4, report: 5, marketing: 6 };
+const DEFAULT_EXPIRY_HOURS = { security: 24, test: 2, payment: 72, billing: 168, account: 72, order: 72, support: 72, seller: 72, internal: 24, system: 24, report: 48, marketing: 168 };
 
 let kick = () => {};
 function setWorkerKick(fn) { kick = typeof fn === 'function' ? fn : () => {}; }
@@ -75,6 +78,11 @@ async function enqueueEmail({
     if (!settings.active) return { status: 'skipped', reason: 'email_system_inactive' };
     if (eventKey && !isAutomationEnabled(settings, eventKey)) return { status: 'skipped', reason: 'automation_disabled' };
     if (settings.activationCutoffAt && new Date(eventAt) < settings.activationCutoffAt) return { status: 'skipped', reason: 'before_activation' };
+    // Seller email has its own switch, cutoff and sender verification.
+    if (template.category === 'seller') {
+      const blocked = sellerBlockReason(settings, eventAt);
+      if (blocked) return { status: 'skipped', reason: blocked };
+    }
   }
 
   const recipient = cleanRecipient(to);

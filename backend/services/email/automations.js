@@ -60,6 +60,43 @@ const AUTOMATIONS = [
   { key: 'internal.system', group: 'internal', label: 'Failed background jobs and email delivery problems', defaultEnabled: true },
   { key: 'internal.security', group: 'internal', label: 'Security incidents and suspicious admin activity', defaultEnabled: true },
 
+  // Seller email automation. All default OFF: they also need the separate
+  // seller activation (Email Management → Seller Emails) and a verified
+  // seller sender. Each goes only to the store owner's own account email.
+  { key: 'seller.application_received', group: 'seller_account', label: 'Seller application received', defaultEnabled: false, seller: true },
+  { key: 'seller.application_under_review', group: 'seller_account', label: 'Seller application under review', defaultEnabled: false, seller: true },
+  { key: 'seller.documents_required', group: 'seller_account', label: 'Additional documents or corrections required', defaultEnabled: false, seller: true },
+  { key: 'seller.application_approved', group: 'seller_account', label: 'Seller application approved', defaultEnabled: false, seller: true },
+  { key: 'seller.application_rejected', group: 'seller_account', label: 'Seller application not approved', defaultEnabled: false, seller: true },
+  { key: 'seller.verification_completed', group: 'seller_account', label: 'Payout account verification completed', defaultEnabled: false, seller: true },
+  { key: 'seller.store_activated', group: 'seller_account', label: 'Store activated', defaultEnabled: false, seller: true },
+  { key: 'seller.store_suspended', group: 'seller_account', label: 'Store suspended, restricted or closed', defaultEnabled: false, seller: true },
+  { key: 'seller.store_reactivated', group: 'seller_account', label: 'Store reactivated', defaultEnabled: false, seller: true },
+  { key: 'seller.product_submitted', group: 'seller_products', label: 'Product submitted for review', defaultEnabled: false, seller: true },
+  { key: 'seller.product_approved', group: 'seller_products', label: 'Product (or product changes) approved', defaultEnabled: false, seller: true },
+  { key: 'seller.product_rejected', group: 'seller_products', label: 'Product (or product changes) rejected', defaultEnabled: false, seller: true },
+  { key: 'seller.product_revision_required', group: 'seller_products', label: 'Product revision required', defaultEnabled: false, seller: true },
+  { key: 'seller.product_published', group: 'seller_products', label: 'Product published (live in the store)', defaultEnabled: false, seller: true },
+  { key: 'seller.order_new', group: 'seller_orders', label: 'New order ready to prepare', defaultEnabled: false, seller: true },
+  { key: 'seller.order_cancelled', group: 'seller_orders', label: 'Order cancelled', defaultEnabled: false, seller: true },
+  { key: 'seller.order_return', group: 'seller_orders', label: 'Return requested or decided', defaultEnabled: false, seller: true },
+  { key: 'seller.order_fulfilment', group: 'seller_orders', label: 'Fulfilment update recorded by FASTXHORIZON', defaultEnabled: false, seller: true },
+  { key: 'seller.order_delivery', group: 'seller_orders', label: 'Delivery update (delivered / delivery failed)', defaultEnabled: false, seller: true },
+  { key: 'seller.commission', group: 'seller_finance', label: 'Commission reversed on a refund', defaultEnabled: false, seller: true },
+  { key: 'seller.settlement_pending', group: 'seller_finance', label: 'Earnings recorded and on hold (with commission)', defaultEnabled: false, seller: true },
+  { key: 'seller.settlement_released', group: 'seller_finance', label: 'Earnings released — now available to withdraw', defaultEnabled: false, seller: true },
+  { key: 'seller.withdrawal_requested', group: 'seller_finance', label: 'Withdrawal requested', defaultEnabled: false, seller: true },
+  { key: 'seller.withdrawal_approved', group: 'seller_finance', label: 'Withdrawal approved', defaultEnabled: false, seller: true },
+  { key: 'seller.withdrawal_rejected', group: 'seller_finance', label: 'Withdrawal rejected', defaultEnabled: false, seller: true },
+  { key: 'seller.withdrawal_completed', group: 'seller_finance', label: 'Withdrawal paid (completed)', defaultEnabled: false, seller: true },
+  { key: 'seller.withdrawal_failed', group: 'seller_finance', label: 'Withdrawal failed or bank payment returned', defaultEnabled: false, seller: true },
+  { key: 'seller.ticket_received', group: 'seller_support', label: 'Seller support ticket received', defaultEnabled: false, seller: true },
+  { key: 'seller.ticket_replied', group: 'seller_support', label: 'Seller support replied', defaultEnabled: false, seller: true },
+  { key: 'seller.ticket_resolved', group: 'seller_support', label: 'Seller support ticket resolved or closed', defaultEnabled: false, seller: true },
+  { key: 'seller.ticket_reopened', group: 'seller_support', label: 'Seller support ticket reopened', defaultEnabled: false, seller: true },
+  { key: 'seller.agreement_updated', group: 'seller_account', label: 'Seller agreement or policy updated (new version)', defaultEnabled: false, seller: true },
+  { key: 'seller.security_alert', group: 'seller_account', label: 'Seller security alert (payout bank account change)', defaultEnabled: false, seller: true },
+
   // Reports (schedules are configured separately)
   { key: 'report.daily', group: 'reports', label: 'Daily sales report', defaultEnabled: true },
   { key: 'report.weekly', group: 'reports', label: 'Weekly business report', defaultEnabled: true },
@@ -69,9 +106,12 @@ const AUTOMATIONS = [
 const GROUPS = {
   account: 'Welcome & account', security: 'Account security (essential)', orders: 'Order notifications', payments: 'Payment notifications',
   billing: 'Invoices & billing', support: 'Support acknowledgements', marketing: 'Marketing', internal: 'Internal notifications', reports: 'Internal reports',
+  seller_account: 'Seller account & store', seller_products: 'Seller products', seller_orders: 'Seller orders', seller_finance: 'Seller money & withdrawals', seller_support: 'Seller support',
 };
 
 const byKey = new Map(AUTOMATIONS.map((item) => [item.key, item]));
+
+const SELLER_AUTOMATIONS = AUTOMATIONS.filter((item) => item.seller);
 
 function getAutomation(key) {
   return byKey.get(key) || null;
@@ -90,4 +130,4 @@ function isAutomationEnabled(settings, key) {
   return typeof stored === 'boolean' ? stored : definition.defaultEnabled;
 }
 
-module.exports = { AUTOMATIONS, GROUPS, getAutomation, isAutomationEnabled, storageKey };
+module.exports = { AUTOMATIONS, SELLER_AUTOMATIONS, GROUPS, getAutomation, isAutomationEnabled, storageKey };

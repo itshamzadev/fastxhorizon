@@ -28,6 +28,7 @@ const { resolveSender, formatFrom } = require('../senderRegistry');
 const { getSettings } = require('../settingsStore');
 const { unseal } = require('../secureVars');
 const { originTag, setWorkerKick, loadOverride } = require('../emailService');
+const { sellerSendingAllowed } = require('../sellerGate');
 
 const WORKER_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(3).toString('hex')}`;
 const LEASE_MS = 3 * 60_000;
@@ -151,6 +152,9 @@ async function claimFilter(settings) {
   }
   if (settings.marketingPaused || await sentSince(3_600_000, 'marketing') >= (limits.marketingPerHour || 200)) excluded.push('marketing');
   if (excluded.length) filter.category = { $nin: excluded };
+  // Seller email waits (stays queued until it expires) while seller email is
+  // off or its sender is not verified; admin test emails may still leave.
+  if (!sellerSendingAllowed(settings)) filter.$nor = [{ category: 'seller', isTest: { $ne: true } }];
   return filter;
 }
 
@@ -179,6 +183,29 @@ async function preSendCheck(job) {
     if (!subscriber || subscriber.status !== 'confirmed' || subscriber.email !== job.to) return { status: 'suppressed', reason: 'Subscriber is no longer confirmed.' };
     if (!campaign || ['cancelled', 'failed'].includes(campaign.status)) return { status: 'cancelled', reason: 'Campaign was cancelled.' };
     if (campaign.status === 'paused') return { status: 'hold', reason: 'Campaign paused.' };
+  }
+  if (job.category === 'seller' && !job.isTest) return sellerRecipientCheck(job);
+  return null;
+}
+
+/**
+ * Recipient isolation for seller email, re-checked right before sending: the
+ * job must still go to the current account email of the store owner it was
+ * created for, and that user must still own the store. Otherwise it is
+ * cancelled, never redirected.
+ */
+async function sellerRecipientCheck(job) {
+  const settings = await getSettings();
+  if (!sellerSendingAllowed(settings)) return { status: 'hold', reason: 'Seller email is switched off or its sender is not verified.' };
+  const userId = job.related?.sellerUserId;
+  if (!userId) return { status: 'cancelled', reason: 'Seller email without a seller account; not sent.' };
+  const User = require('../../../models/user');
+  const user = await User.findById(userId).select('email').lean();
+  if (!user || String(user.email || '').trim().toLowerCase() !== job.to) return { status: 'cancelled', reason: 'The seller account email changed or the account was removed; not sent.' };
+  if (job.related?.merchantId) {
+    const Merchant = require('../../../models/merchant');
+    const merchant = await Merchant.findById(job.related.merchantId).select('ownerUserId kind').lean();
+    if (!merchant || merchant.kind !== 'third_party' || String(merchant.ownerUserId) !== String(userId)) return { status: 'cancelled', reason: 'The store no longer belongs to this seller account; not sent.' };
   }
   return null;
 }

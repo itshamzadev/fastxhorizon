@@ -212,3 +212,68 @@ and redeploy. Queued jobs stay in the database and are not sent.
   injection, sealing, signed links, SMTP classification, schedules, CSV, invoices.
 - `EMAIL_TEST_MONGO_URI=mongodb://127.0.0.1:27017/fastxhorizon_email_test npx jest emailQueue`
   — full queue + admin API against an isolated database with a fake transport.
+- `cd backend && npm test -- sellerEmail.spec` — seller templates, seller sender identity, seller gate.
+- `SELLER_EMAIL_TEST_MONGO_URI=mongodb://127.0.0.1:27017/fastxhorizon_selleremail_test npm test -- sellerEmail.integration`
+  — seller activation, authorization, cutoff, idempotency, recipient isolation, retries, emergency stop.
+
+## 10. Seller emails (marketplace sellers)
+
+Seller email is a separate, independently switched part of the same system
+(same queue, worker, transport, templates, audit log, rate limits and retries).
+Everything is **off by default**.
+
+- **Sender**: `EMAIL_SELLERS_FROM` (planned: `sellers@fastxhorizon.com`), display
+  name `EMAIL_SELLERS_FROM_NAME` (default "FASTXHORIZON Sellers"), Reply-To
+  `info@`. It is not one of the eight identities and never appears in the global
+  activation checklist, so configuring it cannot interrupt existing email.
+  Optional, only if explicitly set: `EMAIL_SELLERS_FALLBACK_IDENTITY` =
+  `general` | `notifications` | `system` sends seller email from that existing
+  identity until sellers@ exists. Without either variable seller email has no
+  sender and cannot be activated.
+- **Verification**: on a real transport the exact seller address must be
+  test-delivered and confirmed (Email Management → Seller Emails → Send sender
+  test → Confirm delivery). If the address changes, a new confirmation is needed.
+  A fallback counts as verified when that identity was already confirmed.
+- **Activation**: Email Management → Seller Emails → Activate seller emails
+  (password + authenticator, type `ACTIVATE SELLER EMAILS`). Needs the global
+  system active. Sets a separate seller cutoff to "now": seller events before it
+  are never emailed (no backfill). "Stop seller emails" (no password) stops only
+  seller email and can cancel waiting seller emails.
+- **Per-event switches**: 33 events in five groups (account & store, products,
+  orders, money & withdrawals, support), each off by default. Previews, subject/
+  intro customisation (Templates tab) and test sends with sample data to
+  authorised company addresses.
+- **Recipients**: always the current account email of the user who owns the
+  store (or the applicant) — never the store's public contact email, never a
+  customer. The worker re-checks ownership and the address right before sending
+  and cancels (never redirects) if either changed.
+- **Data**: no customer names, phones or addresses; bank data only masked; bank
+  references shown as the last four characters; support replies are not copied
+  into email (the seller reads them in the dashboard).
+- **Events and triggers** (queued only after the business write succeeded; one
+  idempotency key per real event):
+
+  | Event | Trigger |
+  |---|---|
+  | application received | seller submits / resubmits the application |
+  | under review / documents required / approved / rejected | admin application decision |
+  | documents required | admin rejects a document or asks for a replacement; payout bank account rejected |
+  | verification completed | admin verifies the payout bank account |
+  | store activated | Super Admin opens a store directly; pending store set active |
+  | store suspended (restricted/closed) / reactivated | admin store status change |
+  | product submitted | seller submits a product for review |
+  | product approved / rejected / revision required / published | admin product decision (incl. revision approve/reject) |
+  | new order | COD sub-order created, or paid sub-order confirmed after payment verification |
+  | order cancelled / fulfilment / delivery / return | admin or system sub-order status change (a seller's own changes are not emailed) |
+  | order return | customer return request; admin return decision |
+  | commission | refund recorded on a sub-order line (commission reversed) |
+  | settlement pending | earnings recorded after delivery (sales, commission, net, hold date) |
+  | settlement released | hold period over, earnings moved to available |
+  | withdrawal requested / approved / rejected / completed / failed | seller request; admin withdrawal actions (failed includes "bank payment returned") |
+  | ticket received / replied / resolved / reopened | seller creates a ticket; admin reply (resolved/closed); seller reply on a resolved ticket |
+  | agreement updated | Super Admin saves a marketplace policy with a new version (one email per store and version) |
+  | security alert | a new payout bank account is submitted for the store |
+
+- **Schema**: additive only, no migration — `EmailSettings.seller*` fields
+  (default off), `EmailSettings.senderVerification.*.address`, `EmailJob.category`
+  value `seller`, `EmailJob.related.sellerUserId/merchantId`.

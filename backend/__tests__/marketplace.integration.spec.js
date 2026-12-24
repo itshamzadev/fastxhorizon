@@ -941,6 +941,78 @@ run('Marketplace (isolated database)', () => {
       expect(JSON.stringify(seen)).not.toContain('super_admin');
     }, 60_000);
 
+    test('seller emails: real events queue one email each, only to the store owner, only after activation', async () => {
+      const EmailJob = require('../models/emailJob');
+      const EmailSettings = require('../models/emailSettings');
+      const { SELLER_AUTOMATIONS, storageKey } = require('../services/email/automations');
+      const { invalidateSettings } = require('../services/email/settingsStore');
+      // Everything above ran with seller email off: nothing was queued, and
+      // activating now must not backfill any of it.
+      expect(await EmailJob.countDocuments({ category: 'seller' })).toBe(0);
+      const savedSender = process.env.EMAIL_SELLERS_FROM;
+      process.env.EMAIL_SELLERS_FROM = 'sellers@fastxhorizon.com';
+      const now = new Date();
+      await EmailSettings.updateOne({ key: 'v1' }, { $set: {
+        active: true, activatedAt: now, activationCutoffAt: now, sellerActive: true, sellerActivatedAt: now, sellerActivationCutoffAt: now,
+        ...Object.fromEntries(SELLER_AUTOMATIONS.map((item) => [`automations.${storageKey(item.key)}`, true])),
+      } }, { upsert: true });
+      invalidateSettings();
+      const admin = (method, url) => request(app)[method](url).set('Cookie', adminCookie);
+      const settle = () => new Promise((resolve) => { setTimeout(resolve, 150); });
+      try {
+        const seller = await onboardSeller({ email: 'mail-seller@fxh.test', storeName: 'Mail Test Looms' });
+        const product = await sellerPublishedProduct(seller, { name: 'Mail Test Shawl', price: 1000, stock: 5 });
+        const draft = ok(await seller.api('post', '/api/seller/products').send({ name: 'Mail Test Scarf', description: 'A well made product with full details for buyers.', price: 800, stock: 2, images: [productImage], categoryId: String(categoryId) }), 201).body.data;
+        ok(await seller.api('post', `/api/seller/products/${draft.id}/submit`));
+        ok(await admin('post', `/api/admin/marketplace/products/${draft.id}/decision`).send({ action: 'request_changes', note: 'Add the fabric details please.' }));
+
+        const buyer = await customer('mail-buyer@fxh.test');
+        const placed = ok(await checkout(buyer.token, [{ productId: String(product._id), quantity: 1 }]), 201);
+        const sub = await SellerOrder.findOne({ merchantId: seller.merchant._id }).lean();
+        ok(await admin('post', `/api/admin/marketplace/orders/${sub._id}/status`).send({ status: 'shipped', shipment: { courierName: 'M&P', trackingNumber: 'MP-778' } }));
+        ok(await admin('post', `/api/admin/marketplace/orders/${sub._id}/status`).send({ status: 'delivered' }));
+        const parent = await Order.findOne({ orderNumber: placed.body.orderNumber }).lean();
+        ok(await admin('post', `/api/admin/marketplace/parent-orders/${parent.orderNumber}/cod-received`).send({ reference: 'MP-REM-MAIL', receivedAmount: parent.total }));
+        ok(await admin('post', '/api/admin/marketplace/finance/release-due'));
+        ok(await admin('post', '/api/admin/marketplace/finance/release-due')); // second run: no second email
+
+        const wd = ok(await seller.api('post', '/api/seller/withdrawals').send({ amount: 500, idempotencyKey: 'wd-mail-0001' }), 201).body.data;
+        ok(await seller.api('post', '/api/seller/withdrawals').send({ amount: 500, idempotencyKey: 'wd-mail-0001' })); // replay: no second email
+        ok(await admin('post', `/api/admin/marketplace/withdrawals/${wd.id}/approve`));
+        ok(await admin('post', `/api/admin/marketplace/withdrawals/${wd.id}/paid`).send({ transactionReference: 'IBFT-MAIL-4471' }));
+
+        const ticket = ok(await seller.api('post', '/api/seller/tickets').field('category', 'payment_issue').field('subject', 'Payout timing').field('message', 'When will my payout arrive in my bank?'), 201).body.data;
+        ok(await admin('post', `/api/admin/marketplace/tickets/${ticket.id}/messages`).send({ message: 'It was paid today.', status: 'resolved' }));
+        ok(await seller.api('post', `/api/seller/tickets/${ticket.id}/messages`).field('message', 'Not received yet, please check.'));
+
+        ok(await admin('post', `/api/admin/marketplace/merchants/${seller.merchant._id}/status`).send({ status: 'suspended', reason: 'Testing the suspension email flow.' }));
+        ok(await admin('post', `/api/admin/marketplace/merchants/${seller.merchant._id}/status`).send({ status: 'active' }));
+        await settle();
+
+        const jobs = await EmailJob.find({ category: 'seller' }).lean();
+        const templates = jobs.map((job) => job.templateId);
+        for (const id of [
+          'seller.application_received', 'seller.verification_completed', 'seller.application_approved', 'seller.product_submitted', 'seller.product_published',
+          'seller.product_revision_required', 'seller.order_new', 'seller.order_fulfilment', 'seller.order_delivery', 'seller.settlement_pending', 'seller.settlement_released',
+          'seller.withdrawal_requested', 'seller.withdrawal_approved', 'seller.withdrawal_completed', 'seller.ticket_received', 'seller.ticket_resolved', 'seller.ticket_reopened',
+          'seller.store_suspended', 'seller.store_reactivated',
+        ]) expect(templates).toContain(id);
+        // Exactly once per event, and only for this seller's account email.
+        for (const id of ['seller.order_new', 'seller.settlement_released', 'seller.withdrawal_requested', 'seller.application_received']) expect(templates.filter((t) => t === id)).toHaveLength(1);
+        expect(new Set(jobs.map((job) => job.idempotencyKey)).size).toBe(jobs.length);
+        expect(jobs.every((job) => job.to === 'mail-seller@fxh.test' && String(job.related.sellerUserId) === String(seller.user._id))).toBe(true);
+        expect(jobs.every((job) => job.sender === 'sellers' && job.fromAddress === 'sellers@fastxhorizon.com' && job.replyTo === 'info@fastxhorizon.com')).toBe(true);
+        // No customer data and no full bank numbers in seller email.
+        const stored = JSON.stringify(jobs.map((job) => job.vars));
+        for (const secret of ['mail-buyer@fxh.test', 'buyer@fxh.test', '03001112233', '1 Test Street', '0123456789012', 'PK36SCBL0000001123456702', 'IBFT-MAIL-4471']) expect(stored).not.toContain(secret);
+        expect(stored).toContain('••••4471');
+      } finally {
+        await EmailSettings.updateOne({ key: 'v1' }, { $set: { active: false, sellerActive: false } });
+        invalidateSettings();
+        if (savedSender === undefined) delete process.env.EMAIL_SELLERS_FROM; else process.env.EMAIL_SELLERS_FROM = savedSender;
+      }
+    }, 120_000);
+
     test('35 switching the marketplace off hides third-party products but keeps the official store selling', async () => {
       ok(await request(app).patch('/api/admin/marketplace/settings').set('Cookie', adminCookie).send({ flags: { marketplaceEnabled: false } }));
       expect((await request(app).get(`/api/products/${productA._id}`)).status).toBe(404);

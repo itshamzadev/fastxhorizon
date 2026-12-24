@@ -11,6 +11,9 @@ const verificationSchema = new mongoose.Schema({
   acceptedAt: { type: Date, default: null },
   confirmedAt: { type: Date, default: null },
   confirmedBy: { type: String, default: '' },
+  // The address that was tested. Seller email is only "verified" while the
+  // effective seller address still equals the tested one.
+  address: { type: String, default: '' },
   note: { type: String, default: '', maxlength: 300 },
 }, { _id: false });
 
@@ -35,6 +38,17 @@ const schema = new mongoose.Schema({
   deactivatedAt: { type: Date, default: null },
   deactivatedBy: { type: String, default: '' },
   deactivationReason: { type: String, default: '', maxlength: 300 },
+
+  // Seller email automation: a separate switch and cutoff. Default OFF.
+  // Seller emails need BOTH the global switch above and this one; turning
+  // this off never affects customer, internal or report email.
+  sellerActive: { type: Boolean, default: false },
+  sellerActivatedAt: { type: Date, default: null },
+  sellerActivatedBy: { type: String, default: '' },
+  sellerActivationCutoffAt: { type: Date, default: null },
+  sellerDeactivatedAt: { type: Date, default: null },
+  sellerDeactivatedBy: { type: String, default: '' },
+  sellerDeactivationReason: { type: String, default: '', maxlength: 300 },
 
   automations: { type: Map, of: Boolean, default: {} },
   marketingPaused: { type: Boolean, default: false },

@@ -20,6 +20,8 @@ const protect = require('../../services/marketplace/protect');
 const documents = require('../../services/marketplace/documents');
 const audit = require('../../services/marketplace/audit');
 const notify = require('../../services/marketplace/notify');
+// Lazy: avoids a load-order cycle between the email and marketplace modules.
+const sellerEmails = () => require('../../services/email/sellerEvents');
 const publicSellers = require('../../services/marketplace/publicSellers');
 const chat = require('../../services/chat');
 const { formatPkr } = require('../../services/marketplace/money');
@@ -137,6 +139,7 @@ router.post('/bank-accounts', write, rateLimit({ name: 'seller-bank-change', max
       branchName: String(body.branchName || '').trim().slice(0, 120), branchCode: String(body.branchCode || '').trim().slice(0, 20), ownershipDocumentId: doc._id,
     });
     void audit.fromSeller(req, 'seller_bank_change_requested', { targetType: 'SellerBankAccount', targetId: account._id, metadata: { accountNumberMasked: account.accountNumberMasked } });
+    void sellerEmails().bankChangeSubmitted(account);
     void notify.toAdmins({ type: 'seller_bank_change', title: 'Seller bank account change', body: `${req.merchant.displayName} submitted a new payout account for verification.`, dedupeKey: `bank-change:${account._id}` });
     return res.status(201).json({ data: bankView(account) });
   } catch (error) { return fail(res, error, next); }
@@ -238,6 +241,7 @@ router.post('/products/:id/submit', write, async (req, res, next) => {
     const updated = await Product.findOneAndUpdate({ _id: product._id, merchantId: req.merchant._id, approvalStatus: product.approvalStatus }, { $set: { approvalStatus: 'pending_review', submittedForReviewAt: new Date(), approvalNote: '' } }, { new: true }).select('+pendingRevision').lean();
     if (!updated) return res.status(409).json({ code: 'conflict', message: 'The product changed. Reload and try again.' });
     await sellerProducts.logEvent({ product, merchantId: req.merchant._id, action: 'submitted', from: product.approvalStatus, to: 'pending_review', actor: actor(req) });
+    void sellerEmails().productSubmitted(updated, req.merchant._id);
     void notify.toAdmins({ type: 'product_review', title: 'Product submitted for review', body: `${req.merchant.displayName}: ${product.name}`.slice(0, 230), dedupeKey: `product-review:${product._id}:${updated.submittedForReviewAt.getTime()}` });
     return res.json({ data: sellerProductView(updated) });
   } catch (error) { return fail(res, error, next); }
@@ -455,6 +459,7 @@ router.post('/withdrawals', write, rateLimit({ name: 'seller-withdraw', max: 10,
     const result = await withdrawals.requestWithdrawal({ merchantId: req.merchant._id, amountMinor, idempotencyKey: req.body?.idempotencyKey || req.get('Idempotency-Key'), note: req.body?.note, actorEmail: req.seller.email });
     if (!result.replay) {
       void audit.fromSeller(req, 'seller_withdrawal_requested', { targetType: 'WithdrawalRequest', targetId: result.request._id, metadata: { amount: formatPkr(amountMinor) } });
+      void sellerEmails().withdrawalRequested(result.request);
       void notify.toAdmins({ type: 'withdrawal_request', title: 'Seller withdrawal request', body: `${req.merchant.displayName} requested ${formatPkr(amountMinor)}.`, dedupeKey: `withdrawal:${result.request._id}` });
     }
     return res.status(result.replay ? 200 : 201).json({ data: withdrawals.view(result.request), replay: result.replay });
@@ -588,6 +593,7 @@ router.post('/tickets', rateLimit({ name: 'seller-ticket', max: 20, windowMs: 60
     const ticketNumber = `ST-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const attachments = await attachmentFrom(req, req.seller._id);
     const ticket = await SellerTicket.create({ merchantId: req.merchant?._id || null, userId: req.seller._id, ticketNumber, category, subject, status: 'awaiting_admin', messages: [{ authorType: 'seller', authorName: req.seller.name, body, attachments }] });
+    void sellerEmails().ticketCreated(ticket.toObject());
     void notify.toAdmins({ type: 'seller_ticket', title: 'New seller support ticket', body: `${ticketNumber}: ${subject}`.slice(0, 230), dedupeKey: `ticket:${ticket._id}:created` });
     return res.status(201).json({ data: ticketView(ticket.toObject(), true) });
   } catch (error) { return fail(res, error, next); }
@@ -599,8 +605,11 @@ router.post('/tickets/:id/messages', rateLimit({ name: 'seller-ticket-msg', max:
     const body = String(req.body?.message || '').trim().slice(0, 5000);
     if (body.length < 2) return res.status(400).json({ code: 'validation_error', message: 'Write a message.' });
     const attachments = await attachmentFrom(req, req.seller._id);
+    const before = await SellerTicket.findOne({ _id: req.params.id, userId: req.seller._id }).select('status').lean();
     const ticket = await SellerTicket.findOneAndUpdate({ _id: req.params.id, userId: req.seller._id, status: { $ne: 'closed' } }, { $push: { messages: { authorType: 'seller', authorName: req.seller.name, body, attachments } }, $set: { status: 'awaiting_admin', lastMessageAt: new Date() } }, { new: true }).lean();
     if (!ticket) return res.status(404).json({ code: 'not_found', message: 'Ticket not found or closed.' });
+    // A seller reply on a resolved ticket reopens it.
+    if (before?.status === 'resolved') void sellerEmails().ticketReopened(ticket);
     return res.json({ data: ticketView(ticket, true) });
   } catch (error) { return fail(res, error, next); }
 });

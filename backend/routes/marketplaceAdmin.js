@@ -27,6 +27,7 @@ const documents = require('../services/marketplace/documents');
 const protect = require('../services/marketplace/protect');
 const audit = require('../services/marketplace/audit');
 const notify = require('../services/marketplace/notify');
+const sellerEmails = require('../services/email/sellerEvents');
 const ledger = require('../services/marketplace/ledger');
 const withdrawals = require('../services/marketplace/withdrawals');
 const marketplaceOrders = require('../services/marketplace/orders');
@@ -170,6 +171,8 @@ router.patch('/settings', superAdmin, async (req, res, next) => {
     await MarketplaceSetting.updateOne({ key: 'v1' }, { $set: set });
     settingsService.invalidate();
     const after = await settingsService.getSettings({ fresh: true });
+    // A policy with a new version number is announced to sellers (when seller email is on).
+    if (set.policies) void sellerEmails.agreementsUpdated(before.policies, after.policies);
     if (set.commissionBps !== undefined || Object.keys(set).some((key) => key.startsWith('flags.'))) {
       await visibility.syncAllThirdPartyVisibility();
       publicSellers.invalidate();
@@ -328,6 +331,7 @@ router.post('/applications/:id/decision', can(P.sellers), async (req, res, next)
       reject: ['Seller application not approved', publicNote],
     };
     void notify.toSeller({ userId: application.userId, merchantId: merchant?._id || null, type: `application_${action}`, title: messages[action][0], body: messages[action][1], link: merchant ? '/seller' : '/seller/onboarding', dedupeKey: `app:${application._id}:${action}:${application.history.length}` });
+    void sellerEmails.applicationDecided(application.toObject(), action, { merchantId: merchant?._id || null, publicNote });
     return res.json({ data: await adminApplicationView(application.toObject(), { full: true }) });
   } catch (error) { return fail(res, error, next); }
 });
@@ -360,6 +364,7 @@ router.post('/documents/:id/review', can(P.sellers), async (req, res, next) => {
     if (!doc) return res.status(409).json({ code: 'invalid_state', message: 'This document was replaced by a newer upload.' });
     void audit.fromAdmin(req, 'seller_document_reviewed', { merchantId: doc.merchantId, targetType: 'SellerDocument', targetId: doc._id, metadata: { docType: doc.docType, decision: to } });
     if (to !== 'approved') void notify.toSeller({ userId: doc.userId, type: 'document_rejected', title: `Document needs attention: ${requirements.DOCS[doc.docType] || doc.docType}`, body: note, link: doc.merchantId ? '/seller/documents' : '/seller/onboarding', dedupeKey: `doc:${doc._id}:${to}:${doc.history.length}` });
+    if (to !== 'approved') void sellerEmails.documentNeedsAttention(doc, { label: requirements.DOCS[doc.docType] || doc.docType, note });
     return res.json({ data: { id: String(doc._id), status: doc.status, reviewNote: doc.reviewNote } });
   } catch (error) { return next(error); }
 });
@@ -406,6 +411,7 @@ router.post('/bank-accounts/:id/decision', can(P.finance), async (req, res, next
     await bank.save();
     void audit.fromAdmin(req, `seller_bank_${decision}`, { merchantId: bank.merchantId, targetType: 'SellerBankAccount', targetId: bank._id, metadata: { accountNumberMasked: bank.accountNumberMasked } });
     void notify.toSeller({ userId: bank.userId, merchantId: bank.merchantId, type: `bank_${decision}`, title: decision === 'verify' ? 'Bank account verified' : 'Bank account not verified', body: decision === 'verify' ? `Payouts will go to ${bank.bankName} ${bank.accountNumberMasked}.` : note, link: bank.merchantId ? '/seller/finance' : '/seller/onboarding', dedupeKey: `bank:${bank._id}:${decision}` });
+    void sellerEmails.bankDecided(bank.toObject(), decision, note);
     return res.json({ data: { id: String(bank._id), status: bank.status } });
   } catch (error) { return fail(res, error, next); }
 });
@@ -489,6 +495,7 @@ router.post('/merchants', superAdmin, async (req, res, next) => {
     publicSellers.invalidate();
     void audit.fromAdmin(req, 'merchant_created_by_admin', { merchantId: merchant._id, targetType: 'Merchant', targetId: merchant._id, metadata: { sellerType, badge, onboardingSkipped: true } });
     void notify.toSeller({ userId: user._id, merchantId: merchant._id, type: 'application_approve', title: 'Your seller account is ready', body: 'Welcome to the FASTXHORIZON Marketplace. You can now set up your products.', link: '/seller', dedupeKey: `merchant-created:${merchant._id}` });
+    void sellerEmails.storeCreatedByAdmin(merchant);
     return res.status(201).json({ data: adminMerchantView(merchant.toObject()) });
   } catch (error) { return fail(res, error, next); }
 });
@@ -512,6 +519,7 @@ async function setMerchantStatus(req, current, status, reason) {
   publicSellers.invalidate();
   void audit.fromAdmin(req, 'merchant_status_changed', { merchantId: updated._id, targetType: 'Merchant', targetId: updated._id, metadata: { from: current.status, to: status, productsHidden: vis.hidden, productsChanged: vis.modified } });
   void notify.toSeller({ userId: updated.ownerUserId, merchantId: updated._id, type: `store_${status}`, title: status === 'active' ? 'Your store is active again' : `Your store is ${status}`, body: reason || 'You can sell on FASTXHORIZON again.', link: '/seller', dedupeKey: `merchant:${updated._id}:${status}:${Date.now()}` });
+  void sellerEmails.storeStatusChanged(updated, current.status, status, reason);
   return updated;
 }
 
@@ -736,6 +744,7 @@ router.post('/products/:id/decision', can(P.products), async (req, res, next) =>
     void audit.fromAdmin(req, `product_${action}`, { merchantId: merchant._id, targetType: 'Product', targetId: product._id, metadata: { from, to: updated.approvalStatus } });
     const titles = { approve: 'Product approved', publish: 'Product published', reject: 'Product rejected', request_changes: 'Changes requested on a product', suspend: 'Product suspended', unsuspend: 'Product reinstated', approve_revision: 'Product changes approved', reject_revision: 'Product changes not approved' };
     void notify.toSeller({ userId: merchant.ownerUserId, merchantId: merchant._id, type: `product_${action}`, title: titles[action], body: `${product.name}${note ? `: ${note}` : ''}`.slice(0, 1000), link: `/seller/products/${product._id}`, dedupeKey: `product:${product._id}:${action}:${Date.now()}` });
+    void sellerEmails.productDecided(product.toObject(), updated, action, note);
     return res.json({ data: { id: String(updated._id), approvalStatus: updated.approvalStatus, status: updated.status } });
   } catch (error) { return fail(res, error, next); }
 });
@@ -823,6 +832,7 @@ router.post('/orders/:id/refund', can(P.finance), async (req, res, next) => {
     if (toWallet) await wallet.credit(customerId, amount, { type: 'refund', key: `refund:${req.params.id}:${reference}`, note: `Refund: ${reference}`, by: req.admin.email });
     void audit.fromAdmin(req, 'marketplace_refund', { targetType: 'SellerOrder', targetId: req.params.id, metadata: { lineId: req.body.lineId, amount: formatPkr(amountMinor), reference, toWallet, ...result } });
     const order = await SellerOrder.findById(req.params.id).lean();
+    if (!result.replay && order.merchantKind === 'third_party') void sellerEmails.refundRecorded(order, order.lines.find((line) => String(line._id) === String(req.body.lineId)), { refundKey: reference, amountMinor, commissionMinor: result.commissionReversedMinor });
     return res.json({ data: { ...result, toWallet, order: await adminSubOrderView(order) } });
   } catch (error) { return fail(res, error, next); }
 });
@@ -841,6 +851,7 @@ router.post('/orders/:id/returns/:returnId/decision', can(P.orders), async (req,
     const open = updated.returnRequests.some((r) => ['requested', 'seller_accepted', 'seller_disputed', 'approved'].includes(r.status));
     await SellerOrder.updateOne({ _id: updated._id }, { $set: { openReturn: open, ...(open ? {} : { status: updated.status === 'return_requested' ? (updated.returnRequests.some((r) => r.status === 'received') ? 'returned' : 'delivered') : updated.status }) } });
     void audit.fromAdmin(req, `return_${decision}`, { merchantId: updated.merchantId, targetType: 'SellerOrder', targetId: updated._id, metadata: { returnId: req.params.returnId } });
+    if (updated.merchantKind === 'third_party') void sellerEmails.returnDecided(updated, req.params.returnId, rule.to, note);
     return res.json({ data: await adminSubOrderView(await SellerOrder.findById(updated._id).lean()) });
   } catch (error) { return fail(res, error, next); }
 });
@@ -918,6 +929,7 @@ router.post('/withdrawals/:id/:action', can(P.finance), async (req, res, next) =
     void audit.fromAdmin(req, `withdrawal_${req.params.action}`, { merchantId: updated.merchantId, targetType: 'WithdrawalRequest', targetId: updated._id, metadata: { amount: formatPkr(updated.amountMinor), status: updated.status, reference: updated.transactionReference } });
     const merchant = await Merchant.findById(updated.merchantId).select('ownerUserId').lean();
     void notify.toSeller({ userId: merchant?.ownerUserId, merchantId: updated.merchantId, type: `withdrawal_${updated.status}`, title: `Withdrawal ${updated.status.replace(/_/g, ' ')}`, body: `${formatPkr(updated.amountMinor)}${updated.transactionReference ? ` — reference ${updated.transactionReference}` : ''}${req.body?.note ? ` — ${String(req.body.note).slice(0, 300)}` : ''}`, link: '/seller/finance', dedupeKey: `withdrawal:${updated._id}:${updated.status}` });
+    void sellerEmails.withdrawalStatusChanged(updated, req.body?.note);
     return res.json({ data: withdrawals.view(updated) });
   } catch (error) { return fail(res, error, next); }
 });
@@ -950,6 +962,7 @@ router.post('/tickets/:id/messages', can(P.support), async (req, res, next) => {
     const t = await SellerTicket.findByIdAndUpdate(req.params.id, { $push: { messages: { authorType: 'admin', authorName: 'FASTXHORIZON Seller Support', body } }, $set: { status, lastMessageAt: new Date() } }, { new: true }).lean();
     if (!t) return res.status(404).json({ code: 'not_found', message: 'Ticket not found.' });
     void notify.toSeller({ userId: t.userId, merchantId: t.merchantId, type: 'ticket_reply', title: `Reply on ${t.ticketNumber}`, body: body.slice(0, 300), link: `/seller/support/${t._id}`, dedupeKey: `ticket:${t._id}:${t.messages.length}` });
+    void sellerEmails.ticketAnswered(t);
     return res.json({ data: { id: String(t._id), status: t.status } });
   } catch (error) { return next(error); }
 });

@@ -212,6 +212,7 @@ router.post('/application/submit', requireRegistration, requireEditable, rateLim
     void audit.fromSeller(req, 'seller_application_submitted', { targetType: 'SellerApplication', targetId: updated._id, metadata: { status: to, duplicateCnic: Boolean(req.duplicateCnic) } });
     void notify.toAdmins({ type: 'seller_application', title: 'Seller application submitted', body: `${updated.store?.name || 'A seller'} submitted an application for review.`, dedupeKey: `seller-app:${updated._id}:${to}:${updated.submittedAt.getTime()}`, data: { applicationId: String(updated._id) } });
     void notify.toSeller({ userId: req.seller._id, type: 'application_submitted', title: 'Seller account created', body: 'Add your store details and documents if you have not yet. You can list products once our team has verified them.', link: '/seller/onboarding', dedupeKey: `seller-app:${updated._id}:submitted:${updated.submittedAt.getTime()}` });
+    void require('../../services/email/sellerEvents').applicationSubmitted(updated.toObject());
     return res.json({ data: await applicationView(updated) });
   } catch (error) { return sendError(res, error, next); }
 });

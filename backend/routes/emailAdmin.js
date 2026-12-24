@@ -25,7 +25,9 @@ const { requireAdminSession } = require('../middleware/adminAuth');
 const { decryptSecret, verifyTotp } = require('../services/adminSecurity');
 const config = require('../services/email/config');
 const { verifyConnection } = require('../services/email/transports');
-const { identities, getIdentity } = require('../services/email/senderRegistry');
+const { identities, getIdentity, findIdentity, sellerIdentity } = require('../services/email/senderRegistry');
+const { SELLER_AUTOMATIONS } = require('../services/email/automations');
+const { sellerSenderStatus } = require('../services/email/sellerGate');
 const { AUTOMATIONS, GROUPS, getAutomation, isAutomationEnabled, storageKey } = require('../services/email/automations');
 const { TEMPLATES, getTemplate } = require('../services/email/templates/catalog');
 const { render, validateOverride, TemplateError } = require('../services/email/templateRenderer');
@@ -309,10 +311,21 @@ router.get('/senders', async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+/** Sender for test/confirm. The seller sender may be unconfigured: say why. */
+function senderForAction(req, res) {
+  if (req.params.key === 'sellers') {
+    const seller = sellerIdentity();
+    if (!seller.configured) { fail(res, 409, 'seller_sender_not_configured', seller.problems.join(' ')); return null; }
+  }
+  const identity = findIdentity(req.params.key);
+  if (!identity) { fail(res, 404, 'not_found', 'Unknown or misconfigured sender identity.'); return null; }
+  return identity;
+}
+
 router.post('/senders/:key/test', requireTrustedRequest, async (req, res, next) => {
   try {
-    const identity = getIdentity(req.params.key);
-    if (!identity) return fail(res, 404, 'not_found', 'Unknown sender identity.');
+    const identity = senderForAction(req, res);
+    if (!identity) return null;
     const to = String(req.body?.to || req.admin.email || '').trim().toLowerCase();
     if (!config.testRecipientAllowed(to)) return fail(res, 400, 'test_recipient_not_allowed', config.list('EMAIL_TEST_RECIPIENTS').length ? 'Test emails can only go to addresses in EMAIL_TEST_RECIPIENTS.' : `Test emails can only go to @${config.allowedSenderDomain()} addresses.`);
     if (!config.canDeliver()) return fail(res, 409, 'transport_not_ready', `Email transport is not ready: ${config.transportProblems().join(' ')}`);
@@ -325,7 +338,7 @@ router.post('/senders/:key/test', requireTrustedRequest, async (req, res, next) 
       vars: { senderAddress: identity.address, senderLabel: identity.label, sentBy: req.admin.email, sentAt: require('../services/email/events').formatDateTime(now), transport: config.transportMode() },
     });
     if (result.status !== 'queued') return fail(res, 409, 'not_queued', `The test email could not be queued (${result.reason || result.status}).`);
-    await EmailSettings.updateOne({ key: 'v1' }, { $set: { [`senderVerification.${identity.key}`]: { testedAt: now, testJobId: result.job._id, testRecipient: to, acceptedAt: null, confirmedAt: null, confirmedBy: '', note: '' } } }, { upsert: true });
+    await EmailSettings.updateOne({ key: 'v1' }, { $set: { [`senderVerification.${identity.key}`]: { testedAt: now, testJobId: result.job._id, testRecipient: to, address: identity.address, acceptedAt: null, confirmedAt: null, confirmedBy: '', note: '' } } }, { upsert: true });
     invalidateSettings();
     await audit(req, 'email_sender_test_queued', true, { sender: identity.key, to: config.mask(to), emailJobId: String(result.job._id) });
     return res.status(202).json({ data: { emailJobId: String(result.job._id), status: 'queued', to } });
@@ -334,12 +347,13 @@ router.post('/senders/:key/test', requireTrustedRequest, async (req, res, next) 
 
 router.post('/senders/:key/confirm', requireTrustedRequest, async (req, res, next) => {
   try {
-    const identity = getIdentity(req.params.key);
-    if (!identity) return fail(res, 404, 'not_found', 'Unknown sender identity.');
+    const identity = senderForAction(req, res);
+    if (!identity) return null;
     const settings = await getSettings({ fresh: true });
     const verification = verificationFor(settings, identity.key);
     if (!verification?.testJobId) return fail(res, 409, 'no_test', 'Send a test email from this identity first.');
     const job = await EmailJob.findById(verification.testJobId).select('status acceptedAt').lean();
+    if (verification.address && verification.address !== identity.address) return fail(res, 409, 'sender_changed', `The tested address (${verification.address}) is no longer the configured address. Send a new test.`);
     if (!job || job.status !== 'smtp_accepted') return fail(res, 409, 'test_not_accepted', 'The test email has not been accepted by the mail server yet.');
     if (req.body?.received !== true || req.body?.authenticationPassed !== true) return fail(res, 400, 'confirmation_required', 'Confirm that the email arrived and that Gmail “Show original” shows SPF, DKIM and DMARC as PASS.');
     const note = plain(req.body?.note, 300);
@@ -360,7 +374,7 @@ router.get('/automations', async (req, res, next) => {
     return res.json({
       data: AUTOMATIONS.map((item) => {
         const template = templatesByEvent.get(item.key);
-        const sender = template ? getIdentity(template.sender) : getIdentity(item.group === 'reports' || item.group === 'internal' ? 'notifications' : 'system');
+        const sender = template ? findIdentity(template.sender) : findIdentity(item.group === 'reports' || item.group === 'internal' ? 'notifications' : 'system');
         return { ...item, groupLabel: GROUPS[item.group] || item.group, enabled: isAutomationEnabled(settings, item.key), templateId: template?.id || (item.group === 'internal' ? 'internal.alert' : item.group === 'reports' ? 'report.business' : ''), sender: sender?.address || '' };
       }),
       meta: { active: settings.active, groups: GROUPS },
@@ -389,7 +403,7 @@ router.put('/automations/:key', requireTrustedRequest, async (req, res, next) =>
 /* ------------------------------- Templates ------------------------------ */
 
 function templateView(template, override) {
-  const sender = getIdentity(template.sender);
+  const sender = findIdentity(template.sender);
   const essential = Boolean(template.eventKey && getAutomation(template.eventKey)?.essential);
   return {
     id: template.id, name: template.name, category: template.category, eventKey: template.eventKey || '', description: template.description || '',
@@ -412,7 +426,7 @@ async function previewTemplate(template, draft) {
   const stored = await EmailTemplateOverride.findOne({ templateId: template.id }).lean();
   const override = draft ? { subject: plain(draft.subject, 200), intro: plain(draft.intro, 1000), active: true } : stored;
   const sample = template.sample();
-  const footer = { senderAddress: getIdentity(template.sender)?.address, unsubscribeUrl: template.category === 'marketing' ? 'https://fastxhorizon.com/newsletter/unsubscribe?sample=1' : '' };
+  const footer = { senderAddress: findIdentity(template.sender)?.address, unsubscribeUrl: template.category === 'marketing' ? 'https://fastxhorizon.com/newsletter/unsubscribe?sample=1' : '' };
   const rendered = render(template.id, { ...sample, ...(footer.unsubscribeUrl ? { unsubscribeUrl: footer.unsubscribeUrl } : {}) }, { override, footer });
   return { subject: rendered.subject, html: rendered.html, text: rendered.text, from: footer.senderAddress, sampleData: true };
 }
@@ -1000,6 +1014,130 @@ router.delete('/suppressions/:id', requireTrustedRequest, requireReauthenticatio
   } catch (error) { return next(error); }
 });
 
+/* ----------------------------- Seller emails ---------------------------- */
+// Independent of the global activation above: its own switch, cutoff and
+// sender verification. Everything defaults to OFF.
+
+function sellerSenderView(settings) {
+  const status = sellerSenderStatus(settings);
+  const v = status.verification || {};
+  return {
+    key: 'sellers', label: status.identity.label, name: status.identity.name, address: status.identity.address, source: status.identity.source,
+    fallbackKey: status.identity.fallbackKey, envKey: status.identity.envKey, fallbackEnvKey: status.identity.fallbackEnvKey, purpose: status.identity.purpose,
+    configured: status.identity.configured, problems: status.identity.problems, verified: status.verified, ready: status.ready, requiresVerification: status.requiresVerification,
+    verification: {
+      testedAt: v.testedAt || null, testJobId: v.testJobId ? String(v.testJobId) : null, testedAddress: v.address || '', testRecipient: v.testRecipient ? config.mask(v.testRecipient) : '',
+      confirmedAt: v.confirmedAt || null, confirmedBy: v.confirmedBy || '',
+    },
+  };
+}
+
+function sellerChecklist(settings) {
+  const transport = config.describeTransport();
+  const sender = sellerSenderView(settings);
+  const production = config.isProduction();
+  const items = [];
+  const add = (key, label, ok, blocking, detail = '') => items.push({ key, label, ok: Boolean(ok), blocking, detail });
+  add('global_active', 'Global email sending is active', settings.active, true, settings.active ? 'Active.' : 'Activate production email first (Settings). Seller email never runs without it.');
+  add('transport', 'Email transport can deliver', transport.canDeliver, true, transport.problems.join(' ') || `Mode: ${transport.mode}`);
+  add('seller_sender', 'Seller sender configured', sender.configured, true, sender.configured ? (sender.source === 'dedicated' ? `${sender.address} (EMAIL_SELLERS_FROM)` : `${sender.address} (fallback identity “${sender.fallbackKey}” via EMAIL_SELLERS_FALLBACK_IDENTITY)`) : sender.problems.join(' '));
+  add('seller_sender_verified', 'Seller sender test-delivered and confirmed (SPF, DKIM, DMARC pass)', sender.verified || !sender.requiresVerification, sender.requiresVerification, sender.requiresVerification ? (sender.verified ? 'Confirmed.' : 'Send a test from the seller sender and confirm it below.') : 'Not required for capture mode.');
+  add('site_url', 'PUBLIC_SITE_URL uses https in production (seller dashboard links)', !production || /^https:\/\//.test(config.siteUrl()), production, config.siteUrl());
+  const enabled = SELLER_AUTOMATIONS.filter((item) => isAutomationEnabled(settings, item.key)).length;
+  add('seller_events', 'At least one seller event switched on', enabled > 0, false, `${enabled} of ${SELLER_AUTOMATIONS.length} seller events on. All are off by default.`);
+  return { ready: items.every((item) => item.ok || !item.blocking), items };
+}
+
+router.get('/seller', async (req, res, next) => {
+  try {
+    const settings = await getSettings({ fresh: true });
+    const sender = sellerSenderView(settings);
+    const [testJob, last24] = await Promise.all([
+      sender.verification.testJobId ? EmailJob.findById(sender.verification.testJobId).select('status acceptedAt failureReason').lean() : null,
+      EmailJob.aggregate([{ $match: { category: 'seller', isTest: { $ne: true }, updatedAt: { $gte: new Date(Date.now() - 24 * 3600_000) } } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
+    ]);
+    const templates = new Map(TEMPLATES.filter((template) => template.category === 'seller').map((template) => [template.eventKey, template]));
+    return res.json({
+      data: {
+        active: settings.sellerActive, effective: Boolean(settings.active && settings.sellerActive && sender.ready), globalActive: settings.active,
+        activatedAt: settings.sellerActivatedAt, activatedBy: settings.sellerActivatedBy, activationCutoffAt: settings.sellerActivationCutoffAt,
+        deactivatedAt: settings.sellerDeactivatedAt, deactivatedBy: settings.sellerDeactivatedBy, deactivationReason: settings.sellerDeactivationReason,
+        sender: { ...sender, testJob: testJob ? { status: testJob.status, acceptedAt: testJob.acceptedAt, failureReason: testJob.failureReason || '' } : null },
+        replyTo: require('../services/email/senderRegistry').replyToAddress(),
+        checklist: sellerChecklist(settings),
+        automations: SELLER_AUTOMATIONS.map((item) => ({ key: item.key, label: item.label, group: item.group, groupLabel: GROUPS[item.group] || item.group, enabled: isAutomationEnabled(settings, item.key), templateId: templates.get(item.key)?.id || '' })),
+        last24h: Object.fromEntries(last24.map((row) => [row._id, row.n])),
+        environmentKeys: ['EMAIL_SELLERS_FROM', 'EMAIL_SELLERS_FROM_NAME', 'EMAIL_SELLERS_FALLBACK_IDENTITY'],
+        note: 'Seller emails go only to the store owner’s own account email, never to customers. Nothing is sent for events before the seller activation time.',
+      },
+    });
+  } catch (error) { return next(error); }
+});
+
+router.post('/seller/activate', requireTrustedRequest, requireReauthentication, async (req, res, next) => {
+  try {
+    const settings = await getSettings({ fresh: true });
+    if (settings.sellerActive) return fail(res, 409, 'already_active', 'Seller emails are already active.');
+    const checklist = sellerChecklist(settings);
+    if (!checklist.ready) return fail(res, 409, 'checklist_failed', 'The seller email checklist has unresolved items.', { checklist });
+    if (req.body?.confirm !== 'ACTIVATE SELLER EMAILS') return fail(res, 400, 'confirmation_required', 'Type ACTIVATE SELLER EMAILS to confirm.');
+    // Cutoff is always "now": seller events before this moment are never emailed.
+    const now = new Date();
+    await EmailSettings.updateOne({ key: 'v1' }, { $set: { sellerActive: true, sellerActivatedAt: now, sellerActivatedBy: req.admin.email, sellerActivationCutoffAt: now } }, { upsert: true });
+    invalidateSettings();
+    await audit(req, 'email_seller_activated', true, { cutoff: now, sender: sellerSenderView(settings).address });
+    return res.json({ data: { active: true, activationCutoffAt: now } });
+  } catch (error) { return next(error); }
+});
+
+// Emergency stop for seller email only; customer and internal email continue.
+router.post('/seller/deactivate', requireTrustedRequest, async (req, res, next) => {
+  try {
+    const reason = plain(req.body?.reason, 300);
+    if (reason.length < 3) return fail(res, 400, 'validation_error', 'Give a short reason.');
+    const now = new Date();
+    await EmailSettings.updateOne({ key: 'v1' }, { $set: { sellerActive: false, sellerDeactivatedAt: now, sellerDeactivatedBy: req.admin.email, sellerDeactivationReason: reason } }, { upsert: true });
+    invalidateSettings();
+    let cancelled = 0;
+    if (req.body?.cancelPending === true) {
+      const result = await EmailJob.updateMany(
+        { status: { $in: PENDING }, category: 'seller', isTest: { $ne: true } },
+        { $set: { status: 'cancelled', failureCode: 'seller_disable', failureReason: `Cancelled when seller email was disabled: ${reason}`, sealed: null, purgeAt: new Date(now.getTime() + 30 * 86_400_000) }, $push: { history: { at: now, status: 'cancelled', note: `seller email disabled by ${req.admin.email}` } } },
+      );
+      cancelled = result.modifiedCount || 0;
+    }
+    await audit(req, 'email_seller_deactivated', true, { reason, cancelledPending: cancelled });
+    return res.json({ data: { active: false, cancelledPending: cancelled }, message: cancelled ? `Seller emails stopped. ${cancelled} waiting seller email(s) cancelled.` : 'Seller emails stopped. Waiting seller emails stay queued and are not sent while seller email is off.' });
+  } catch (error) { return next(error); }
+});
+
+/** Sends one seller template with sample data to an authorised company address. */
+router.post('/seller/templates/:id/test', requireTrustedRequest, async (req, res, next) => {
+  try {
+    const template = getTemplate(req.params.id);
+    if (!template || template.category !== 'seller') return fail(res, 404, 'not_found', 'Unknown seller template.');
+    const seller = sellerIdentity();
+    if (!seller.configured) return fail(res, 409, 'seller_sender_not_configured', seller.problems.join(' '));
+    const to = String(req.body?.to || req.admin.email || '').trim().toLowerCase();
+    if (!config.testRecipientAllowed(to)) return fail(res, 400, 'test_recipient_not_allowed', config.list('EMAIL_TEST_RECIPIENTS').length ? 'Test emails can only go to addresses in EMAIL_TEST_RECIPIENTS.' : `Test emails can only go to @${config.allowedSenderDomain()} addresses.`);
+    if (!config.canDeliver()) return fail(res, 409, 'transport_not_ready', `Email transport is not ready: ${config.transportProblems().join(' ')}`);
+    const wait = rateLimited(`seller-template-test:${req.admin._id}`, 30, 60 * 60 * 1000);
+    if (wait) { res.set('Retry-After', String(wait)); return fail(res, 429, 'rate_limited', 'Too many test emails. Try again later.'); }
+    const now = new Date();
+    const result = await enqueueEmail({
+      templateId: template.id, to, isTest: true, bypassActivation: true, createdBy: req.admin.email,
+      idempotencyKey: `seller-template-test:${template.id}:${now.getTime()}`,
+      vars: { ...template.sample(), isTestSend: true },
+    });
+    if (result.status !== 'queued') return fail(res, 409, 'not_queued', `The test email could not be queued (${result.reason || result.status}).`);
+    await audit(req, 'email_seller_template_test_queued', true, { templateId: template.id, to: config.mask(to), emailJobId: String(result.job._id) });
+    return res.status(202).json({ data: { emailJobId: String(result.job._id), status: 'queued', to, from: seller.address } });
+  } catch (error) {
+    if (error instanceof TemplateError) return fail(res, 400, 'template_error', error.message);
+    return next(error);
+  }
+});
+
 /* --------------------------------- Audit -------------------------------- */
 
 router.get('/audit', async (req, res, next) => {
@@ -1011,5 +1149,6 @@ router.get('/audit', async (req, res, next) => {
 
 module.exports = router;
 module.exports.activationChecklist = activationChecklist;
+module.exports.sellerChecklist = sellerChecklist;
 // Test hook: clears in-memory rate limits between test cases.
 module.exports.resetRateLimitsForTests = () => { limits.clear(); reauthFailures.clear(); };

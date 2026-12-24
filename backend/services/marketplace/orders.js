@@ -8,6 +8,8 @@ const ledger = require('./ledger');
 const notify = require('./notify');
 const wallet = require('../wallet');
 const { DISPATCH_DAYS } = require('./policies');
+// Lazy: avoids a load-order cycle between the email and marketplace modules.
+const sellerEmails = () => require('../email/sellerEvents');
 
 const dispatchDeadline = () => new Date(Date.now() + DISPATCH_DAYS * 86400000);
 
@@ -104,6 +106,9 @@ async function createSubOrders(order, { reservedLines = [] } = {}) {
     // eslint-disable-next-line no-await-in-loop
     const merchant = await Merchant.findById(sub.merchantId).select('ownerUserId').lean();
     void notify.toSeller({ userId: merchant?.ownerUserId, merchantId: sub.merchantId, type: 'new_order', title: `New order ${sub.subOrderNumber}`, body: `${sub.lines.length} item(s). Check the order and prepare it for dispatch.`, link: `/seller/orders/${sub._id}`, dedupeKey: `suborder:${sub._id}:created` });
+    // Email only when the seller can act: COD orders now, paid orders after
+    // the payment is verified (markPaymentVerified).
+    void sellerEmails().newOrder(sub.toObject());
   }
   return created;
 }
@@ -112,7 +117,12 @@ async function createSubOrders(order, { reservedLines = [] } = {}) {
 async function markPaymentVerified(parentOrderId, { cod = false } = {}) {
   const set = { paymentVerified: true, ...(cod ? { codCollectedAt: new Date() } : {}) };
   await SellerOrder.updateMany({ parentOrderId, paymentVerified: { $ne: true } }, { $set: set });
+  const waiting = await SellerOrder.find({ parentOrderId, status: 'pending_payment' }).select('_id').lean();
   await SellerOrder.updateMany({ parentOrderId, status: 'pending_payment' }, { $set: { status: 'confirmed', dispatchBy: dispatchDeadline() }, $push: { history: { status: 'confirmed', actor: 'system', note: 'Payment verified' } } });
+  if (waiting.length) {
+    const ready = await SellerOrder.find({ _id: { $in: waiting.map((sub) => sub._id) }, status: 'confirmed', merchantKind: 'third_party' }).lean();
+    for (const sub of ready) void sellerEmails().newOrder(sub);
+  }
 }
 
 // Seller-side fulfilment transitions. Delivery, cancellation after dispatch
@@ -173,6 +183,7 @@ async function changeStatus({ sellerOrderId, merchantId = null, to, actor, note 
   }
   if (to === 'delivered' && updated.merchantKind === 'third_party') await ledger.recordDeliveredEarnings(updated._id);
   await syncParentFulfilment(updated.parentOrderId);
+  void sellerEmails().orderStatusChanged(updated.toObject(), to, actor, note);
   return updated.toObject();
 }
 

@@ -8,6 +8,7 @@
  * Bump `version` whenever a template's content changes meaningfully.
  */
 const { money } = require('./layout');
+const { SELLER_TEMPLATES } = require('./seller');
 
 const PAYMENT_STATUS_LABELS = { pending: 'Awaiting verification', verified: 'Verified', failed: 'Not verified', refunded: 'Refunded' };
 
@@ -429,7 +430,7 @@ const SYSTEM_TEMPLATES = [
   },
 ];
 
-const TEMPLATES = [...ACCOUNT_TEMPLATES, ...ORDER_TEMPLATES, ...PAYMENT_TEMPLATES, ...BILLING_TEMPLATES, ...SUPPORT_TEMPLATES, ...MARKETING_TEMPLATES, ...INTERNAL_TEMPLATES, ...SYSTEM_TEMPLATES];
+const TEMPLATES = [...ACCOUNT_TEMPLATES, ...ORDER_TEMPLATES, ...PAYMENT_TEMPLATES, ...BILLING_TEMPLATES, ...SUPPORT_TEMPLATES, ...MARKETING_TEMPLATES, ...INTERNAL_TEMPLATES, ...SELLER_TEMPLATES, ...SYSTEM_TEMPLATES];
 const byId = new Map(TEMPLATES.map((template) => [template.id, template]));
 
 function getTemplate(id) {

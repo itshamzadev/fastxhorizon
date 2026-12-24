@@ -179,6 +179,7 @@ router.post('/returns', customerAuth, rateLimit({ name: 'customer-return', max: 
     );
     if (!updated) return res.status(409).json({ code: 'invalid_state', message: 'Returns can be requested after delivery.' });
     const merchant = await Merchant.findById(sub.merchantId).select('ownerUserId kind').lean();
+    if (merchant?.kind === 'third_party') void require('../services/email/sellerEvents').returnRequested(updated, line, { quantity, reason });
     if (merchant?.kind === 'third_party') void notify.toSeller({ userId: merchant.ownerUserId, merchantId: sub.merchantId, type: 'return_requested', title: `Return requested on ${sub.subOrderNumber}`, body: `${quantity} × ${line.name}: ${reason.replace(/_/g, ' ')}`, link: `/seller/orders/${sub._id}`, dedupeKey: `return:${sub._id}:${updated.returnRequests.length}` });
     void notify.toAdmins({ type: 'marketplace_return', title: 'Return requested', body: `${sub.subOrderNumber}: ${line.name}`.slice(0, 230), dedupeKey: `return-admin:${sub._id}:${updated.returnRequests.length}` });
     return res.status(201).json({ data: { status: 'requested' } });
