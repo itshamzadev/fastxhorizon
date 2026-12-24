@@ -1,0 +1,198 @@
+=====================================================================
+ FASTXHORIZON - EMAIL SYSTEM SETUP (Google Workspace)
+ Admin -> System Management -> Email Management checklist ko green karna
+=====================================================================
+
+Aap ki screenshot mein yeh laal (Required) hain:
+  1. Email transport configured        -> EMAIL_TRANSPORT set nahi (disabled)
+  2. Real SMTP transport in production -> isi wajah se fail (pehla theek hoga to yeh bhi)
+  3. Connection test passed (24 h)     -> transport ke baad "Test connection" dabana hai
+  4. EMAIL_PAYLOAD_KEY set             -> naya secret key banana hai
+  5. Management recipients (Recommended) -> admin panel mein set karna hai
+
+Green already: sender addresses valid, PUBLIC_SITE_URL https.
+
+Sab kaam is order mein karein:  STEP 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
+
+
+---------------------------------------------------------------------
+STEP 1 - Google Workspace mein email addresses (ek dafa ka kaam)
+---------------------------------------------------------------------
+admin.google.com mein jaa kar yeh addresses banayein. Behtar yeh hai ke inhe
+Groups ya aliases ki tarah banayein, taake in par aane wali bounce aur
+auto-reply mails kisi insaan tak pahunchein:
+
+   info@fastxhorizon.com          -> asli mailbox (customer replies yahin aate hain)
+   orders@fastxhorizon.com        -> Group, operations staff ko
+   payments@fastxhorizon.com      -> Group, operations staff ko
+   accounts@fastxhorizon.com      -> Group, operations staff ko
+   security@fastxhorizon.com      -> Group, technical owner ko
+   notifications@fastxhorizon.com -> Group, technical owner ko
+   no-reply@fastxhorizon.com      -> Group, technical owner ko
+   marketing@fastxhorizon.com     -> Group, marketing owner ko
+
+Group banane ka rasta: Admin console -> Directory -> Groups -> Create group
+  - "Who can post": Anyone on the web / External (warna bounces ruk jayenge)
+
+
+---------------------------------------------------------------------
+STEP 2 - Google SMTP Relay on karna (RECOMMENDED tareeqa)
+---------------------------------------------------------------------
+Admin console -> Apps -> Google Workspace -> Gmail -> Routing
+  -> "SMTP relay service" -> CONFIGURE / ADD ANOTHER RULE
+
+   Name:                 FASTXHORIZON server
+   Allowed senders:      Only addresses in my domains
+   Authentication:       [x] Only accept mail from the specified IP addresses
+                             -> apne VPS/Coolify server ka PUBLIC OUTBOUND IP daalein
+                         [ ] Require SMTP Authentication  (optional, neeche dekhein)
+   Encryption:           [x] Require TLS encryption   <- LAZMI ON
+   SAVE
+
+Server ka public IP maloom karne ke liye, server ke terminal mein yeh chalayein:
+   curl -4 ifconfig.me
+
+NOTE: Google ki relay setting lagne mein kabhi kabhi 15 minute se 1 ghanta tak lagta hai.
+
+(Agar IP fix nahi hai ya badalta rehta hai, to "Require SMTP Authentication" bhi on karein.
+ Phir ek dedicated Google account banayein (masalan mailer@fastxhorizon.com),
+ us par 2-Step Verification on karein, aur myaccount.google.com -> Security ->
+ App passwords se 16 harf ka app password banayein. Woh SMTP_USER / SMTP_PASS mein
+ jayega. Dono set karein ya dono khali chhorein, aadha set karne par error aayega.)
+
+
+---------------------------------------------------------------------
+STEP 3 - Secret keys banana (apne computer par)
+---------------------------------------------------------------------
+Git Bash / terminal mein do dafa chalayein (har dafa alag key niklegi):
+
+   openssl rand -hex 32      -> is ki value EMAIL_PAYLOAD_KEY mein jayegi
+   openssl rand -hex 32      -> is ki value EMAIL_LINK_SECRET mein jayegi
+
+(Agar openssl nahi hai to yeh chalayein:
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+
+ZAROORI: in keys ko kabhi Git mein commit na karein aur kisi chat mein paste na karein.
+Ek dafa set hone ke baad EMAIL_PAYLOAD_KEY ko na badlein. Badalne se queue mein pari
+emails ke codes aur links nahi khulenge.
+
+
+---------------------------------------------------------------------
+STEP 4 - Coolify mein backend ke environment variables
+---------------------------------------------------------------------
+Coolify -> backend application -> Environment Variables
+Neeche ki saari values daalein. Jo secret hain un par "Is Secret / Locked" tick karein:
+
+# --- Transport ---
+EMAIL_TRANSPORT=google_relay
+EMAIL_ENABLED=true
+EMAIL_PROVIDER=google_workspace
+SMTP_HOST=smtp-relay.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_REQUIRE_TLS=true
+SMTP_HELO_NAME=fastxhorizon.com
+# Sirf tab jab STEP 2 mein "Require SMTP Authentication" on kiya ho (warna khali):
+SMTP_USER=
+SMTP_PASS=                                   <- SECRET
+
+# --- Secrets (STEP 3 se) ---
+EMAIL_PAYLOAD_KEY=<pehli 64-hex key>         <- SECRET
+EMAIL_LINK_SECRET=<doosri 64-hex key>        <- SECRET
+
+# --- Senders ---
+EMAIL_FROM_NAME=FASTXHORIZON
+EMAIL_MANUAL_FROM=info@fastxhorizon.com
+EMAIL_REPLY_TO=info@fastxhorizon.com
+EMAIL_ORDERS_FROM=orders@fastxhorizon.com
+EMAIL_PAYMENTS_FROM=payments@fastxhorizon.com
+EMAIL_ACCOUNTS_FROM=accounts@fastxhorizon.com
+EMAIL_SECURITY_FROM=security@fastxhorizon.com
+EMAIL_MARKETING_FROM=marketing@fastxhorizon.com
+EMAIL_NOTIFICATIONS_FROM=notifications@fastxhorizon.com
+EMAIL_GENERAL_FROM=no-reply@fastxhorizon.com
+
+# --- Site links (https lazmi) ---
+PUBLIC_SITE_URL=https://www.fastxhorizon.com
+EMAIL_TIMEZONE=Asia/Karachi
+
+# --- Worker ---
+EMAIL_WORKER_ENABLED=true
+# Agar backend ki ek se zyada copies (replicas) chal rahi hain to sirf EK par true
+# rakhein, baaki sab par false. Warna ek hi email do dafa ja sakti hai.
+
+# --- Optional ---
+# EMAIL_ADMIN_EMAILS=admin@fastxhorizon.com   (sirf yeh Super Admins Email Management khol sakenge)
+# EMAIL_TEST_RECIPIENTS=           (test emails sirf in addresses par; default koi bhi @fastxhorizon.com)
+# EMAIL_ALERT_WEBHOOK_URL=         (critical alerts ke liye https webhook)
+
+Values save karne ke baad backend ko REDEPLOY / RESTART karein.
+(Env variables sirf restart par parhe jate hain.)
+
+Galtiyan jo aksar hoti hain:
+  x  SMTP_SECURE=true ke saath port 587. 587 ke liye SECURE=false aur REQUIRE_TLS=true chahiye.
+  x  EMAIL_ENABLED=true bhool jana. Is ke baghair transport chalu nahi hota.
+  x  Value ke aage ya peeche space ya quotes rakh dena.
+  x  EMAIL_TRANSPORT=capture production mein. Is se kuch bhi send nahi hota.
+
+
+---------------------------------------------------------------------
+STEP 5 - DNS check (registrar / Namecheap par)
+---------------------------------------------------------------------
+6 Dec 2026 ko check kiya gaya tha, sab mojood tha. Sirf confirm kar lein:
+
+  MX     -> Google (aspmx.l.google.com ...)                         OK
+  SPF    -> TXT @ :  v=spf1 include:spf.efwd.registrar-servers.com include:_spf.google.com ~all
+            (_spf.google.com hona LAZMI hai)
+  DKIM   -> Admin console -> Apps -> Gmail -> Authenticate email
+            -> fastxhorizon.com -> status "Authenticating email" hona chahiye.
+            Agar "Not authenticating" ho to START AUTHENTICATION dabayein.
+  DMARC  -> TXT _dmarc :  v=DMARC1; p=none; rua=mailto:info@fastxhorizon.com; pct=100
+            (2-4 hafte reports dekhne ke baad p=quarantine, phir p=reject karein)
+
+
+---------------------------------------------------------------------
+STEP 6 - Admin panel mein checklist green karna
+---------------------------------------------------------------------
+Admin -> System Management -> Email Management
+
+ a) SMTP Configuration -> "Test connection" dabayein
+      -> "Connected, TLS negotiated..." aana chahiye.
+      Agar error aaye:
+        "Mail relay denied" / 550 5.7.0  -> STEP 2 mein server IP galat hai ya
+                                           setting abhi lagi nahi (thora intezar karein)
+        "Invalid login" / 535            -> SMTP_USER/SMTP_PASS galat hain (app password use karein)
+        timeout / ECONNREFUSED           -> server ka port 587 outbound band hai
+                                           (VPS provider/firewall se 587 kholwayein)
+        "EMAIL_ENABLED is not true"      -> STEP 4 ki value save nahi hui ya restart nahi hua
+
+ b) Sender Identities -> har ek (8 addresses) par "Send test"
+      -> company inbox mein mail kholein -> 3 dots -> "Show original"
+      -> SPF = PASS, DKIM = PASS (d=fastxhorizon.com), DMARC = PASS
+      -> wapas admin panel mein "Confirm"
+
+ c) Internal Notifications -> Management recipients mein apna/office email daalein
+      (password + authenticator code maanga jayega)
+
+ d) Email Automations -> dekh lein kaun si emails on hain
+    Scheduled Reports -> daily/weekly report chahiye to on karein
+
+ e) Settings & Security -> checklist poori green ho to
+      "Activate email sending" (password + authenticator + ACTIVATE likhna hoga)
+
+ YAAD RAHE: activate karne ke waqt se pehle ke orders/payments/accounts ko
+ kabhi email nahi jayegi. Sirf naye events par email jayegi.
+
+
+---------------------------------------------------------------------
+STEP 7 - Aakhri test
+---------------------------------------------------------------------
+ - Apne staff email se ek asli test order lagayein aur dekhein ke "Order placed" email aaye
+ - Admin mein us order ka status badlein aur dekhein ke email aaye
+ - Spam folder bhi check karein
+
+Emergency stop: Settings & Security -> Emergency stop (sirf reason likhna hai).
+Poori tarah band karna ho: EMAIL_TRANSPORT=disabled ya EMAIL_ENABLED=false -> redeploy.
+
+Mazeed detail: docs/EMAIL_SYSTEM.md
+=====================================================================

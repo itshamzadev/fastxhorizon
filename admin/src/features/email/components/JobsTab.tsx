@@ -21,7 +21,7 @@ const STATUS_OPTIONS: Record<View, JobStatus[]> = {
   failed: ['failed', 'uncertain', 'bounced'],
   history: ['queued', 'scheduled', 'processing', 'smtp_accepted', 'retry_scheduled', 'uncertain', 'failed', 'bounced', 'suppressed', 'cancelled'],
 }
-const CATEGORIES = ['security', 'account', 'payment', 'order', 'billing', 'support', 'internal', 'report', 'marketing', 'system', 'test']
+const CATEGORIES = ['security', 'account', 'payment', 'order', 'billing', 'support', 'internal', 'report', 'marketing', 'seller', 'system', 'test']
 const PENDING: JobStatus[] = ['queued', 'scheduled', 'retry_scheduled']
 const RETRYABLE: JobStatus[] = ['failed', 'uncertain', 'retry_scheduled', 'cancelled']
 

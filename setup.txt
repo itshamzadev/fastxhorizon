@@ -1,0 +1,475 @@
+=====================================================================
+FASTXHORIZON - SELLER EMAIL AUTOMATION: PRODUCTION SETUP HANDOVER
+For: the agent that configures Google Workspace, Coolify and the
+production admin panel. Written 24 Dec 2026.
+=====================================================================
+
+STATUS IN ONE SENTENCE
+  The code is implemented, tested and pushed to a feature branch. It is NOT
+  merged, NOT deployed and NOT activated in production. Seller email stays
+  OFF until every step marked REQUIRED below is completed and a Super Admin
+  activates it in the admin panel.
+
+RULES FOR WHOEVER CARRIES THIS OUT
+  - Never paste real passwords, SMTP credentials, EMAIL_PAYLOAD_KEY,
+    EMAIL_LINK_SECRET or other secret values into chats, tickets, Git or this
+    file. Secrets live only in Coolify (marked "secret").
+  - Do NOT change EMAIL_PAYLOAD_KEY, EMAIL_LINK_SECRET, the SMTP relay
+    settings, the eight existing sender addresses or the global email
+    activation. None of this work needs them changed.
+  - Send test emails only to authorised company addresses (@fastxhorizon.com,
+    or the list in EMAIL_TEST_RECIPIENTS). Never test with real sellers or
+    customers.
+  - Do not edit the production database by hand. No migration is needed.
+
+---------------------------------------------------------------------
+1. BRANCH, COMMITS, PULL REQUEST
+---------------------------------------------------------------------
+  Repository : itshamzadev/fastxhorizon
+  Branch     : feature/seller-email-automation   (base: main)
+  Commits on top of the earlier feature/fxh-admin-app work:
+    edf9f0e41168167e479df94c16c1761fab62e662
+        Security fixes, dependency upgrades and the FXH Wallet
+    92011a527a3193595f5867fc2d7bbe6833149784
+        Seller email automation (off by default)   <- the implementation
+    (one more commit adds this setup.txt and mail-setup.txt)
+
+  IMPORTANT: feature/fxh-admin-app was never pushed before. This branch
+  therefore also contains its 18 earlier commits (marketplace rules, seller
+  agreements 1.0, customer wallet, fake-product reports, store chat, approved
+  seller products). Merging this PR deploys all of that too. Review it as one
+  release.
+
+  Merge only after a human reviews and approves the pull request. Merging to
+  main may trigger an automatic Coolify deployment if auto-deploy is enabled
+  for main: check that BEFORE merging (see section 6).
+
+---------------------------------------------------------------------
+2. WHAT WAS IMPLEMENTED
+---------------------------------------------------------------------
+  Seller emails for marketplace sellers, built on the existing email system
+  (same queue, worker, SMTP relay transport, templates, audit log,
+  encryption, rate limits and retries). Nothing in customer email changed.
+
+  - New seller sender: EMAIL_SELLERS_FROM (planned sellers@fastxhorizon.com).
+    Reply-To stays info@fastxhorizon.com. It is NOT one of the eight existing
+    identities and is NOT in the global activation checklist, so adding it can
+    never block or interrupt the existing production email.
+  - Optional interim sender, only when explicitly set:
+    EMAIL_SELLERS_FALLBACK_IDENTITY = general | notifications | system
+    (sends seller email from that existing, already verified identity).
+  - With neither variable set, seller email has no sender and cannot be
+    activated.
+  - Separate seller switch and cutoff:
+    Email Management -> Seller Emails -> Activate seller emails
+    (password + authenticator code + typing ACTIVATE SELLER EMAILS).
+    The cutoff is the activation moment: older seller events are never
+    emailed and nothing is backfilled.
+  - Seller-only emergency stop, no password: "Stop seller emails". It can
+    also cancel seller emails still waiting in the queue. Customer, internal
+    and report email keep running.
+  - 33 seller events, each OFF by default, each switchable separately:
+    * Account & store: application received, under review, documents
+      required, approved, rejected, verification completed (payout bank
+      account), store activated, store suspended/restricted/closed, store
+      reactivated, agreement updated, security alert (new payout bank account
+      submitted)
+    * Products: submitted, approved (also approved changes), rejected (also
+      rejected changes), revision required, published
+    * Orders: new order (COD at once, prepaid after payment verification),
+      cancelled, return (requested and decided), fulfilment update, delivery
+      update (delivered / delivery failed)
+    * Money: commission (reversed on a refund), settlement pending (earnings
+      recorded with commission breakdown), settlement released (hold over, now
+      available), withdrawal requested / approved / rejected / completed
+      (paid) / failed (including "bank payment returned")
+    * Support: ticket received, replied, resolved/closed, reopened
+  - Templates: responsive, existing FASTXHORIZON branding, button to the
+    correct seller dashboard page (https://<site>/seller/...). They include an
+    anti-phishing note. They contain no customer name, phone or address. Bank
+    data is masked and bank references show only the last 4 characters.
+    Support replies are not copied into email.
+  - Recipient isolation: an email always goes to the CURRENT account email of
+    the user who owns the store (or the applicant). It never goes to the
+    store's public contact email or to a customer. The worker re-checks store
+    ownership and the address right before sending. If either changed, the
+    email is cancelled, never redirected.
+  - Idempotency: one deterministic key per real event (for example
+    seller:seller.withdrawal_completed:wd:<id>:paid). Retries, double clicks
+    and repeated jobs never send twice.
+  - Emails are queued only after the business change was saved. An email
+    problem can never fail or undo a seller, product, order or finance action.
+  - Admin UI: Admin -> System Management -> Email Management -> "Seller
+    Emails" tab. It shows: status, checklist, seller sender test and confirm,
+    per-event switches, preview of every template, test send of every
+    template with sample data, and the last 24 h counts. Subject and intro
+    text are customised in the existing "Templates" tab.
+
+---------------------------------------------------------------------
+3. FILES CHANGED (implementation commit 92011a5)
+---------------------------------------------------------------------
+  New
+    backend/services/email/templates/seller.js   33 seller templates
+    backend/services/email/sellerEvents.js       event -> email, recipient lookup
+    backend/services/email/sellerGate.js         seller switch/cutoff/sender rules
+    backend/__tests__/sellerEmail.spec.js        unit tests
+    backend/__tests__/sellerEmail.integration.spec.js   DB + API tests
+    admin/src/features/email/components/SellerEmailsTab.tsx   admin tab
+    admin/tests/sellerEmails.test.tsx            admin UI tests
+  Changed
+    backend/services/email/senderRegistry.js     seller identity (+ fallback)
+    backend/services/email/automations.js        33 seller events, default off
+    backend/services/email/templates/catalog.js  registers seller templates
+    backend/services/email/emailService.js       seller gate at enqueue time
+    backend/services/email/queue/worker.js       seller hold + recipient re-check
+    backend/models/emailSettings.js              seller* fields (additive)
+    backend/models/emailJob.js                   category "seller", related ids
+    backend/routes/emailAdmin.js                 /seller endpoints, sender test
+    backend/routes/marketplaceAdmin.js           hooks: applications, documents,
+                                                 bank, stores, products, refunds,
+                                                 returns, withdrawals, tickets,
+                                                 policy versions
+    backend/routes/seller/onboarding.js          hook: application submitted
+    backend/routes/seller/portal.js              hooks: product submit, bank
+                                                 change, withdrawal, tickets
+    backend/routes/marketplace.js                hook: customer return request
+    backend/services/marketplace/orders.js       hooks: new order, status changes
+    backend/services/marketplace/ledger.js       hooks: earnings recorded/released
+    backend/__tests__/marketplace.integration.spec.js  end-to-end seller flow
+    admin/src/features/email/{email.service.ts, pages/EmailManagementPage.tsx,
+      email.css}
+    docs/EMAIL_SYSTEM.md                         section 10 "Seller emails"
+
+  New API endpoints (Super Admin only, under /api/admin/system/email)
+    GET  /seller                          status, checklist, events
+    POST /seller/activate                 trusted request + password/TOTP
+    POST /seller/deactivate               trusted request (no password)
+    POST /seller/templates/:id/test       test send to company address
+    (existing) POST /senders/sellers/test and /senders/sellers/confirm
+
+---------------------------------------------------------------------
+4. TEST AND BUILD RESULTS (local, 24 Dec 2026)
+---------------------------------------------------------------------
+  backend   npm test (all suites, every integration suite on its own local
+            *_test database): 46 suites passed, 1 skipped, 587 tests passed,
+            5 skipped. The skipped suite (stockManagerSync) needs a separate
+            e2e database and was skipped on purpose; it is unrelated to email.
+            New: sellerEmail.spec (54 tests), sellerEmail.integration
+            (15 tests), marketplace end-to-end seller email test.
+            Existing email suites (emailSystem, emailQueue) unchanged, pass.
+  admin     vitest: 13 files, 47 tests passed. eslint: clean.
+            tsc -b: clean. vite build: OK.
+  frontend  jest: 45 suites, 165 tests passed (no seller-email changes).
+  lint      the backend has no lint script; all changed backend files load
+            and run under the test suite.
+  No real email was sent during testing. Tests use a fake transport or
+  local capture mode.
+
+---------------------------------------------------------------------
+5. ENVIRONMENT VARIABLES (Coolify -> backend/API application)
+---------------------------------------------------------------------
+  REQUIRED for seller email (not secret):
+    EMAIL_SELLERS_FROM=sellers@fastxhorizon.com
+
+  OPTIONAL (not secret):
+    EMAIL_SELLERS_FROM_NAME=FASTXHORIZON Sellers
+        Display name. This is the default if unset.
+    EMAIL_SELLERS_FALLBACK_IDENTITY=notifications
+        ONLY if sellers@ cannot be created yet and a Super Admin explicitly
+        wants seller email from an existing verified sender. Allowed values:
+        general, notifications, system. Leave UNSET when EMAIL_SELLERS_FROM
+        is used. EMAIL_SELLERS_FROM always wins if both are set.
+    EMAIL_TEST_RECIPIENTS=qa@fastxhorizon.com
+        Already supported. If set, test emails may only go to these
+        addresses. If unset, any @fastxhorizon.com address is allowed.
+
+  MUST STAY AS THEY ARE (already configured, do not touch):
+    EMAIL_ENABLED, EMAIL_TRANSPORT, SMTP_*, EMAIL_PAYLOAD_KEY,
+    EMAIL_LINK_SECRET, EMAIL_WORKER_ENABLED, EMAIL_REPLY_TO, the eight
+    EMAIL_*_FROM sender variables, PUBLIC_SITE_URL (must be https).
+
+  The admin and storefront applications need no new variables.
+
+  Setting EMAIL_SELLERS_FROM is safe at any time: seller email stays off
+  until it is activated in the admin panel.
+
+---------------------------------------------------------------------
+6. COOLIFY: WHAT TO REDEPLOY, AND IN WHICH ORDER
+---------------------------------------------------------------------
+  Applications affected by this branch:
+    1. Backend / API       (seller email + earlier work; Docker base image is
+                            now node:24-alpine; mongoose 9 / driver 7)
+    2. Admin control panel (new Seller Emails tab; nginx:stable-alpine)
+    3. Storefront frontend (FXH Wallet UI and react-router 7 from the earlier
+                            commits; no seller email change)
+
+  Deployment order:
+    a. Make sure Coolify auto-deploy on "main" is understood. If it is on,
+       merging deploys immediately. Merge only when ready to deploy.
+    b. Take a MongoDB backup (recommended: this release also upgrades
+       mongoose/mongodb driver and adds indexes).
+    c. Set EMAIL_SELLERS_FROM on the backend application (section 5).
+    d. Merge the approved pull request into main (or deploy the branch).
+    e. Redeploy the backend. Wait for health:
+         GET https://api.fastxhorizon.com/health -> ok
+       Check the logs: no startup errors. Index builds happen
+       automatically, including refunds "one_wallet_refund_per_order" from
+       the wallet commit.
+    f. Redeploy the admin control panel.
+    g. Redeploy the storefront.
+    h. Continue with sections 7 to 10. Seller email is still OFF here.
+
+---------------------------------------------------------------------
+7. MIGRATIONS
+---------------------------------------------------------------------
+  None required. All schema changes are additive and have safe defaults:
+    - EmailSettings: sellerActive (false), sellerActivatedAt/By,
+      sellerActivationCutoffAt, sellerDeactivatedAt/By/Reason
+    - EmailSettings.senderVerification.<key>.address (recorded on new tests)
+    - EmailJob.category may now be "seller"; EmailJob.related.sellerUserId
+      and related.merchantId
+  Existing documents are not rewritten. No data is deleted. Nothing is
+  backfilled.
+
+---------------------------------------------------------------------
+8. GOOGLE WORKSPACE: CREATE sellers@fastxhorizon.com   (REQUIRED)
+---------------------------------------------------------------------
+  Mirror exactly how the eight existing senders (orders@, payments@,
+  notifications@ ...) were created. Look at one of them first in
+  admin.google.com.
+
+  Recommended (same as the existing automated senders, usually a Google
+  Group):
+    1. admin.google.com -> Directory -> Groups -> Create group
+         Name:  FASTXHORIZON Sellers
+         Email: sellers@fastxhorizon.com
+         Members: the seller support / operations staff (or info@), so
+         replies sent directly to sellers@ are read.
+    2. Group settings -> "Who can post": allow external senders (sellers
+       reply from their own mailboxes). If inbound mail is not wanted, allow
+       only the organization; Reply-To already sends replies to info@.
+    3. Apps -> Google Workspace -> Gmail -> Routing -> SMTP relay service:
+       open the existing relay rule used by production. Check "Allowed
+       senders":
+         - "Only addresses in my domains": nothing to change; sellers@ is
+           allowed once it exists.
+         - "Only registered Apps users in my domains": a group is not a
+           registered user. Instead add sellers@ as an ALIAS of the same user
+           account that the existing senders use, or follow the existing
+           pattern.
+       Do not change IP allowlisting, TLS or authentication of the relay.
+    4. Wait up to 1 hour for Google to propagate the new address.
+
+  No DNS change is needed for a new address on the same domain. SPF, DKIM
+  (d=fastxhorizon.com) and DMARC already cover every address on
+  fastxhorizon.com. Verify this in section 9.
+
+---------------------------------------------------------------------
+9. SENDER AUTHENTICATION TESTS (SPF / DKIM / DMARC)   (REQUIRED)
+---------------------------------------------------------------------
+  Read-only DNS checks (any machine):
+    nslookup -type=TXT fastxhorizon.com
+        -> one SPF record containing include:_spf.google.com
+    nslookup -type=TXT google._domainkey.fastxhorizon.com
+        -> the DKIM key (use the selector shown in Admin console -> Apps ->
+           Gmail -> Authenticate email, if it is not "google")
+    nslookup -type=TXT _dmarc.fastxhorizon.com
+        -> v=DMARC1; p=...
+
+  Live test from the seller sender (after sections 6 and 8):
+    1. Admin -> System Management -> Email Management -> Seller Emails.
+       The "Seller sender" card shows sellers@fastxhorizon.com
+       (EMAIL_SELLERS_FROM).
+    2. "Send sender test" -> enter an authorised company inbox, e.g.
+       qa@fastxhorizon.com -> Queue test email.
+    3. Wait until "Last test" shows "Accepted by mail server".
+    4. In that Gmail inbox open the message -> More (three dots) -> Show
+       original. Required:
+         SPF:   PASS
+         DKIM:  PASS with domain fastxhorizon.com
+         DMARC: PASS
+         From:  FASTXHORIZON Sellers <sellers@fastxhorizon.com>
+         Reply-To: info@fastxhorizon.com
+       It must land in the Inbox, not Spam.
+    5. Back in the Seller Emails tab -> "Confirm delivery" -> tick both boxes
+       -> Confirm sender. The card now shows "Verified".
+  If EMAIL_SELLERS_FROM is changed later, the sender shows as not verified
+  again and seller sending pauses until a new test is confirmed.
+
+---------------------------------------------------------------------
+10. ADMIN: NAVIGATION AND ACTIVATION   (REQUIRED, Super Admin)
+---------------------------------------------------------------------
+  Path: Admin control panel -> System Management -> Email Management ->
+        tab "Seller Emails"
+
+  Before activating, check that existing email is unaffected:
+    - Email Management -> Overview: "Email sending is active" (as before).
+    - The activation checklist still shows "All 8 identities valid".
+
+  Seller Emails tab:
+    1. Checklist must be green:
+         Global email sending is active
+         Email transport can deliver
+         Seller sender configured
+         Seller sender test-delivered and confirmed
+         PUBLIC_SITE_URL uses https
+       ("At least one seller event switched on" is a recommendation.)
+    2. Preview templates: "Preview" on each event row (sample data).
+    3. Optional: customise subject or intro text in the "Templates" tab.
+       Click the "seller" category button, then edit, preview and save.
+    4. Optional test sends: "Send test" on any event row -> company inbox.
+       Test emails are marked "[Test]" and say no seller received them.
+    5. Switch ON only the events the business wants. Suggested first wave:
+       application received/approved/rejected, documents required, product
+       approved/rejected/revision required/published, new order, withdrawal
+       approved/completed/rejected, ticket replied. Add the rest after the
+       first wave is verified.
+    6. "Activate seller emails" -> password + authenticator code -> type
+       ACTIVATE SELLER EMAILS -> Activate.
+       The banner shows "Seller emails are active" with the cutoff time.
+       Only events from this moment on are emailed.
+
+---------------------------------------------------------------------
+11. END-TO-END TEST (authorised test accounts only)
+---------------------------------------------------------------------
+  Use a test seller account whose login email is a company inbox you
+  control, e.g. seller-test@fastxhorizon.com (a real user registered on the
+  storefront), plus a test buyer account you control. Never use real
+  sellers or customers.
+
+  With the related events switched on, after activation:
+    1. Test seller submits a seller application -> "We received your seller
+       application" arrives at seller-test@ from sellers@.
+    2. Admin -> Marketplace -> Applications: Start review -> "under review".
+       Request documents -> "Action needed".
+    3. Verify bank account -> "Your payout bank account is verified".
+       Approve -> "approved".
+    4. Seller adds a product and submits -> "Product submitted for review".
+       Admin approves -> "Product approved" or "Your product is live".
+    5. Test buyer places a COD order for that product -> seller gets
+       "New order ... please prepare it". The email must NOT contain the
+       buyer's name, phone or address.
+    6. Admin marks the sub-order shipped (with courier + tracking) and
+       delivered -> fulfilment and delivery emails, then "Earnings recorded".
+    7. Finance: COD received + "Release due" (after the hold period)
+       -> "Earnings released".
+    8. Seller requests a small withdrawal -> "Withdrawal request received".
+       Admin approve / mark paid -> "approved" / "Withdrawal paid" (bank
+       reference shows only the last 4 characters).
+    9. Seller opens a support ticket -> "We received your support request".
+       Admin replies (resolved) -> "Your ticket is resolved".
+   10. Check Email Management -> Email History (category seller): every seller
+       email went to seller-test@ only, status "Accepted by mail server". No
+       duplicates.
+  Then deactivate the test seller store or keep it clearly marked as test.
+
+---------------------------------------------------------------------
+12. TROUBLESHOOTING
+---------------------------------------------------------------------
+  "Seller sender not configured"
+      EMAIL_SELLERS_FROM missing, invalid or not on fastxhorizon.com. Set it
+      on the backend app and redeploy or restart.
+  Sender test stays "Queued"
+      Global email may be off: before global activation only test emails are
+      sent. Check that the worker is running: Overview -> Worker.
+  Sender test "Failed" with 550 / "relay denied"
+      sellers@ is not allowed by the SMTP relay rule. See section 8 step 3.
+      Wait for propagation.
+  Lands in Spam / DKIM fail
+      Check DKIM is "Authenticating" in Admin console and the DNS TXT record.
+      Do not change SPF/DMARC without the domain owner.
+  Seller emails "switched on but not sending"
+      The global email system is off, or the seller sender is not
+      verified/ready (for example the address changed). Seller emails wait in
+      the queue and expire after 72 h.
+  Seller event not emailed
+      The event is switched off, it happened before the seller cutoff, it was
+      the seller's own action (not emailed by design), or the store owner
+      account has no email.
+  Job "Cancelled: seller account email changed / store no longer belongs"
+      This is recipient isolation working. Nothing is redirected.
+  Activation refused "checklist_failed"
+      Open the checklist on the Seller Emails tab. Every "Required" item
+      must be green.
+
+---------------------------------------------------------------------
+13. ROLLBACK AND EMERGENCY STOP
+---------------------------------------------------------------------
+  Fastest (seconds, no deploy, no password):
+    Seller Emails tab -> "Stop seller emails" -> reason -> optionally tick
+    "Also cancel seller emails still waiting in the queue".
+    Only seller email stops. Customer/internal email continue.
+  Per event: switch the event off in the Seller Emails tab.
+  Sender level: remove EMAIL_SELLERS_FROM and restart the backend. Seller
+    email then has no sender: nothing new is queued and waiting seller jobs
+    are held.
+  Everything (all email): Settings & Security -> Emergency stop (existing).
+  Code rollback: in Coolify redeploy the previous successful deployment of
+    each application (backend, admin, storefront), or revert the merge
+    commit on main. The added database fields are harmless to the previous
+    version and can stay. Do not delete data.
+
+---------------------------------------------------------------------
+14. REQUIRED vs OPTIONAL
+---------------------------------------------------------------------
+  REQUIRED before seller email can send:
+    [ ] PR reviewed, approved and merged (or branch deployed)
+    [ ] MongoDB backup taken
+    [ ] sellers@fastxhorizon.com created in Google Workspace and allowed by
+        the SMTP relay
+    [ ] EMAIL_SELLERS_FROM=sellers@fastxhorizon.com on the backend app
+    [ ] Backend, admin and storefront redeployed and healthy
+    [ ] Seller sender test: SPF/DKIM/DMARC PASS, inbox, confirmed in admin
+    [ ] Chosen seller events switched on
+    [ ] Seller emails activated by a Super Admin (password + authenticator)
+    [ ] End-to-end test with authorised test accounts passed
+  OPTIONAL:
+    [ ] EMAIL_SELLERS_FROM_NAME (default "FASTXHORIZON Sellers")
+    [ ] Custom subject/intro texts in Templates
+    [ ] EMAIL_TEST_RECIPIENTS to narrow test recipients
+    [ ] EMAIL_SELLERS_FALLBACK_IDENTITY (interim only, explicit decision)
+
+---------------------------------------------------------------------
+15. LIMITATIONS AND OPEN ITEMS (honest list)
+---------------------------------------------------------------------
+  - "Settlement available" and "settlement released" are ONE step in this
+    codebase: the ledger "release" moves earnings from pending to available
+    after the hold period. One email (seller.settlement_released) covers it.
+    Payment to the bank is the separate "withdrawal completed" email.
+  - "Commission": the normal commission per sale is shown in the "settlement
+    pending" email. The separate "commission" event is sent when commission is
+    reversed on a refund. There is no separate commission invoice workflow.
+  - "Security alerts" for sellers cover payout bank account changes.
+    Password/email changes of the seller's login are already covered by the
+    existing account security emails (sellers are customer accounts).
+  - Product suspension/reinstatement and fake-product decisions stay in-app
+    only (no email event was requested for them).
+  - Order status changes made by the seller themselves are not emailed to
+    that seller (they see them on screen). Admin/system changes are.
+  - Agreement updates: emailed when a Super Admin saves a marketplace policy
+    with a different version number. Up to 10,000 stores per change, queued
+    and sent within the existing rate limits.
+  - The backend has no lint script, so only tests and load checks ran.
+  - Frontend npm audit still lists build-time CRA/jest tooling issues from
+    the earlier commit. Nothing from these is shipped to browsers.
+  - Not done here: Google Workspace, Coolify and DNS changes, deployment,
+    production activation and production verification. These are sections
+    6 to 11 of this file.
+
+---------------------------------------------------------------------
+16. COMPLETED (code side)
+---------------------------------------------------------------------
+  [x] Seller sender identity EMAIL_SELLERS_FROM (+ explicit fallback),
+      separate from the eight verified identities
+  [x] Independent seller activation, cutoff and emergency stop (default OFF)
+  [x] 33 per-event switches (default OFF), templates, previews,
+      customisation, test sends, confirmation status
+  [x] Hooks on real marketplace state changes with durable idempotency keys
+  [x] Recipient isolation (owner's account email; re-checked before send)
+  [x] Tests for templates, triggers, isolation, authorization, idempotency,
+      cutoff, retry and regression; all suites pass
+  [x] Branch feature/seller-email-automation pushed; pull request prepared
+
+  Production activation: NOT done. It needs sections 6 to 11 completed and
+  verified.
+=====================================================================
