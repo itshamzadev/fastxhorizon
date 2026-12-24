@@ -22,4 +22,3 @@ export const winterFeedParams = (limit, seed) => ({ page: 1, limit, categoryPath
 
 
 
-

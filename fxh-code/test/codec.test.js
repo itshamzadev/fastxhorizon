@@ -31,7 +31,7 @@ test('single and paired basis codewords weigh at least 2t + 1', () => {
       for (let b = a + 1; b < k; b += 1) assert.ok(weight(rows[a].map((bit, i) => bit ^ rows[b][i])) >= 2 * t + 1);
     }
   }
-});
+}); 
 
 test('round trip: smallest, largest and random ids on every level, level found automatically', () => {
   const rand = random(1);
